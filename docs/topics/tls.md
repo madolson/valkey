@@ -4,62 +4,28 @@ description: Valkey TLS support
 ---
 
 SSL/TLS is supported by Valkey as an optional feature
-that needs to be enabled at compile time.
+that needs to be enabled at compile time. See the 
+[Valkey build guide](https://github.com/valkey-io/valkey#building-valkey-using-makefile) 
+for more details.
 
 ## Getting Started
 
-### Building
+### Quick start
 
-To build with TLS support you'll need OpenSSL development libraries (e.g.
-`libssl-dev` on Debian/Ubuntu).
+To start a TLS-enabled Valkey server:
 
-Build Valkey with the following command:
+    ./src/valkey-server \
+        --tls-port 6379 --port 0 \
+        --tls-cert-file /path/to/server.crt \
+        --tls-key-file /path/to/server.key \
+        --tls-ca-cert-file /path/to/ca.crt
 
-```sh
-make BUILD_TLS=yes
-```
-
-### Tests
-
-To run Valkey test suite with TLS, you'll need TLS support for TCL (i.e.
-`tcl-tls` package on Debian/Ubuntu).
-
-1. Run `./utils/gen-test-certs.sh` to generate a root CA and a server
-   certificate.
-
-2. Run `./runtest --tls` or `./runtest-cluster --tls` to run Valkey and Valkey
-   Cluster tests in TLS mode.
-
-### Running manually
-
-To manually run a Valkey server with TLS mode (assuming `gen-test-certs.sh` was
-invoked so sample certificates/keys are available):
-
-    ./src/valkey-server --tls-port 6379 --port 0 \
-        --tls-cert-file ./tests/tls/valkey.crt \
-        --tls-key-file ./tests/tls/valkey.key \
-        --tls-ca-cert-file ./tests/tls/ca.crt
-
-To connect to this Valkey server with `valkey-cli`:
+To connect to this TLS-enabled Valkey server with `valkey-cli`:
 
     ./src/valkey-cli --tls \
-        --cert ./tests/tls/valkey.crt \
-        --key ./tests/tls/valkey.key \
-        --cacert ./tests/tls/ca.crt
-
-### Certificate configuration
-
-In order to support TLS, Valkey must be configured with a X.509 certificate and a
-private key. In addition, it is necessary to specify a CA certificate bundle
-file or path to be used as a trusted root when validating certificates. To
-support DH based ciphers, a DH params file can also be configured. For example:
-
-```
-tls-cert-file /path/to/valkey.crt
-tls-key-file /path/to/valkey.key
-tls-ca-cert-file /path/to/ca.crt
-tls-dh-params-file /path/to/valkey.dh
-```
+        --cert /path/to/client.crt \
+        --key /path/to/client.key \
+        --cacert /path/to/ca.crt
 
 ### TLS listening port
 
@@ -75,6 +41,64 @@ TLS on the default Valkey port, use:
 port 0
 tls-port 6379
 ```
+
+### TLS material configuration
+
+To enable TLS, Valkey must be configured with the appropriate X.509
+certificates and private keys.
+
+**Server certificate and key**
+
+When acting as a TLS server, Valkey requires a server certificate and
+private key, configured using:
+
+```
+tls-cert-file /path/to/valkey.crt
+tls-key-file /path/to/valkey.key
+```
+
+**CA certificate configuration**
+
+A trusted Certificate Authority (CA) must be configured in order to
+validate peer certificates. This can be done by specifying either a CA
+certificate bundle file or a directory containing CA certificates:
+
+```
+tls-ca-cert-file /path/to/ca.crt
+tls-ca-cert-dir /path/to/ca-certs/
+```
+
+**Client certificate and key (mutual TLS)**
+
+When mutual TLS (mTLS) is enabled, Valkey can be configured with a client
+certificate and private key to authenticate itself to connecting peers:
+
+```
+tls-client-cert-file /path/to/client.crt
+tls-client-key-file /path/to/client.key
+```
+
+**Automatic TLS material reload**
+
+Valkey can automatically reload TLS materials at a specified interval
+(in seconds), the default value is 0 (disabled). Reloading is performed in a background
+thread, so it does not block the main server thread. For example, to reload materials daily:
+
+```
+tls-auto-reload-interval 86400
+```
+
+**TLS material validation**
+
+Valkey performs validation on all TLS materials whenever they are loaded
+or reloaded. If any check fails, the load operation will fail immediately,
+preventing Valkey from using invalid TLS materials.
+
+The validation ensures that:
+
+- TLS files or directories are not empty or malformed
+- Certificates match their corresponding private keys
+- Certificates are within their valid time period
 
 ### Client certificate authentication
 
