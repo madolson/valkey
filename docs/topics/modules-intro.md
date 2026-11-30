@@ -9,7 +9,7 @@ The modules documentation is composed of the following pages:
 * Introduction to Valkey modules (this file). An overview about Valkey Modules system and API. It's a good idea to start your reading here.
 * [Implementing native data types](modules-native-types.md) covers the implementation of native data types into modules.
 * [Blocking operations](modules-blocking-ops.md) shows how to write blocking commands that will not reply immediately, but will block the client, without blocking the Valkey server, and will provide a reply whenever will be possible.
-* [Valkey modules API reference](modules-api-ref.md) is generated from module.c top comments of ValkeyModule functions. It is a good reference in order to understand how each function works.
+* [Valkey modules API reference](https://valkey.io/topics/modules-api-ref/) is generated from module.c top comments of ValkeyModule functions. It is a good reference in order to understand how each function works.
 
 Valkey modules make it possible to extend Valkey functionality using external
 modules, rapidly implementing new Valkey commands with features
@@ -790,7 +790,7 @@ Note that every time `StringTruncate()` is called, we need to re-obtain
 the DMA pointer again, since the old may be invalid.
 
 For a complete list of string type functions, see [Key API for String
-type](modules-api-ref.md#section-key-api-for-string-type) in the Modules API
+type](https://valkey.io/topics/modules-api-ref/#section-key-api-for-string-type) in the Modules API
 reference.
 
 ## List type API
@@ -813,7 +813,7 @@ Elements returned by `ValkeyModule_ListPop()` are like strings created with
 `ValkeyModule_FreeString()` or by enabling automatic memory management.
 
 For a complete list of set type functions, see [Key API for List
-type](modules-api-ref.md#section-key-api-for-list-type) in the Modules API
+type](https://valkey.io/topics/modules-api-ref/#section-key-api-for-list-type) in the Modules API
 reference.
 
 ## Set type API
@@ -824,12 +824,12 @@ Use the `ValkeyModule_Call` API with set commands like SADD to access keys of ty
 ## Sorted set type API
 
 See the [Key API for Sorted Set
-type](modules-api-ref.md#section-key-api-for-sorted-set-type) section in the
+type](https://valkey.io/topics/modules-api-ref/#section-key-api-for-sorted-set-type) section in the
 Modules API reference.
 
 ## Hash type API
 
-See [Key API for Hash type](modules-api-ref.md#section-key-api-for-hash-type) in
+See [Key API for Hash type](https://valkey.io/topics/modules-api-ref/#section-key-api-for-hash-type) in
 the Modules API reference.
 
 ## Replicating commands
@@ -971,5 +971,5 @@ allocator.
 
 See the Modules API reference for the following commands:
 
-* [`ValkeyModule_IsKeysPositionRequest(ctx)`](modules-api-ref.md#ValkeyModule_IsKeysPositionRequest)
-* [`ValkeyModule_KeyAtPos(ctx, pos)`](modules-api-ref.md#ValkeyModule_KeyAtPos)
+* [`ValkeyModule_IsKeysPositionRequest(ctx)`](https://valkey.io/topics/modules-api-ref/#ValkeyModule_IsKeysPositionRequest)
+* [`ValkeyModule_KeyAtPos(ctx, pos)`](https://valkey.io/topics/modules-api-ref/#ValkeyModule_KeyAtPos)

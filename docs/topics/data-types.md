@@ -94,23 +94,23 @@ The [HyperLogLog](hyperloglogs.md) data structures provide probabilistic estimat
 
 ## Bloom Filter
 
-[Bloom filters](bloomfilters.md) are a space efficient probabilistic data structure that allows adding elements and checking if item/s are definitely not present, or if there is a possibility they exist (with the configured false positive rate).
+[Bloom filters](https://valkey.io/topics/bloomfilters/) are a space efficient probabilistic data structure that allows adding elements and checking if item/s are definitely not present, or if there is a possibility they exist (with the configured false positive rate).
 
 The Bloom filter data type / command support is provided by the `valkey-bloom` module.
 For more information, see:
 
-* [Overview of Bloom Filters](bloomfilters.md)
+* [Overview of Bloom Filters](https://valkey.io/topics/bloomfilters/)
 * [Bloom filter command reference](../commands/#bloom)
 * [Valkey-bloom module on GitHub](https://github.com/valkey-io/valkey-bloom/)
 
 ## Large Object
 
-[Large objects](large-object.md) are large binary values, such as machine learning KV cache blocks, tensors, and embeddings, stored in DRAM or in tiered DRAM and NVMe storage, with optional RDMA transfer to and from client memory.
+[Large objects](https://valkey.io/topics/large-object/) are large binary values, such as machine learning KV cache blocks, tensors, and embeddings, stored in DRAM or in tiered DRAM and NVMe storage, with optional RDMA transfer to and from client memory.
 
 The large object data type / command support is provided by the `valkey-large-object` module, which is at version 0.x.
 For more information, see:
 
-* [Overview of Large Objects](large-object.md)
+* [Overview of Large Objects](https://valkey.io/topics/large-object/)
 * [Large object command reference](../commands/#large-object)
 * [Valkey-large-object module on GitHub](https://github.com/valkey-io/valkey-large-object/)
 
@@ -119,4 +119,4 @@ For more information, see:
 To extend the features provided by the included data types, use one of these options:
 
 1. Write your own custom [server-side functions in Lua](programmability.md).
-2. Write your own Valkey module using [Modules Introduction](modules-intro.md) and [Modules API](modules-api-ref.md).
+2. Write your own Valkey module using [Modules Introduction](modules-intro.md) and [Modules API](https://valkey.io/topics/modules-api-ref/).

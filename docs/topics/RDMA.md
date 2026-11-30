@@ -6,7 +6,7 @@ description: Valkey Over RDMA experimental support
 Valkey supports the Remote Direct Memory Access (RDMA) connection type via a
 Valkey module that can be dynamically loaded on demand.
 
-For bulk transfer of large objects between server memory and client memory with the large object module, see [Valkey Large Object - RDMA Transfers](large-object-rdma.md).
+For bulk transfer of large objects between server memory and client memory with the large object module, see [Valkey Large Object - RDMA Transfers](https://valkey.io/topics/large-object-rdma/).
 That module uses its own RDMA path, which is independent of the connection type on this page.
 
 ## Getting Started

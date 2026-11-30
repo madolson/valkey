@@ -289,6 +289,6 @@ user can still execute and inspect their older versions.
 Thread safe contexts
 ---
 
-See [Thread Safe Contexts](modules-api-ref.md#section-thread-safe-contexts) in
+See [Thread Safe Contexts](https://valkey.io/topics/modules-api-ref/#section-thread-safe-contexts) in
 the Modules API reference for how Valkey modules APIs can be called in a safe
 way from threads.
