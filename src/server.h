@@ -2351,6 +2351,7 @@ struct valkeyServer {
                                            * when it receives an error on the replication stream */
     int repl_ignore_disk_write_error;     /* Configures whether replicas panic when unable to
                                            * persist writes to AOF. */
+    long long repl_fack_wait_offset;      /* Send an ACK once fsynced_reploff reaches this, -1 if none. */
 
     int repl_compression_advertised;             /* Compression algorithm advertised in the current upstream
                                                   * handshake, or REPL_COMPRESSION_CAPA_UNKNOWN before REPLCONF capa. */
@@ -3466,6 +3467,7 @@ void freeReplicaReferencedReplBuffer(client *replica);
 void replicationFeedMonitors(client *c, list *monitors, int dictid, robj **argv, int argc);
 void updateReplicasWaitingBgsave(int bgsaveerr, int type);
 void replicationCron(void);
+void replicationSendAck(void);
 void replicationStartPendingFork(void);
 void replicationHandlePrimaryDisconnection(void);
 void replicationCachePrimary(client *c);

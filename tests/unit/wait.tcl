@@ -317,6 +317,26 @@ tags {"wait aof network external:skip"} {
                 $replica config set appendfsync everysec
             }
 
+            test {WAITAOF replica copy appendfsync always does not wait for the replica cron} {
+                test_config_set $replica appendfsync always
+                $master incr foo
+                assert_equal [$master waitaof 0 1 0] {1 1}
+
+                # Pipelined, so the replica gets the GETACK before it fsyncs the write. Its
+                # periodic ACK is once a second, so at most a few of these succeed without an
+                # ACK after the fsync.
+                set rd [valkey_deferring_client -1]
+                test_defer [list $rd close]
+                set timeout [expr {$::valgrind ? 1000 : 200}]
+                for {set i 0} {$i < 10} {incr i} {
+                    $rd write [format_command incr foo]
+                    $rd write [format_command waitaof 0 1 $timeout]
+                    $rd flush
+                    $rd read
+                    assert_equal [$rd read] {1 1}
+                }
+            }
+
             test {WAITAOF replica copy if replica is blocked} {
                 pause_process $replica_pid
                 $master incr foo

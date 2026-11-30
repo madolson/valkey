@@ -2079,6 +2079,13 @@ void beforeSleep(struct aeEventLoop *eventLoop) {
         if (listLength(server.clients_waiting_acks) && prev_fsynced_reploff != server.fsynced_reploff) dont_sleep = 1;
     }
 
+    /* A replica answers GETACK before it fsyncs what it acked, so report the fsync as soon as it
+     * happens instead of in the next periodic ACK. */
+    if (server.repl_fack_wait_offset != -1 && server.fsynced_reploff >= server.repl_fack_wait_offset) {
+        server.repl_fack_wait_offset = -1;
+        replicationSendAck();
+    }
+
     /* Handle writes with pending output buffers. */
     int client_writes = handleClientsWithPendingWrites();
     if (client_writes > 0) server.el_iteration_active = true;
@@ -3151,6 +3158,7 @@ void initServer(void) {
     server.pending_push_messages = listCreate();
     server.clients_waiting_acks = listCreate();
     server.get_ack_from_replicas = 0;
+    server.repl_fack_wait_offset = -1;
     server.paused_actions = 0;
     memset(server.client_pause_per_purpose, 0, sizeof(server.client_pause_per_purpose));
     server.postponed_clients = listCreate();
