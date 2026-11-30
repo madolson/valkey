@@ -168,7 +168,7 @@ Make sure you understand the above and apply **at least** a firewall layer. Afte
 
 Of course using Valkey just from the command line interface is not enough as the goal is to use it from your application. To do so, you need to download and install a Valkey client library for your programming language.
 
-You'll find a [full list of clients for different languages in this page](../clients/).
+You'll find a [full list of clients for different languages in this page](https://valkey.io/clients/).
 
 ## Valkey persistence
 

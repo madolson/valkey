@@ -7,7 +7,7 @@ To communicate with the Valkey server, Valkey clients use a protocol called REdi
 The protocol was designed for Redis and is used by many other client-server software projects.
 
 This page is for client authors.
-If you're looking for an existing client, see the [client libraries](../clients/).
+If you're looking for an existing client, see the [client libraries](https://valkey.io/clients/).
 
 RESP is a compromise among the following considerations:
 
