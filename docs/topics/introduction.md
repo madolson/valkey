@@ -29,7 +29,7 @@ Valkey also includes:
 * [LRU eviction of keys](lru-cache.md)
 * [Automatic failover](sentinel.md)
 
-You can use Valkey from most programming languages. See [clients](../clients/).
+You can use Valkey from most programming languages. See [clients](https://valkey.io/clients/).
 
 Valkey is written in **ANSI C 11** with Atomics and a few GCC/Clang built-ins like `__builtin_clz()`.
 It works on most POSIX systems like Linux, \*BSD and MacOS, without external dependencies.
