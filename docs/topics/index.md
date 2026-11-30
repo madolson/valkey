@@ -12,7 +12,7 @@ It's released under the
    
 * What is Valkey? See [Introduction](introduction.md).
 * [Quick start](quickstart.md): Get started with Valkey.
-* [Valkey Bundle](valkey-bundle.md): Get started with Valkey Bundle.
+* [Valkey Bundle](https://valkey.io/topics/valkey-bundle/): Get started with Valkey Bundle.
 * [FAQ](faq.md): Frequently asked questions.
 
 ## 2. Developer Guide
@@ -48,7 +48,7 @@ It's released under the
 * [Introduction to Valkey modules](modules-intro.md): Extend Valkey using dynamically linked modules.
 * [Implementing native data types](modules-native-types.md): Modules scan implement new data types (data structures and more) that look like built-in data types. This documentation covers the API to do so.
 * [Blocking operations](modules-blocking-ops.md): Write commands that can block the client (without blocking Valkey) and can execute tasks in other threads.
-* [Modules API reference](modules-api-ref.md): Documentation of all module API functions. Low level details about API usage.
+* [Modules API reference](https://valkey.io/topics/modules-api-ref/): Documentation of all module API functions. Low level details about API usage.
 
 ## 4. Administration
 
