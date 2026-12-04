@@ -105,6 +105,25 @@ To submit a patch:
 Automated review runs before a maintainer reviews the pull request. Please
 address or reply to its comments.
 
+### Before you ask for review
+
+Reviews keep asking for these. Checking them yourself saves a round.
+
+1. **A bug fix has a test that fails without it.** Revert the source change,
+   keep the test, and run it, for example
+   `./runtest --single unit/type/list --loops 5`. If it passes, it doesn't
+   test the fix. Tests that pass either way usually aren't needed.
+1. **The same bug isn't next door.** Check the other branches of the code you
+   changed, the other callers of the function, and the same pattern elsewhere
+   (`git grep`). Fix it here when it has the same cause, or open an issue.
+1. **A user-visible change has a doc pull request.** New or changed commands,
+   configs, replies and `INFO` fields are documented in
+   [valkey-doc](https://github.com/valkey-io/valkey-doc), see
+   [Documentation](DEVELOPMENT_GUIDE.md#documentation). Open it and link it
+   from your pull request.
+1. **Every commit is signed off by its author.** The `Signed-off-by` name and
+   email have to match the commit author, or the DCO check fails.
+
 ### Large features
 
 If the feature is large, changing many systems in Valkey or introducing new
