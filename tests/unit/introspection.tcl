@@ -1578,6 +1578,18 @@ start_server {tags {"introspection"}} {
         $r1 close
     }
 
+    test {CONFIG SET rollback on apply error keeps the script cache} {
+        set sha [r script load {return 1}]
+        set used_port [find_available_port $::baseport $::portcount]
+        set lsock [socket -server [list apply {{c a p} {close $c}}] -myaddr 127.0.0.1 $used_port]
+        test_defer { close $lsock }
+        assert_error "ERR CONFIG SET failed (possibly related to argument 'port') - Unable to listen on this port*" {
+            r config set lua-enable-insecure-api yes port $used_port
+        }
+        assert_equal no [lindex [r config get lua-enable-insecure-api] 1]
+        assert_equal 1 [r script exists $sha]
+    } {} {external:skip}
+
     test {CONFIG SET duplicate configs} {
         assert_error "ERR *duplicate*" {r config set maxmemory 10000001 maxmemory 10000002}
     }

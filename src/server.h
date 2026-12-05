@@ -3970,8 +3970,10 @@ sds keyspaceEventsFlagsToString(int flags);
                                          * a file name containing more configuration like a tls key). In this case we want  \
                                          * to apply the configuration change even if the new config value is the same as    \
                                          * the old. */
-#define INFALLIBLE_APPLY_CONFIG (1ULL << 10) /* The apply function never fails. CONFIG SET runs it after every apply \
-                                              * that can fail, so a rollback never has to undo it. */
+
+/* The apply function never fails. CONFIG SET runs it after every apply that can fail, so a rollback never has to
+ * undo it. */
+#define INFALLIBLE_APPLY_CONFIG (1ULL << 10)
 
 /* Numeric Flags */
 #define INTEGER_CONFIG 0              /* No flags means a simple integer configuration */
