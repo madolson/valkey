@@ -3971,6 +3971,10 @@ sds keyspaceEventsFlagsToString(int flags);
                                          * to apply the configuration change even if the new config value is the same as    \
                                          * the old. */
 
+/* The apply function never fails. CONFIG SET runs it after every apply that can fail, so a rollback never has to
+ * undo it. */
+#define INFALLIBLE_APPLY_CONFIG (1ULL << 10)
+
 /* Numeric Flags */
 #define INTEGER_CONFIG 0              /* No flags means a simple integer configuration */
 #define MEMORY_CONFIG (1 << 0)        /* Indicates if this value can be loaded as a memory value */

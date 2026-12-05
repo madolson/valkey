@@ -818,6 +818,8 @@ static void restoreBackupConfig(standardConfig **set_configs,
                                 sds *old_values,
                                 int count,
                                 apply_fn *apply_fns,
+                                int *config_map_fns,
+                                int apply_count,
                                 list *module_configs) {
     int i;
     const char *errstr = "unknown error";
@@ -827,12 +829,12 @@ static void restoreBackupConfig(standardConfig **set_configs,
             serverLog(LL_WARNING, "Failed restoring failed CONFIG SET command. Error setting %s to '%s': %s",
                       set_configs[i]->name, old_values[i], errstr);
     }
-    /* Apply backup */
-    if (apply_fns) {
-        for (i = 0; i < count && apply_fns[i] != NULL; i++) {
-            if (!apply_fns[i](&errstr))
-                serverLog(LL_WARNING, "Failed applying restored failed CONFIG SET command: %s", errstr);
-        }
+    /* Re-run only the apply functions that ran. Infallible ones run last, so
+     * they have not run yet whenever a rollback happens. */
+    for (i = 0; i < apply_count; i++) {
+        if (set_configs[config_map_fns[i]]->flags & INFALLIBLE_APPLY_CONFIG) continue;
+        if (!apply_fns[i](&errstr))
+            serverLog(LL_WARNING, "Failed applying restored failed CONFIG SET command: %s", errstr);
     }
     if (module_configs) {
         if (!moduleConfigApplyConfig(module_configs, &errstr, NULL))
@@ -908,7 +910,7 @@ void configSetCommand(client *c) {
     sds *new_values;
     sds *old_values = NULL;
     apply_fn *apply_fns; /* TODO: make this a set for better performance */
-    int config_count, i, j;
+    int config_count, apply_count, i, j;
     int invalid_args = 0, deny_loading_error = 0;
     int *config_map_fns;
 
@@ -990,7 +992,7 @@ void configSetCommand(client *c) {
     for (i = 0; i < config_count; i++) {
         int res = performInterfaceSet(set_configs[i], new_values[i], &errstr);
         if (!res) {
-            restoreBackupConfig(set_configs, old_values, i + 1, NULL, NULL);
+            restoreBackupConfig(set_configs, old_values, i + 1, NULL, NULL, 0, NULL);
             err_arg_name = set_configs[i]->name;
             goto err;
         } else if (res == 1) {
@@ -1015,23 +1017,32 @@ void configSetCommand(client *c) {
         }
     }
 
-    /* Apply all configs after being set */
+    /* Apply all configs after being set. Infallible apply functions run last,
+     * after module configs, so a failure never has to roll them back. */
     for (i = 0; i < config_count && apply_fns[i] != NULL; i++) {
+        if (set_configs[config_map_fns[i]]->flags & INFALLIBLE_APPLY_CONFIG) continue;
         if (!apply_fns[i](&errstr)) {
             serverLog(
                 LL_WARNING,
                 "Failed applying new configuration. Possibly related to new %s setting. Restoring previous settings.",
                 set_configs[config_map_fns[i]]->name);
-            restoreBackupConfig(set_configs, old_values, config_count, apply_fns, NULL);
+            restoreBackupConfig(set_configs, old_values, config_count, apply_fns, config_map_fns, i + 1, NULL);
             err_arg_name = set_configs[config_map_fns[i]]->name;
             goto err;
         }
     }
+    apply_count = i;
     /* Apply all module configs that were set. */
     if (!moduleConfigApplyConfig(module_configs_apply, &errstr, &err_arg_name)) {
         serverLogRaw(LL_WARNING, "Failed applying new module configuration. Restoring previous settings.");
-        restoreBackupConfig(set_configs, old_values, config_count, apply_fns, module_configs_apply);
+        restoreBackupConfig(set_configs, old_values, config_count, apply_fns, config_map_fns, apply_count,
+                            module_configs_apply);
         goto err;
+    }
+    for (i = 0; i < apply_count; i++) {
+        if (!(set_configs[config_map_fns[i]]->flags & INFALLIBLE_APPLY_CONFIG)) continue;
+        int applied = apply_fns[i](&errstr);
+        serverAssert(applied);
     }
 
     ValkeyModuleConfigChangeV1 cc = {.num_changes = config_count, .config_names = config_names};
@@ -3517,7 +3528,7 @@ standardConfig static_configs[] = {
     createBoolConfig("enable-debug-assert", NULL, IMMUTABLE_CONFIG | HIDDEN_CONFIG, server.enable_debug_assert, 0, NULL, NULL),
     createBoolConfig("cluster-slot-stats-enabled", NULL, MODIFIABLE_CONFIG, server.cluster_slot_stats_enabled, 0, NULL, NULL),
     createBoolConfig("hide-user-data-from-log", NULL, MODIFIABLE_CONFIG, server.hide_user_data_from_log, 1, NULL, NULL),
-    createBoolConfig("lua-enable-insecure-api", "lua-enable-deprecated-api", MODIFIABLE_CONFIG | HIDDEN_CONFIG | PROTECTED_CONFIG, server.lua_enable_insecure_api, 0, NULL, updateLuaEnableInsecureApi),
+    createBoolConfig("lua-enable-insecure-api", "lua-enable-deprecated-api", MODIFIABLE_CONFIG | HIDDEN_CONFIG | PROTECTED_CONFIG | INFALLIBLE_APPLY_CONFIG, server.lua_enable_insecure_api, 0, NULL, updateLuaEnableInsecureApi),
     createBoolConfig("import-mode", NULL, DEBUG_CONFIG | MODIFIABLE_CONFIG, server.import_mode, 0, NULL, NULL),
     createBoolConfig("io-threads-always-active", NULL, MODIFIABLE_CONFIG | HIDDEN_CONFIG, server.io_threads_always_active, 0, NULL, NULL),
 
@@ -3556,7 +3567,7 @@ standardConfig static_configs[] = {
 
     /* SDS Configs */
     createSDSConfig("primaryauth", "masterauth", MODIFIABLE_CONFIG | SENSITIVE_CONFIG, EMPTY_STRING_IS_NULL, server.primary_auth, NULL, NULL, NULL),
-    createSDSConfig("requirepass", NULL, MODIFIABLE_CONFIG | SENSITIVE_CONFIG, EMPTY_STRING_IS_NULL, server.requirepass, NULL, NULL, updateRequirePass),
+    createSDSConfig("requirepass", NULL, MODIFIABLE_CONFIG | SENSITIVE_CONFIG | INFALLIBLE_APPLY_CONFIG, EMPTY_STRING_IS_NULL, server.requirepass, NULL, NULL, updateRequirePass),
     createSDSConfig("availability-zone", NULL, MODIFIABLE_CONFIG, ALLOW_EMPTY_STRING, server.availability_zone, "", NULL, updateClusterAvailabilityZone),
     createSDSConfig("hash-seed", NULL, IMMUTABLE_CONFIG, EMPTY_STRING_IS_NULL, server.hash_seed, NULL, isValidDbHashSeed, NULL),
 
