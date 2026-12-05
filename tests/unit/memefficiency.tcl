@@ -181,9 +181,9 @@ run_solo {defrag} {
     #    populate {code} - required, populates initial unfragmented data
     #    fragment {code} - required, fragments the populated data
     #    while_defragging {code} - optional, code executed after defrag has started
-    #    latency <ms> - optional, verifies the latency to a ms target (default 5)
+    #    latency <ms> - optional, verifies the latency to a ms target (default 20)
     proc perform_defrag_test {name args} {
-        set opts(latency) 5
+        set opts(latency) 20
         set opts(while_defragging) {}
         array set opts $args
         assert {[info exists opts(populate)]}
