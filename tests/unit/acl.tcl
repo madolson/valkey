@@ -1757,7 +1757,7 @@ set server_path [tmpdir "server.acl-logout"]
 set fd [open [file join $server_path "user.acl"] w]
 puts $fd "user default on >defpass ~* &* +@all"
 close $fd
-start_server [list overrides [list "dir" $server_path "aclfile" "user.acl" "requirepass" "defpass"] tags [list "acl external:skip"]] {
+start_server [list overrides [list "dir" $server_path "aclfile" "user.acl" "requirepass" "defpass"] tags {"acl external:skip"}] {
     test {Commands queued after ACL DELUSER of the calling user do not run as the default user} {
         r AUTH default defpass
         r SET secret topsecret
