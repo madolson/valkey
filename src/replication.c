@@ -1929,7 +1929,11 @@ void replconfCommand(client *c) {
         } else if (!strcasecmp(objectGetVal(c->argv[j]), "getack")) {
             /* REPLCONF GETACK is used in order to request an ACK ASAP
              * to the replica. */
-            if (server.primary_host && server.primary) replicationSendAck();
+            if (server.primary_host && server.primary) {
+                replicationSendAck();
+                if (server.fsynced_reploff != -1 && server.fsynced_reploff < c->repl_data->reploff)
+                    server.repl_fack_wait_offset = c->repl_data->reploff;
+            }
             return;
         } else if (!strcasecmp(objectGetVal(c->argv[j]), "rdb-only")) {
             /* REPLCONF RDB-ONLY is used to identify the client only wants
