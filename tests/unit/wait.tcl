@@ -175,6 +175,30 @@ tags {"wait aof network external:skip"} {
             assert_equal [$master waitaof 1 0 0] {1 0}
         }
 
+        test {WAITAOF local copy everysec does not ack a write that was not fsynced} {
+            # Fsync now, so the next write lands inside the one second window of everysec.
+            test_config_set r appendfsync always
+            $master incr foo
+            $master config set appendfsync everysec
+
+            # With no-appendfsync-on-rewrite and a child process, the write reaches the
+            # AOF but no fsync happens until the child exits.
+            test_config_set r no-appendfsync-on-rewrite yes
+            test_config_set r rdb-key-save-delay 100000000
+            $master bgsave
+            test_defer {
+                catch {exec kill -9 [get_child_pid 0]}
+                waitForBgsave r
+            }
+            assert_equal [s rdb_bgsave_in_progress] 1
+            $master incr foo
+            assert_equal [$master waitaof 1 0 100] {0 0} ;# exits on timeout
+
+            catch {exec kill -9 [get_child_pid 0]}
+            waitForBgsave r
+            assert_equal [$master waitaof 1 0 10000] {1 0}
+        }
+
         test {WAITAOF local copy with appendfsync always} {
             r config set appendfsync always
             $master incr foo

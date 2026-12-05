@@ -1480,8 +1480,11 @@ void flushAppendOnlyFile(int force) {
              * This is needed to avoid a WAITAOF hang in case a module used RM_Call with the NO_AOF flag,
              * in which case primary_repl_offset will increase but fsynced_reploff_pending won't be updated
              * (because there's no reason, from the AOF POV, to call fsync) and then WAITAOF may wait on
-             * the higher offset (which contains data that was only propagated to replicas, and not to AOF) */
-            if (!sync_in_progress && server.aof_fsync != AOF_FSYNC_NO)
+             * the higher offset (which contains data that was only propagated to replicas, and not to AOF).
+             * aof_last_incr_fsync_offset advances when an fsync is requested, not when it completes, so
+             * also wait for the background fsync jobs, which publish the offset when the fsync succeeds. */
+            if (server.aof_fsync != AOF_FSYNC_NO && server.aof_last_incr_fsync_offset == server.aof_last_incr_size &&
+                !aofFsyncInProgress() && !bioPendingJobsOfType(BIO_CLOSE_AOF))
                 atomic_store_explicit(&server.fsynced_reploff_pending, server.primary_repl_offset,
                                       memory_order_relaxed);
             return;
