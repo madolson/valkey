@@ -52,13 +52,12 @@ start_server {tags {"modules acl"}} {
         # them, so the client authenticated as the module user can still select
         # any database.
         set rd [valkey_deferring_client]
+        test_defer [list $rd close]
+        test_defer {r aclcheck.module.user.rejected.db.list.free}
         $rd aclcheck.module.user.rejected.db.list
         assert_equal [$rd read] OK
         $rd select 5
         catch {$rd read} reply
-        $rd aclcheck.module.user.rejected.db.list.free
-        assert_equal OK [$rd read]
-        $rd close
         assert_equal OK $reply
     }
 
