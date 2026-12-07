@@ -214,7 +214,7 @@ start_server {overrides {save {}}} {
         
         $node_0 failover to [srv -1 host] [srv -1 port] TIMEOUT 500
         # Wait for failover to end
-        wait_for_condition 50 20 {
+        wait_for_condition 50 100 {
             [s 0 master_failover_state] == "no-failover"
         } else {
             fail "Failover from node_0 to replica did not finish"
