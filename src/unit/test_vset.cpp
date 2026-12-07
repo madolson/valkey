@@ -992,3 +992,20 @@ TEST_F(VsetTest, TestVsetIsValid) {
     vsetRelease(&set);
     mockFreeEntry(e1);
 }
+
+using VsetDeathTest = VsetTest;
+
+/* vsetSize() checks the tracked size with debugServerAssert, so this only dies if the unit tests enable debug asserts. */
+TEST_F(VsetDeathTest, TestVsetSizeDebugAssert) {
+    vset set;
+    vsetInit(&set);
+    mock_entry *e = mockCreateEntry("item", 123);
+    ASSERT_TRUE(vsetAddEntry(&set, mockGetExpiry, e));
+
+    set.size++;
+    EXPECT_DEATH(vsetSize(&set), "");
+    set.size--;
+
+    vsetRelease(&set);
+    mockFreeEntry(e);
+}

@@ -215,6 +215,7 @@ class BgIterationTest : public ::testing::Test {
         monotonicInit();
 
         bzero(&server, sizeof(server));
+        server.enable_debug_assert = 1;
         server.hz = 100;
         server.logfile = const_cast<char *>(logfile);
         createSharedObjects();

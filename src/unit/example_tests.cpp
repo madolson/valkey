@@ -14,6 +14,7 @@ class ExampleTest : public ::testing::Test {
     // The SetUp() function is called before each test.
     void SetUp() override {
         memset(&server, 0, sizeof(valkeyServer));
+        server.enable_debug_assert = 1;
         server.hz = CONFIG_DEFAULT_HZ;
     }
 

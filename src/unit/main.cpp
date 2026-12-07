@@ -4,12 +4,14 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
+#include "generated_wrappers.hpp"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 extern "C" {
+#include "server.h"
 #include "sha256.h"
 #include "util.h"
 }
@@ -87,6 +89,8 @@ int main(int argc, char **argv) {
 
     test_argc = argc;
     test_argv = argv;
+    /* Match tests/assets/default.conf. Fixtures that zero the server struct set it again. */
+    server.enable_debug_assert = 1;
     int result = RUN_ALL_TESTS();
     if (result == 0) {
         printf("\033[32mAll UNIT TESTS PASSED!\033[0m\n");

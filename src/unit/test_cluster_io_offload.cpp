@@ -47,6 +47,7 @@ class ClusterIOOffloadTest : public ::testing::Test {
         owned_conns_count = 0;
         owned_links_count = 0;
         memset(&server, 0, sizeof(server));
+        server.enable_debug_assert = 1;
         server.el = aeCreateEventLoop(1024);
         server.io_threads_num = 2;
         server.active_io_threads_num = 2;

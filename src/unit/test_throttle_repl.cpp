@@ -32,6 +32,7 @@ class ThrottleReplTest : public ::testing::Test {
     static void SetUpTestSuite() {
         /* Server set up */
         memset(&server, 0, sizeof(valkeyServer));
+        server.enable_debug_assert = 1;
         server.hz = CONFIG_DEFAULT_HZ;
         server.replicas = listCreate();
         server.client_obuf_limits[CLIENT_TYPE_REPLICA].soft_limit_bytes = COB_LIMIT;
