@@ -77,7 +77,7 @@ proc test_slave_load_expired_keys {aof} {
         # make replica create persistence file
         if {$aof == "yes"} {
             # we need to wait for the initial AOFRW to be done
-            wait_for_condition 100 10 {
+            wait_for_condition 50 100 {
                 [s -$replica_id aof_rewrite_scheduled] eq 0 &&
                 [s -$replica_id aof_rewrite_in_progress] eq 0
             } else {

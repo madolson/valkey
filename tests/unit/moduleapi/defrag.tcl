@@ -29,9 +29,12 @@ start_server {tags {"modules"} overrides {{save ""}}} {
             # due to maxstep
             r frag.create key2 10000 100 1000
 
-            after 2000
+            wait_for_condition 100 100 {
+                [getInfoProperty [r info defragtest_stats] defragtest_datatype_resumes] > 10
+            } else {
+                fail "defrag did not resume enough times"
+            }
             set info [r info defragtest_stats]
-            assert {[getInfoProperty $info defragtest_datatype_resumes] > 10}
             assert_equal 0 [getInfoProperty $info defragtest_datatype_wrong_cursor]
         }
 
@@ -39,9 +42,11 @@ start_server {tags {"modules"} overrides {{save ""}}} {
             r flushdb
             r frag.resetstats
 
-            after 2000
-            set info [r info defragtest_stats]
-            assert {[getInfoProperty $info defragtest_global_attempts] > 0}
+            wait_for_condition 100 100 {
+                [getInfoProperty [r info defragtest_stats] defragtest_global_attempts] > 0
+            } else {
+                fail "global defrag callback never ran"
+            }
         }
 
         test {Module defrag: global defrag resumes via cursor} {
@@ -52,9 +57,12 @@ start_server {tags {"modules"} overrides {{save ""}}} {
             # can't be defragged in one invocation, so the callback must be
             # re-invoked and resume from its saved cursor. This exercises the
             # endtime + per-module cursor forwarded to the global callback.
-            after 2000
+            wait_for_condition 100 100 {
+                [getInfoProperty [r info defragtest_stats] defragtest_global_resumes] > 0
+            } else {
+                fail "global defrag did not resume via cursor"
+            }
             set info [r info defragtest_stats]
-            assert {[getInfoProperty $info defragtest_global_resumes] > 0}
             assert_equal 0 [getInfoProperty $info defragtest_global_wrong_cursor]
         }
 
@@ -66,9 +74,12 @@ start_server {tags {"modules"} overrides {{save ""}}} {
             # A finished module is skipped for the rest of that cycle but must be
             # revisited on later cycles, so over time the callback runs many more
             # times than the single pass needed to walk all global strings.
-            after 3000
+            wait_for_condition 150 100 {
+                [getInfoProperty [r info defragtest_stats] defragtest_global_attempts] > 10000
+            } else {
+                fail "global defrag was not revisited on later cycles"
+            }
             set info [r info defragtest_stats]
-            assert {[getInfoProperty $info defragtest_global_attempts] > 10000}
             assert_equal 0 [getInfoProperty $info defragtest_global_wrong_cursor]
         }
 

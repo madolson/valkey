@@ -11,8 +11,11 @@ start_server {tags {"modules"}} {
         }
         r exec
 
-        after 500
-        assert_equal 20 [r get timer-incr-key]
+        wait_for_condition 50 100 {
+            [r get timer-incr-key] eq 20
+        } else {
+            fail "timers did not all fire: [r get timer-incr-key]"
+        }
     }
 
     test {RM_GetTimer: basic sanity} {
@@ -49,8 +52,11 @@ start_server {tags {"modules"}} {
         set id [r test.createtimer 10 timer-incr-key]
 
         # verify timer fired
-        after 500
-        assert_equal 1 [r get timer-incr-key]
+        wait_for_condition 50 100 {
+            [r get timer-incr-key] eq 1
+        } else {
+            fail "timer did not fire: [r get timer-incr-key]"
+        }
 
         # verify id does not exist
         assert_equal {} [r test.gettimer $id]

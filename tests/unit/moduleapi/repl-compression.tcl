@@ -54,7 +54,7 @@ start_server {overrides {save "" repl-compression lz4}} {
                 pause_process $replica_pid
                 set replica_paused 1
                 $primary set blocked:large $payload
-                wait_for_condition 50 20 {
+                wait_for_condition 100 50 {
                     [replica_line_uncompressed_bytes $primary] >=
                         $uncompressed_before + [string length $payload]
                 } else {
@@ -66,7 +66,7 @@ start_server {overrides {save "" repl-compression lz4}} {
                 # Replicated commands are not applied while the module command
                 # is busy, but decoding must continue past the first 1 MiB
                 # scheduling slice while the module yields to the event loop.
-                wait_for_condition 50 20 {
+                wait_for_condition 100 50 {
                     [$replica get_repl_read_offset] > $read_offset_before + 1024 * 1024
                 } else {
                     fail "Compressed replication stopped decoding during a yielding command"

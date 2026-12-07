@@ -192,7 +192,8 @@ start_server {tags {"repl external:skip"}} {
             r lpush c 2
             r lpush c 3
             $rd brpoplpush c d 5
-            after 1000
+            $rd read
+            wait_for_ofs_sync $B $A
             assert_equal [$A debug digest] [$B debug digest]
             assert_match {*calls=1,*} [cmdrstat rpoplpush $A]
             assert_match {} [cmdrstat lmove $A]
@@ -221,7 +222,8 @@ start_server {tags {"repl external:skip"}} {
                     r lpush c 2
                     r lpush c 3
                     $rd blmove c d $wherefrom $whereto 5
-                    after 1000
+                    $rd read
+                    wait_for_ofs_sync $B $A
                     assert_equal [$A debug digest] [$B debug digest]
                     assert_match {*calls=1,*} [cmdrstat lmove $A]
                     assert_match {} [cmdrstat rpoplpush $A]
@@ -877,11 +879,17 @@ foreach testType {Successful Aborted} {
                         set rd_replica [valkey_deferring_client -1]
                         $replica config set lua-time-limit 10
                         $rd_replica eval {while true do end} 0
-                        after 200
-                        assert_error {BUSY*} {$replica ping}
+                        wait_for_condition 100 50 {
+                            [catch {$replica ping} e] == 1 && [string match {BUSY*} $e]
+                        } else {
+                            fail "replica did not become BUSY"
+                        }
                         $replica script kill
-                        after 200 ; # Give some time to Lua to call the hook again...
-                        assert_equal [$replica ping] "PONG"
+                        wait_for_condition 100 50 {
+                            [catch {$replica ping} e] == 0 && $e eq "PONG"
+                        } else {
+                            fail "script was not killed: $e"
+                        }
                         $rd_replica close
                     }
 
@@ -1598,7 +1606,7 @@ test {Kill rdb child process if its dumping RDB is not useful} {
                 # Slave2 disconnect with master
                 $slave2 slaveof no one
                 # Should kill child
-                wait_for_condition 100 10 {
+                wait_for_condition 50 100 {
                     [s 0 rdb_bgsave_in_progress] eq 0
                 } else {
                     fail "can't kill rdb child"

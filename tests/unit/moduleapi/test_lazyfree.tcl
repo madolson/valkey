@@ -46,7 +46,7 @@ start_server {tags {"modules"} overrides {forkless-infrastructure-enabled yes fo
         r set stale v
         set loglines [count_log_lines 0]
         r bgsave
-        wait_for_log_messages 0 {"*created background thread to perform snapshot file close and rename*"} $loglines 100 10
+        wait_for_log_messages 0 {"*created background thread to perform snapshot file close and rename*"} $loglines 50 100
 
         r config set save "3600 1"
         r flushall

@@ -365,13 +365,18 @@ start_server {tags {"modules"}} {
         r config set busy-reply-threshold 10
         r function load REPLACE "#!hello name=mylib\nFUNCTION wait\nARGS 0\nSLEEP\nARGS 0\nRETURN"
         $rd fcall wait 0 100
-        after 1000
-        catch {r ping} e
-        assert_match {BUSY*} $e
+        wait_for_condition 100 50 {
+            [catch {r ping} e] == 1 && [string match {BUSY*} $e]
+        } else {
+            fail "server did not become BUSY"
+        }
         assert_match {running_script {name wait command {fcall wait 0 100} duration_ms *} engines {*}} [r FUNCTION STATS]
         r function kill
-        after 1000 ;
-        assert_equal [r ping] "PONG"
+        wait_for_condition 100 50 {
+            [catch {r ping} e] == 0 && $e eq "PONG"
+        } else {
+            fail "function was not killed: $e"
+        }
         assert_error {ERR Script killed by user with FUNCTION KILL*} {$rd read}
         $rd ping
         assert_equal [$rd read] "PONG"

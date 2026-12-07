@@ -40,6 +40,15 @@ start_server {tags {"qos"}} {
         }
     }
 
+    # A closed client is freed after the close returns; wait until only r is left.
+    proc wait_for_qos_clients_freed {} {
+        wait_for_condition 50 100 {
+            [s connected_clients] == 1
+        } else {
+            fail "closed clients were not freed: [r client list]"
+        }
+    }
+
     proc can_bind_loopback_ip {ip} {
         if {[catch {
             set s [socket -myaddr $ip [srv 0 "host"] [srv 0 "port"]]
@@ -200,6 +209,7 @@ start_server {tags {"qos"}} {
 
         # Close normal client c1
         catch {$c1 close}
+        wait_for_qos_clients_freed
 
         # Clearing priority-subnets dynamically does not affect already-zero prioritized counter
         r config set priority-subnets ""
@@ -249,6 +259,7 @@ start_server {tags {"qos"}} {
 
         catch {$p1 close}
         catch {$p2 close}
+        wait_for_qos_clients_freed
         r config set maxclients-reserved 0
         r config set priority-subnets ""
     }
@@ -285,6 +296,7 @@ start_server {tags {"qos"}} {
 
         catch {$p1 close}
         catch {$p2 close}
+        wait_for_qos_clients_freed
         r config set maxclients-reserved 0
         r config set priority-subnets ""
     }
@@ -307,6 +319,7 @@ start_server {tags {"qos"}} {
         assert_match "*connected_priority_clients:1*" [r info clients]
 
         catch {$p1 close}
+        wait_for_qos_clients_freed
         
         # Test mixed comma and space list
         r config set priority-subnets "$client_ip_mask, 1.1.1.1/32"
@@ -320,6 +333,7 @@ start_server {tags {"qos"}} {
         assert_match "*connected_priority_clients:1*" [r info clients]
         
         catch {$p2 close}
+        wait_for_qos_clients_freed
         r config set maxclients-reserved 0
         r config set priority-subnets ""
     }
@@ -339,6 +353,7 @@ start_server {tags {"qos"}} {
         assert_match "*connected_priority_clients:1*" [r info clients]
 
         catch {$p1 close}
+        wait_for_qos_clients_freed
         r config set maxclients-reserved 0
         r config set priority-subnets ""
     }
@@ -382,6 +397,7 @@ start_server {tags {"qos"}} {
                 catch {$p close}
             }
         }
+        wait_for_qos_clients_freed
         r config set maxclients-reserved 0
         r config set priority-subnets ""
     }
@@ -455,6 +471,7 @@ start_server {tags {"qos"}} {
             $c_normal close
             $c_alt close
             $c_norm2 close
+            wait_for_qos_clients_freed
             r config set maxclients-reserved 0
         }
     }
@@ -515,6 +532,7 @@ start_server {tags {"qos"}} {
         catch {$p1 close}
         catch {$p2 close}
         catch {$p3 close}
+        wait_for_qos_clients_freed
         r config set maxclients-reserved 0
         r config set priority-subnets ""
     }
@@ -560,6 +578,7 @@ start_server {tags {"qos"}} {
         foreach p $prio_clients {
             catch {$p close}
         }
+        wait_for_qos_clients_freed
         r config set maxclients-reserved 0
         r config set priority-subnets ""
     }
@@ -616,6 +635,7 @@ start_server {tags {"qos"}} {
         catch {$c2 close}
         catch {$c3 close}
         catch {$c5 close}
+        wait_for_qos_clients_freed
         r config set maxclients-reserved 0
         r config set priority-subnets ""
     }
@@ -650,6 +670,7 @@ start_server {tags {"qos"}} {
         catch {$c1 close}
         catch {$c2 close}
         catch {$c3 close}
+        wait_for_qos_clients_freed
 
         # Case 2: maxclients-reserved > 0, but priority-subnets is empty
         r config set maxclients-reserved 2

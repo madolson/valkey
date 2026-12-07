@@ -134,11 +134,13 @@ start_server {tags {"obuf-limits external:skip logreqres:skip"}} {
         assert {[$rd read] eq "OK"}
         $rd lrange mylist 0 -1
         $rd flush
-        after 100
 
         # Before we read reply, the server will close this client.
-        set clients [r client list]
-        assert_no_match "*name=mybiglist*" $clients
+        wait_for_condition 50 100 {
+            ![string match "*name=mybiglist*" [r client list]]
+        } else {
+            fail "client exceeding output buffer limit was not disconnected"
+        }
         set cur_mem [s used_memory]
         # 10k just is a deviation threshold
         assert {$cur_mem < 10000 + $orig_mem}

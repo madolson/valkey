@@ -30,8 +30,11 @@ tags "modules" {
         } 
 
         test {Test module cron hook} {
-            after 100
-            assert {[r hooks.event_count cron-loop] > 0}
+            wait_for_condition 50 100 {
+                [r hooks.event_count cron-loop] > 0
+            } else {
+                fail "cron-loop hook never fired"
+            }
             set hz [r hooks.event_last cron-loop]
             assert_equal $hz 10
         }
@@ -302,10 +305,7 @@ tags "modules" {
             $replica replicaof $master_host $master_port
 
             wait_replica_online $master
-            # In case of bio thread RDB download, there can be up to 1000ms
-            # (1 replication cron loop) delay until the rdb starts loading
-            after 1000
-            wait_done_loading r
+            wait_for_sync r
 
             test {Test master link up hook} {
                 assert_equal [r hooks.event_count masterlink-up] 1

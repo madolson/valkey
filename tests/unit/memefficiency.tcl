@@ -277,9 +277,12 @@ run_solo {defrag} {
                 # alter the CPU limits and check that they took effect
                 r config set active-defrag-cycle-min 1
                 r config set active-defrag-cycle-max 1
-                after 120
                 # it's possible that defrag has already completed
-                assert {[s active_defrag_running] == 1}
+                wait_for_condition 50 20 {
+                    [s active_defrag_running] == 1
+                } else {
+                    fail "active defrag CPU did not drop to 1 after config change"
+                }
 
                 # now bump up the CPU to finish quickly
                 r config set active-defrag-cycle-min 40
