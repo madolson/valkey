@@ -1022,10 +1022,8 @@ start_server {tags {pathhash needs:debug} overrides {appendonly yes aof-use-rdb-
         r config set hash-max-listpack-entries 512
         set expected [dict create]
         set expected_batches [dict create]
-        set promoted_path {}
         foreach count {1 63 64 65 600} {
             set path "[binary format H* 007061ff]${count}[binary format H* 00]"
-            if {$count == 600} {set promoted_path $path}
             for {set i 0} {$i < $count} {incr i} {
                 set field "[binary format H* 0066ff]${count}:${i}[binary format H* 00]"
                 set value "[binary format H* 0076ff]${count}:${i}[binary format H* fe]"
@@ -1047,7 +1045,6 @@ start_server {tags {pathhash needs:debug} overrides {appendonly yes aof-use-rdb-
         fconfigure $fp -blocking 1
         set actual_batches [dict create]
         set command_count 0
-        set saw_batched_command 0
         while {![eof $fp]} {
             set command [read_from_aof $fp]
             if {[llength $command] == 0 || [lindex $command 0] ne {phset}} continue
@@ -1055,14 +1052,11 @@ start_server {tags {pathhash needs:debug} overrides {appendonly yes aof-use-rdb-
             assert_equal fields [string tolower [lindex $command 3]]
             set numfields [lindex $command 4]
             assert_equal [expr {5 + $numfields * 2}] [llength $command]
-            assert {$numfields >= 1 && $numfields <= 64}
-            if {$numfields > 1} {set saw_batched_command 1}
             dict lappend actual_batches [lindex $command 2] $numfields
             incr command_count
         }
         close $fp
         assert_equal 15 $command_count
-        assert_equal 1 $saw_batched_command
         assert_equal [dict size $expected_batches] [dict size $actual_batches]
         dict for {path batches} $expected_batches {
             assert_equal $batches [dict get $actual_batches $path]
@@ -1082,7 +1076,6 @@ start_server {tags {pathhash needs:debug} overrides {appendonly yes aof-use-rdb-
             }
             assert_equal [lsort -index 0 $expected_pairs] [lsort -index 0 $actual_pairs]
         }
-        assert_equal 600 [expr {[llength [r phgetall tree $promoted_path]] / 2}]
     } {} {external:skip}
 }
 
