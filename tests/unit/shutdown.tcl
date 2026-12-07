@@ -41,7 +41,7 @@ start_server {tags {"shutdown external:skip"} overrides {save {900 1}}} {
         r debug pause-cron 1
         set pid [s process_id]
         exec kill -SIGTERM $pid
-        after 10;               # Give signal handler some time to run
+        wait_for_log_messages 0 {"*Received SIGTERM scheduling shutdown*"} 0 100 50
         r shutdown abort
         verify_log_message 0 "*Shutdown manually aborted*" 0
         r debug pause-cron 0

@@ -1246,8 +1246,7 @@ start_server {overrides {forkless-infrastructure-enabled yes save ""}} {
         r config set rdb-key-save-delay 0
         waitForBgsave r
         
-        # Wait for blocking commands to complete and read responses
-        after 1000
+        # Read responses of the blocking commands that were released
         $rd8 read
         $rd9 read
         $rd1 read
