@@ -4296,6 +4296,8 @@ static int parseMultibulk(client *c,
             } else if (ll > 16384 && auth_required) {
                 return READ_FLAGS_ERROR_UNAUTHENTICATED_BULK_LEN;
             }
+            /* c->bulklen is a long, so 32 bits on 32-bit builds, and later code computes
+             * bulklen + 2. Replicated clients skip the proto-max-bulk-len check above. */
             if (ll > LONG_MAX - 2) {
                 return READ_FLAGS_ERROR_MBULK_INVALID_BULK_LEN;
             }
