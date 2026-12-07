@@ -608,14 +608,14 @@ start_server {
         wait_for_blocked_clients_count 2
 
         # After a while call xadd and let rd2 re-process the command.
-        after 200
+        after 500
         r xadd mystream * field value
         assert_equal {} [$rd2 read]
         set end [clock milliseconds]
 
-        # Before the fix in #13004, this time would have been 1200+ (i.e. more than 1200ms),
+        # Before the fix in #13004, this time would have been 1500+ (i.e. more than 1500ms),
         # now it should be 1000, but in order to avoid timing issues, we increase the range a bit.
-        assert_range [expr $end-$start] 1000 1199
+        assert_range [expr $end-$start] 1000 1400
 
         $rd1 close
         $rd2 close
