@@ -162,7 +162,7 @@ start_cluster 1 1 {tags {external:skip cluster} } {
 
 
         # Wait for replication to catch up
-        after 500
+        wait_for_ofs_sync [Rn $primary_id] $replica
 
         # Verify data exists in the replica
         for {set db 0} {$db < 16} {incr db} {
@@ -213,7 +213,7 @@ start_cluster 1 1 {tags {external:skip cluster} } {
         R $primary_id set key2 "value2_db2"
         
         # Wait for replication to catch up
-        after 500
+        wait_for_ofs_sync [Rn $primary_id] $replica
         
         # Verify keys exist in replica
         $replica select 1
@@ -239,7 +239,7 @@ start_cluster 1 1 {tags {external:skip cluster} } {
         $replica select 1
         R $primary_id select 1
         R $primary_id set $key "value1"
-        after 500 
+        wait_for_ofs_sync [Rn $primary_id] $replica
         
         assert_equal [$replica exists $key] 1
 

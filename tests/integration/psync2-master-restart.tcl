@@ -165,6 +165,8 @@ start_server {} {
         assert {[status $master sync_partial_ok] == 1}
         assert {[status $replica sync_partial_ok] == 1}
 
+        wait_for_ofs_sync $master $replica
+        wait_for_ofs_sync $replica $sub_replica
         set digest [$master debug digest]
         assert {$digest eq [$replica debug digest]}
         assert {$digest eq [$sub_replica debug digest]}
@@ -219,6 +221,8 @@ start_server {} {
         assert {[status $master rdb_last_load_keys_expired] == 2048}
         assert {[status $replica sync_full] == 1}
 
+        wait_for_ofs_sync $master $replica
+        wait_for_ofs_sync $replica $sub_replica
         set digest [$master debug digest]
         assert {$digest eq [$replica debug digest]}
         assert {$digest eq [$sub_replica debug digest]}

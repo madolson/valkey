@@ -74,7 +74,7 @@ start_server {tags {"repl external:skip"}} {
 
         test {MASTER and SLAVE dataset should be identical after complex ops} {
             createComplexDataset r 10000
-            after 500
+            wait_for_ofs_sync [srv 0 client] [srv -1 client]
             if {[r debug digest] ne [r -1 debug digest]} {
                 set csv1 [csvdump r]
                 set csv2 [csvdump {r -1}]

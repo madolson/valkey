@@ -192,7 +192,8 @@ start_server {tags {"repl external:skip"}} {
             r lpush c 2
             r lpush c 3
             $rd brpoplpush c d 5
-            after 1000
+            $rd read
+            wait_for_ofs_sync $B $A
             assert_equal [$A debug digest] [$B debug digest]
             assert_match {*calls=1,*} [cmdrstat rpoplpush $A]
             assert_match {} [cmdrstat lmove $A]
@@ -221,7 +222,8 @@ start_server {tags {"repl external:skip"}} {
                     r lpush c 2
                     r lpush c 3
                     $rd blmove c d $wherefrom $whereto 5
-                    after 1000
+                    $rd read
+                    wait_for_ofs_sync $B $A
                     assert_equal [$A debug digest] [$B debug digest]
                     assert_match {*calls=1,*} [cmdrstat lmove $A]
                     assert_match {} [cmdrstat rpoplpush $A]
