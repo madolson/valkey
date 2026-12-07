@@ -30,8 +30,11 @@ tags "modules" {
         } 
 
         test {Test module cron hook} {
-            after 100
-            assert {[r hooks.event_count cron-loop] > 0}
+            wait_for_condition 50 100 {
+                [r hooks.event_count cron-loop] > 0
+            } else {
+                fail "cron-loop hook never fired"
+            }
             set hz [r hooks.event_last cron-loop]
             assert_equal $hz 10
         }
