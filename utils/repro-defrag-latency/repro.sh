@@ -6,15 +6,16 @@
 #
 #   -m sigstop  run stall.py against the tree's servers (default)
 #   -m oversub  run `./runtest --clients 16` in load_tree on the same cpus, in a loop
+#   -m bench    run -k valkey-server/valkey-benchmark pairs from load_tree on the same cpus
 #
 # Each tree must already be built. Prints one line per run: iter label PASS|FAIL max_latency_ms.
 set -u
-iters=40 cpus=0-3 mode=sigstop stall="4 6 100 300" load_tree= baseport=24000
+iters=40 pairs=4 cpus=0-3 mode=sigstop stall="4 6 100 300" load_tree= baseport=24000
 test='Active Defrag tracking table: standalone'
-while getopts n:t:c:m:s:l:p: o; do
+while getopts n:t:c:m:s:l:p:k: o; do
     case $o in
     n) iters=$OPTARG ;; t) test=$OPTARG ;; c) cpus=$OPTARG ;; m) mode=$OPTARG ;;
-    s) stall=$OPTARG ;; l) load_tree=$OPTARG ;; p) baseport=$OPTARG ;; *) exit 2 ;;
+    s) stall=$OPTARG ;; k) pairs=$OPTARG ;; l) load_tree=$OPTARG ;; p) baseport=$OPTARG ;; *) exit 2 ;;
     esac
 done
 shift $((OPTIND - 1))
@@ -24,7 +25,10 @@ mkdir -p "$logdir"
 echo "# logs in $logdir; mode=$mode cpus=$cpus stall=($stall) test='$test'" >&2
 
 load_pid=
-cleanup() { [ -n "$load_pid" ] && kill -- -"$load_pid" 2>/dev/null; }
+cleanup() {
+    [ -n "$load_pid" ] && kill -- -"$load_pid" 2>/dev/null
+    [ "$mode" = bench ] && pkill -f "^$load_tree/src/valkey-(server|benchmark)"
+}
 trap cleanup EXIT
 if [ "$mode" = oversub ]; then
     [ -n "$load_tree" ] || { echo "-m oversub needs -l load_tree" >&2; exit 2; }
@@ -32,6 +36,20 @@ if [ "$mode" = oversub ]; then
         --baseport $((baseport + 5000)) --tags -slow >/dev/null 2>&1; done" &
     load_pid=$!
     sleep 30 # let the load ramp up
+elif [ "$mode" = bench ]; then
+    [ -n "$load_tree" ] || { echo "-m bench needs -l load_tree" >&2; exit 2; }
+    setsid bash -c "
+        for ((j = 0; j < $pairs; j++)); do
+            p=\$(($baseport + 6000 + j))
+            taskset -c $cpus '$load_tree/src/valkey-server' --port \$p --bind 127.0.0.1 --save '' --appendonly no \
+                --dir /tmp >/dev/null 2>&1 &
+            sleep 0.5
+            taskset -c $cpus '$load_tree/src/valkey-benchmark' -p \$p -c 32 -n 2000000000 -r 100000 \
+                -t set,get -l -q >/dev/null 2>&1 &
+        done
+        wait" &
+    load_pid=$!
+    sleep 5
 fi
 
 arms=("$@")
