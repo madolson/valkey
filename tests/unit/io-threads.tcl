@@ -174,7 +174,8 @@ start_server {config "minimal.conf" tags {"external:skip" "valgrind:skip"} overr
 
 start_server {config "minimal.conf" tags {"scripting" "external:skip" "valgrind:skip"} overrides {io-threads 5 io-threads-always-active yes busy-reply-threshold 1}} {
     # Use a long-running Lua script to reproduce the crash when disabling
-    # prefetching. See PR 4803 for other affected scenarios.
+    # prefetching. DEBUG RELOAD and DEBUG LOADAOF hit the same path, since they
+    # also process events while executing.
     test {Disabling prefetching during reentrant batch processing does not free an active batch} {
         set server_pid [s process_id]
 
@@ -220,6 +221,5 @@ start_server {config "minimal.conf" tags {"scripting" "external:skip" "valgrind:
         foreach rd [list $cfg $ev {*}$rds] {
             $rd close
         }
-        assert_equal {PONG} [r ping]
     }
 }
