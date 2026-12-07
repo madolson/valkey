@@ -1103,6 +1103,10 @@ static int computeDefragCycleUs(void) {
         dutyCycleUs -= defrag.timeproc_overage_us;
         defrag.timeproc_overage_us = 0;
 
+        /* DEBUG (repro/defrag-latency): disable starvation protection. The next cycle no longer
+         * scales with the preceding wait, it is capped at the base duty cycle. */
+        if (dutyCycleUs > server.active_defrag_cycle_us) dutyCycleUs = server.active_defrag_cycle_us;
+
         if (dutyCycleUs < server.active_defrag_cycle_us) {
             /* We never reduce our cycle time, that would increase overhead.  Instead, we track this
              *  as part of the overage, and increase wait time between cycles. */
