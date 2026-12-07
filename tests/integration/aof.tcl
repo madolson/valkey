@@ -365,7 +365,7 @@ tags {"aof external:skip logreqres:skip"} {
 
             # Blocking path, be blocked and then released.
             $client2 blmpop 0 2 mylist mylist2 left count 2
-            after 100
+            wait_for_blocked_clients_count 1
             $client lpush mylist2 a b c
 
             # Pop up the last element in mylist2
@@ -412,7 +412,7 @@ tags {"aof external:skip logreqres:skip"} {
 
             # Blocking path, be blocked and then released.
             $client2 bzmpop 0 2 myzset myzset2 min count 2
-            after 100
+            wait_for_blocked_clients_count 1
             $client zadd myzset2 1 one 2 two 3 three
 
             # Pop up the last element in myzset2
