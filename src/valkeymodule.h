@@ -838,6 +838,8 @@ typedef struct ValkeyModuleSwapDbInfo {
 
 /* Key change kinds, see ValkeyModule_SubscribeToKeyChanges. */
 #define VALKEYMODULE_KEYCHANGE_KEY 0     /* `key` in `dbid` changed; open it to read its new state. */
+                                         /* With `from_key`: RENAME or MOVE gave it the value of
+                                          * `from_key` in `from_dbid`, which is gone. */
 #define VALKEYMODULE_KEYCHANGE_FLUSHDB 1 /* `dbid` (-1: every db) is about to be emptied. */
 #define VALKEYMODULE_KEYCHANGE_SWAPDB 2  /* `dbid` and `dbid2` were swapped. */
 
@@ -848,6 +850,8 @@ typedef struct ValkeyModuleKeyChange {
     int dbid;                /* KEY: the key's db. FLUSHDB: the db, or -1. SWAPDB: the first db. */
     int dbid2;               /* SWAPDB: the second db. Otherwise -1. */
     ValkeyModuleString *key; /* KEY: the key. Otherwise NULL. */
+    int from_dbid;                /* KEY after RENAME or MOVE: the source key's db. Otherwise -1. */
+    ValkeyModuleString *from_key; /* KEY after RENAME or MOVE: the source key. Otherwise NULL. */
 } ValkeyModuleKeyChange;
 
 #define VALKEYMODULE_KEYINFO_VERSION 1

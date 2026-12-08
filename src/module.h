@@ -212,7 +212,7 @@ int moduleTryAcquireGIL(void);
 void moduleReleaseGIL(void);
 void moduleNotifyKeyspaceEvent(int type, const char *event, robj *key, int dbid);
 unsigned long moduleNotifyKeyspaceSubscribersCnt(void);
-void moduleNotifyKeyChange(int dbid, robj *key);
+void moduleNotifyKeyChange(int dbid, robj *key, int from_dbid, robj *from_key);
 void moduleNotifyFlushDbChange(int dbid);
 void moduleNotifySwapDbChange(int dbid1, int dbid2);
 void firePostExecutionUnitJobs(void);

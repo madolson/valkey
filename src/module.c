@@ -9755,8 +9755,10 @@ int VM_SubscribeToKeyspaceEvents(ValkeyModuleCtx *ctx, int types, ValkeyModuleNo
  *   This is the same point that invalidates WATCH and client-side tracking
  *   (signalModifiedKey), so it fires exactly when either would. The key is
  *   in its new state: open it to read it; an empty key means it is gone.
- *   RENAME reports the source and then the destination; MOVE the key in
- *   the source db and then in the destination db.
+ *   RENAME and MOVE are one change of the destination whose
+ *   `change->from_key` (in `change->from_dbid`) names the source, which no
+ *   longer exists: a module that tracks values by key name, or shares memory
+ *   with them, moves its state instead of dropping and rebuilding it.
  * - VALKEYMODULE_KEYCHANGE_FLUSHDB: `change->dbid` (-1 for all) is about to be
  *   emptied by FLUSHDB or FLUSHALL. No per-key change follows.
  * - VALKEYMODULE_KEYCHANGE_SWAPDB: `change->dbid` and `change->dbid2` were
@@ -9784,11 +9786,11 @@ int VM_SubscribeToKeyChanges(ValkeyModuleCtx *ctx, ValkeyModuleKeyChangeFunc cal
 }
 
 /* Dispatcher for VM_SubscribeToKeyChanges. Mirrors moduleNotifyKeyspaceEvent. */
-static void moduleFireKeyChange(int kind, int dbid, int dbid2, robj *key) {
+static void moduleFireKeyChange(int kind, int dbid, int dbid2, robj *key, int from_dbid, robj *from_key) {
     enterExecutionUnit(0, 0);
     client *executing_client = server.executing_client;
     int origin_dbid = (executing_client != NULL) ? executing_client->db->id : -1;
-    ValkeyModuleKeyChange change = {VALKEYMODULE_KEYCHANGE_VERSION, kind, dbid, dbid2, key};
+    ValkeyModuleKeyChange change = {VALKEYMODULE_KEYCHANGE_VERSION, kind, dbid, dbid2, key, from_dbid, from_key};
 
     listIter li;
     listNode *ln;
@@ -9816,19 +9818,19 @@ static void moduleFireKeyChange(int kind, int dbid, int dbid2, robj *key) {
     exitExecutionUnit();
 }
 
-void moduleNotifyKeyChange(int dbid, robj *key) {
+void moduleNotifyKeyChange(int dbid, robj *key, int from_dbid, robj *from_key) {
     if (listLength(moduleKeyChangeSubscribers) == 0) return;
-    moduleFireKeyChange(VALKEYMODULE_KEYCHANGE_KEY, dbid, -1, key);
+    moduleFireKeyChange(VALKEYMODULE_KEYCHANGE_KEY, dbid, -1, key, from_dbid, from_key);
 }
 
 void moduleNotifyFlushDbChange(int dbid) {
     if (listLength(moduleKeyChangeSubscribers) == 0) return;
-    moduleFireKeyChange(VALKEYMODULE_KEYCHANGE_FLUSHDB, dbid, -1, NULL);
+    moduleFireKeyChange(VALKEYMODULE_KEYCHANGE_FLUSHDB, dbid, -1, NULL, -1, NULL);
 }
 
 void moduleNotifySwapDbChange(int dbid1, int dbid2) {
     if (listLength(moduleKeyChangeSubscribers) == 0) return;
-    moduleFireKeyChange(VALKEYMODULE_KEYCHANGE_SWAPDB, dbid1, dbid2, NULL);
+    moduleFireKeyChange(VALKEYMODULE_KEYCHANGE_SWAPDB, dbid1, dbid2, NULL, -1, NULL);
 }
 
 /* Whether any module post-execution-unit job is pending. Kept as a tiny
