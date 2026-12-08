@@ -175,6 +175,39 @@ tags {"benchmark network external:skip logreqres:skip"} {
             assert_equal 48 [r strlen k]
         }
 
+        test {benchmark: weighted value size distribution} {
+            set cmd [valkeybenchmark $master_host $master_port "-c 1 -n 1000 -r 1000 --sequential -t set -d 10:50,100000:50"]
+            set output [common_bench_setup $cmd]
+            set sizes {}
+            foreach key [r keys key:*] {
+                dict incr sizes [r strlen $key]
+            }
+            assert_equal {10 100000} [lsort -integer [dict keys $sizes]]
+            # The printed histogram matches what the server received.
+            assert_match "*10 bytes: [dict get $sizes 10] *" $output
+            assert_match "*100000 bytes: [dict get $sizes 100000] *" $output
+        }
+
+        test {benchmark: value size distribution with pipelined __data__ inside an argument} {
+            set cmd [valkeybenchmark $master_host $master_port "-P 4 -n 400 -r 400 --sequential -d 5:1,7:1 -- hset h __rand_int__ x__data__y__data__"]
+            common_bench_setup $cmd
+            assert_equal 400 [r hlen h]
+            set lens {}
+            foreach v [dict values [r hgetall h]] {
+                assert_match {x*y*} $v
+                dict incr lens [string length $v]
+            }
+            assert_equal {12 14 16} [lsort -integer [dict keys $lens]]
+        }
+
+        test {benchmark: invalid value size distribution is rejected} {
+            foreach spec {10:0 10: :5 0:1 10x:1 10:1,abc 10:1x} {
+                set cmd [valkeybenchmark $master_host $master_port "-n 1 -t set -d $spec"]
+                catch {exec {*}$cmd 2>@1} output
+                assert_match "*Invalid -d value distribution*" $output
+            }
+        }
+
         test {benchmark: keyspace length} {
             set cmd [valkeybenchmark $master_host $master_port "-r 50 -t set -n 1000"]
             common_bench_setup $cmd
@@ -710,6 +743,21 @@ tags {"benchmark network external:skip logreqres:skip"} {
 # Cluster mode tests
 tags {"benchmark network external:skip cluster"} {
     start_cluster 3 0 {tags {"external:skip"}} {
+        test "Cluster benchmark: value size distribution keeps {tag} routing" {
+            set cmd [valkeybenchmark [srv 0 host] [srv 0 port] "--cluster -n 300 -r 300 --sequential -t set -d 10:1,20:1"]
+            exec {*}$cmd
+            set total 0
+            set sizes {}
+            for {set id 0} {$id < 3} {incr id} {
+                foreach key [R $id keys "key:*"] {
+                    incr total
+                    dict incr sizes [R $id strlen $key]
+                }
+            }
+            assert_equal 300 $total
+            assert_equal {10 20} [lsort -integer [dict keys $sizes]]
+        }
+
         test "Cluster benchmark: dataset with {tag} validates replacement" {
             # Create test CSV dataset
             set csv_data "id,name\n1,Item1\n2,Item2"

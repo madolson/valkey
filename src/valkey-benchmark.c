@@ -274,6 +274,7 @@ static void updateClusterSlotsConfiguration(void);
 static long long showThroughput(struct aeEventLoop *eventLoop, long long id, void *clientData);
 int runFuzzerClients(const char *host, int port, int max_commands, int parallel_clients, int cluster_mode, long long num_keys, cliSSLconfig *ssl_config, const char *log_level, int fuzz_flags);
 static int parseCommandTemplate(int argc, char **argv);
+static void genBenchmarkRandomData(char *data, int count);
 
 /* Dict callbacks */
 static uint64_t dictSdsHash(const void *key);
@@ -582,6 +583,121 @@ static void replacePlaceholders(char *cmd_data, int cmd_count) {
             replacePlaceholder(indices, count, cmd, key_counter);
         }
     }
+}
+
+/* Value size distribution given as -d size:weight[,size:weight...]. Commands
+ * are built with SIZEDIST_MARKER in place of the value, and every request
+ * rewrites the bulk strings holding a marker with a value of a randomly
+ * picked size. */
+#define SIZEDIST_MAX 64
+#define SIZEDIST_MARKER "\x01vb-value\x01"
+#define SIZEDIST_MARKER_LEN (sizeof(SIZEDIST_MARKER) - 1)
+static struct sizeDist {
+    int count;                           /* Number of sizes, zero if -d is a single size */
+    int sizes[SIZEDIST_MAX];             /* Value sizes */
+    long long cumweight[SIZEDIST_MAX];   /* Cumulative weights */
+    char *data;                          /* Random data of the largest size */
+    const char *cmd;                     /* Command template of the running test, NULL if it has no marker */
+    size_t cmd_len;                      /* Length of the template */
+    _Atomic uint64_t sent[SIZEDIST_MAX]; /* Values sent per size in the running test */
+} sizedist;
+
+static int pickValueSize(void) {
+    long long r = rand62() % sizedist.cumweight[sizedist.count - 1];
+    int i = 0;
+    while (r >= sizedist.cumweight[i]) i++;
+    atomic_fetch_add_explicit(&sizedist.sent[i], 1, memory_order_relaxed);
+    return sizedist.sizes[i];
+}
+
+/* Append the RESP command(s) in 'cmd' to 'obuf', replacing every marker with
+ * a value of a randomly picked size and fixing up the bulk string lengths. */
+static sds catSizeDistCommand(sds obuf, const char *cmd, size_t len) {
+    const char *p = cmd, *end = cmd + len, *copied = cmd;
+    while (p < end) {
+        const char *line_end = memchr(p, '\n', end - p);
+        if (!line_end) break;
+        if (*p != '$') {
+            p = line_end + 1;
+            continue;
+        }
+        size_t arglen = strtoul(p + 1, NULL, 10);
+        const char *arg = line_end + 1, *arg_end = arg + arglen;
+        int markers = 0;
+        for (const char *m = arg; (m = memmem(m, arg_end - m, SIZEDIST_MARKER, SIZEDIST_MARKER_LEN)); m += SIZEDIST_MARKER_LEN)
+            markers++;
+        if (markers) {
+            int sizes[markers];
+            size_t newlen = arglen - markers * SIZEDIST_MARKER_LEN;
+            for (int i = 0; i < markers; i++) {
+                sizes[i] = pickValueSize();
+                newlen += sizes[i];
+            }
+            obuf = sdscatlen(obuf, copied, p - copied);
+            obuf = sdscatfmt(obuf, "$%U\r\n", (unsigned long long)newlen);
+            const char *a = arg;
+            for (int i = 0; i < markers; i++) {
+                const char *m = memmem(a, arg_end - a, SIZEDIST_MARKER, SIZEDIST_MARKER_LEN);
+                obuf = sdscatlen(obuf, a, m - a);
+                obuf = sdscatlen(obuf, sizedist.data, sizes[i]);
+                a = m + SIZEDIST_MARKER_LEN;
+            }
+            obuf = sdscatlen(obuf, a, arg_end - a);
+            copied = arg_end;
+        }
+        p = arg_end + 2; /* Skip the trailing CRLF. */
+    }
+    return sdscatlen(obuf, copied, end - copied);
+}
+
+/* Parse -d size:weight[,size:weight...]. Returns 0 on error. */
+static int parseSizeDist(const char *arg) {
+    int nparts;
+    sds *parts = sdssplitlen(arg, strlen(arg), ",", 1, &nparts);
+    int ok = nparts > 0 && nparts <= SIZEDIST_MAX;
+    long long total = 0;
+    int maxsize = 0;
+    for (int i = 0; ok && i < nparts; i++) {
+        char *colon = strchr(parts[i], ':'), *eptr;
+        if (!colon) {
+            ok = 0;
+            break;
+        }
+        long size = strtol(parts[i], &eptr, 10);
+        if (eptr != colon) {
+            ok = 0;
+            break;
+        }
+        long weight = strtol(colon + 1, &eptr, 10);
+        if (eptr == colon + 1 || *eptr != '\0' || size < 1 || size > 1024 * 1024 * 1024 || weight < 1) {
+            ok = 0;
+            break;
+        }
+        total += weight;
+        sizedist.sizes[i] = size;
+        sizedist.cumweight[i] = total;
+        if (size > maxsize) maxsize = size;
+    }
+    sdsfreesplitres(parts, nparts);
+    if (!ok) return 0;
+    sizedist.count = nparts;
+    sizedist.data = zmalloc(maxsize);
+    genBenchmarkRandomData(sizedist.data, maxsize);
+    config.datasize = maxsize;
+    return 1;
+}
+
+static void showSizeDistReport(void) {
+    if (!sizedist.cmd) return;
+    uint64_t total = 0;
+    for (int i = 0; i < sizedist.count; i++) total += sizedist.sent[i];
+    printf("Value sizes sent:\n");
+    for (int i = 0; i < sizedist.count; i++) {
+        uint64_t n = sizedist.sent[i];
+        printf("  %10d bytes: %llu (%.2f%%)\n", sizedist.sizes[i], (unsigned long long)n,
+               total ? 100.0 * n / total : 0.0);
+    }
+    printf("\n");
 }
 
 static void releasePausedClient(client c) {
@@ -991,6 +1107,18 @@ static void writeHandler(aeEventLoop *el, int fd, void *privdata, int mask) {
             if (config.cluster_mode && c->stagptr) {
                 scanClusterTags(c, c->obuf + c->prefixlen);
             }
+        } else if (sizedist.cmd) {
+            /* Value size distribution: rebuild the pipeline from the template. */
+            static _Thread_local sds scratch = NULL;
+            if (!scratch) scratch = sdsempty();
+            sdssetlen(c->obuf, c->prefixlen);
+            for (int p = 0; p < config.pipeline; p++) {
+                sdsclear(scratch);
+                scratch = sdscatlen(scratch, sizedist.cmd, sizedist.cmd_len);
+                if (config.replace_placeholders) replacePlaceholders(scratch, 1);
+                c->obuf = catSizeDistCommand(c->obuf, scratch, sdslen(scratch));
+            }
+            if (config.cluster_mode && c->stagptr) scanClusterTags(c, c->obuf + c->prefixlen);
         } else {
             /* Standard mode */
             if (config.replace_placeholders) {
@@ -1265,7 +1393,10 @@ static void showReport(void) {
         printf("====== %s ======\n", config.title);
         printf("  %d requests completed in %.2f seconds\n", config.requests_finished, (float)config.totlatency / 1000);
         printf("  %d parallel clients\n", config.numclients);
-        printf("  %d bytes payload\n", config.datasize);
+        if (sizedist.cmd)
+            printf("  %d value sizes, up to %d bytes\n", sizedist.count, config.datasize);
+        else
+            printf("  %d bytes payload\n", config.datasize);
         printf("  keep alive: %d\n", config.keepalive);
         if (config.cluster_mode) {
             const char *node_roles = NULL;
@@ -1297,6 +1428,7 @@ static void showReport(void) {
         /* Show the RPS Report */
         showRPSReport();
         printf("\n");
+        showSizeDistReport();
         printf("Latency by percentile distribution:\n");
         struct hdr_iter iter;
         long long previous_cumulative_count = -1;
@@ -1342,6 +1474,7 @@ static void showReport(void) {
     } else {
         printf("%*s\r", config.last_printed_bytes, " "); // ensure there is a clean line
         printf("%s: %.2f requests per second, p50=%.3f msec\n", config.title, reqpersec, p50);
+        showSizeDistReport();
     }
 }
 
@@ -1402,6 +1535,12 @@ static void benchmarkSequence(const char *title, char *cmd, int len, int seqlen)
     }
 
     initPlaceholders(cmd, len);
+    sizedist.cmd = NULL;
+    if (sizedist.count && memmem(cmd, len, SIZEDIST_MARKER, SIZEDIST_MARKER_LEN)) {
+        sizedist.cmd = cmd;
+        sizedist.cmd_len = len;
+        for (int i = 0; i < sizedist.count; i++) sizedist.sent[i] = 0;
+    }
     if (config.num_threads) initBenchmarkThreads();
 
     if (config.rps > 0) {
@@ -1877,7 +2016,14 @@ int parseOptions(int argc, char **argv) {
             config.resp3 = 1;
         } else if (!strcmp(argv[i], "-d")) {
             if (lastarg) goto invalid;
-            config.datasize = atoi(argv[++i]);
+            if (strchr(argv[++i], ':')) {
+                if (!parseSizeDist(argv[i])) {
+                    fprintf(stderr, "Invalid -d value distribution: %s\n", argv[i]);
+                    exit(1);
+                }
+                continue;
+            }
+            config.datasize = atoi(argv[i]);
             if (config.datasize < 1) config.datasize = 1;
             if (config.datasize > 1024 * 1024 * 1024) config.datasize = 1024 * 1024 * 1024;
         } else if (!strcmp(argv[i], "-P")) {
@@ -2098,7 +2244,7 @@ usage:
 
 
     printf(
-        "%s%s%s%s%s%s", /* Split to avoid strings longer than 4095 (-Woverlength-strings). */
+        "%s%s%s%s%s%s%s", /* Split to avoid strings longer than 4095 (-Woverlength-strings). */
         "Usage: valkey-benchmark [OPTIONS] [--] [COMMAND ARGS...]\n\n"
         "Simulates sending commands using multiple clients. The utility provides a\n"
         "default set of tests. You can run a subset of the tests using the -t option or\n"
@@ -2143,6 +2289,10 @@ usage:
         "                    of pre-warmup completions may carry into the counted\n"
         "                    total at the warmup boundary.\n"
         " -d <size>          Data size of SET/GET value in bytes (default 3)\n"
+        " -d <size>:<weight>[,<size>:<weight>...]\n"
+        "                    Pick each value's size at random from a weighted list,\n"
+        "                    e.g. -d 64:70,1024:25,65536:5. The sizes sent are\n"
+        "                    reported after each test.\n",
         " --dbnum <db>       SELECT the specified db number (default 0)\n"
         " -3                 Start session in RESP3 protocol mode.\n"
         " --threads <num>    Enable multi-thread mode.\n"
@@ -2587,6 +2737,11 @@ int main(int argc, char **argv) {
                 sds newarg = parts[0];
                 parts[0] = NULL; /* prevent it from being freed below */
                 for (int j = 1; j < num_parts; j++) {
+                    if (sizedist.count) {
+                        newarg = sdscatlen(newarg, SIZEDIST_MARKER, SIZEDIST_MARKER_LEN);
+                        newarg = sdscatlen(newarg, parts[j], sdslen(parts[j]));
+                        continue;
+                    }
                     char data[config.datasize];
                     genBenchmarkRandomData(data, config.datasize);
                     newarg = sdscatlen(newarg, data, config.datasize);
@@ -2606,7 +2761,7 @@ int main(int argc, char **argv) {
         }
         len = sdslen(cmd_seq);
         /* adjust the datasize to the parsed command */
-        config.datasize = len;
+        if (!sizedist.count) config.datasize = len;
     }
 
     if (config.cluster_mode && !config.fuzz_mode) {
@@ -2732,8 +2887,12 @@ int main(int argc, char **argv) {
     /* Run default benchmark suite. */
     data = zmalloc(config.datasize + 1);
     do {
-        genBenchmarkRandomData(data, config.datasize);
-        data[config.datasize] = '\0';
+        if (sizedist.count) {
+            memcpy(data, SIZEDIST_MARKER, SIZEDIST_MARKER_LEN + 1);
+        } else {
+            genBenchmarkRandomData(data, config.datasize);
+            data[config.datasize] = '\0';
+        }
 
         if (test_is_selected("ping_inline") || test_is_selected("ping")) benchmark("PING_INLINE", "PING\r\n", 6);
 
