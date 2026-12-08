@@ -195,6 +195,47 @@ tags {"benchmark network external:skip logreqres:skip"} {
             assert_equal  {keys=50} [regexp -inline {keys=[\d]*} [r info keyspace]]
         }
 
+        foreach threads {0 4} {
+            test "benchmark: --key-dist hot sends the planted share to the hot key (threads $threads)" {
+                set cmd [valkeybenchmark $master_host $master_port "--threads $threads -r 1000 --key-dist hot:1:90 -t incr -n 10000"]
+                common_bench_setup $cmd
+                assert_match {*calls=10000,*} [cmdstat incr]
+                set hot [r get counter:000000000000]
+                assert_range $hot 8700 9300
+                # The other ~1000 requests spread over the remaining 999 keys.
+                assert_range [r dbsize] 400 1000
+            }
+        }
+
+        test {benchmark: --key-dist zipf makes key 0 the hottest} {
+            set cmd [valkeybenchmark $master_host $master_port "-r 1000 --key-dist zipf:0.99 -t incr -n 10000"]
+            common_bench_setup $cmd
+            # P(rank 0) = 1/H(1000, 0.99) ~= 0.13
+            assert_range [r get counter:000000000000] 1100 1500
+            assert_range [r get counter:000000000001] 450 850
+        }
+
+        test {benchmark: --key-dist-dump prints keys without connecting} {
+            set cmd [valkeybenchmark $master_host $master_port "-r 1000 --key-dist hot:1:90 --key-dist-dump 1000"]
+            set keys [split [string trim [exec {*}$cmd]] "\n"]
+            assert_equal 1000 [llength $keys]
+            assert_range [llength [lsearch -all -exact $keys 0]] 850 950
+        }
+
+        test {benchmark: --key-dist rejects invalid combinations} {
+            foreach {opts err} {
+                "--key-dist zipf:1" "*requires -r*"
+                "-r 10 --sequential --key-dist zipf:1" "*cannot be combined with --sequential*"
+                "-r 10 --key-dist zipf:2" "*exponent must be a number in (0,2)*"
+                "-r 10 --key-dist hot:10:50" "*less than the keyspace length*"
+                "-r 10 --key-dist gauss:0.1" "*unknown key distribution*"
+            } {
+                set cmd [valkeybenchmark $master_host $master_port "$opts -n 5 -t set"]
+                catch { exec {*}$cmd } error
+                assert_match $err $error
+            }
+        }
+
         test {benchmark: multiple independent sequential replacements} {
             set cmd [valkeybenchmark $master_host $master_port "-r 50 -n 1000 --sequential -- set j__rand_int__ rain ; set k__rand_1st__ rain"]
             common_bench_setup $cmd

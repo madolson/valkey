@@ -62,6 +62,7 @@
 #include "cli_common.h"
 #include "mt19937-64.h"
 #include "valkey-benchmark-dataset.h"
+#include "valkey-benchmark-keydist.h"
 
 #define UNUSED(V) ((void)V)
 #define RANDPTR_INITIAL_SIZE 8
@@ -123,6 +124,9 @@ static struct config {
     int replace_placeholders;
     long long keyspacelen;
     int sequential_replacement;
+    const char *key_dist_spec; /* --key-dist, NULL for uniform. */
+    keyDist key_dist;
+    long long key_dist_dump; /* --key-dist-dump: print this many keys and exit. */
     int keepalive;
     int pipeline;
     long long start;
@@ -538,11 +542,10 @@ static void replacePlaceholder(const size_t *indices, const size_t count, char *
     uint64_t key = 0;
     if (config.keyspacelen != 0) {
         if (config.sequential_replacement) {
-            key = atomic_fetch_add_explicit(key_counter, 1, memory_order_relaxed);
+            key = atomic_fetch_add_explicit(key_counter, 1, memory_order_relaxed) % config.keyspacelen;
         } else {
-            key = rand62();
+            key = keyDistSample(&config.key_dist, rand62);
         }
-        key %= config.keyspacelen;
     }
 
     /* convert key to string at first location */
@@ -1902,6 +1905,13 @@ int parseOptions(int argc, char **argv) {
             config.keyspacelen = val;
         } else if (!strcmp(argv[i], "--sequential")) {
             config.sequential_replacement = 1;
+        } else if (!strcmp(argv[i], "--key-dist")) {
+            if (lastarg) goto invalid;
+            config.key_dist_spec = argv[++i];
+        } else if (!strcmp(argv[i], "--key-dist-dump")) {
+            if (lastarg) goto invalid;
+            config.key_dist_dump = atoll(argv[++i]);
+            if (config.key_dist_dump <= 0) goto invalid;
         } else if (!strcmp(argv[i], "-q")) {
             config.quiet = 1;
         } else if (!strcmp(argv[i], "--csv")) {
@@ -2098,7 +2108,7 @@ usage:
 
 
     printf(
-        "%s%s%s%s%s%s", /* Split to avoid strings longer than 4095 (-Woverlength-strings). */
+        "%s%s%s%s%s%s%s", /* Split to avoid strings longer than 4095 (-Woverlength-strings). */
         "Usage: valkey-benchmark [OPTIONS] [--] [COMMAND ARGS...]\n\n"
         "Simulates sending commands using multiple clients. The utility provides a\n"
         "default set of tests. You can run a subset of the tests using the -t option or\n"
@@ -2176,7 +2186,16 @@ usage:
         "                    __rand_1st__ through __rand_9th__ are available with\n"
         "                    independent counters. Used to create expected number of\n"
         "                    elements with multiple replacements.\n"
-        "                    example: ZADD myzset __rand_int__ element:__rand_1st__\n"
+        "                    example: ZADD myzset __rand_int__ element:__rand_1st__\n",
+        " --key-dist <dist>  Distribution of the keys picked by -r. Key 0 is the\n"
+        "                    hottest. One of:\n"
+        "                      uniform (default)\n"
+        "                      zipf:<s>           Zipfian with exponent s in (0,2).\n"
+        "                      hot:<nkeys>:<pct>  pct% of requests go to the first\n"
+        "                                         nkeys keys, the rest uniformly to\n"
+        "                                         the other keys.\n"
+        " --key-dist-dump <n> Print n keys drawn from --key-dist, one per line, and\n"
+        "                    exit without connecting.\n"
         " -P <numreq>        Pipeline <numreq> requests. That is, send multiple requests\n"
         "                    before waiting for the replies. Default 1 (no pipeline).\n"
         "                    When multiple commands are specified on the command line,\n"
@@ -2426,6 +2445,8 @@ int main(int argc, char **argv) {
     config.replace_placeholders = 0;
     config.keyspacelen = 0;
     config.sequential_replacement = 0;
+    config.key_dist_spec = NULL;
+    config.key_dist_dump = 0;
     config.quiet = 0;
     config.csv = 0;
     config.loop = 0;
@@ -2468,6 +2489,35 @@ int main(int argc, char **argv) {
     i = parseOptions(argc, argv);
     argc -= i;
     argv += i;
+
+    if (config.key_dist_spec || config.key_dist_dump) {
+        const char *err = NULL;
+        if (config.keyspacelen == 0) {
+            err = "requires -r <keyspacelen>";
+        } else if (config.key_dist_spec && config.sequential_replacement) {
+            err = "cannot be combined with --sequential";
+        } else if (config.key_dist_spec && config.dataset_file) {
+            err = "is not supported with --dataset";
+        }
+        if (err) {
+            fprintf(stderr, "Error: --key-dist %s\n", err);
+            exit(1);
+        }
+    }
+    if (config.keyspacelen != 0) {
+        const char *err = NULL;
+        if (keyDistParse(&config.key_dist, config.key_dist_spec ? config.key_dist_spec : "uniform",
+                         (uint64_t)config.keyspacelen, &err) != 0) {
+            fprintf(stderr, "Error: invalid --key-dist '%s': %s\n", config.key_dist_spec, err);
+            exit(1);
+        }
+    }
+    if (config.key_dist_dump) {
+        for (long long j = 0; j < config.key_dist_dump; j++) {
+            printf("%llu\n", (unsigned long long)keyDistSample(&config.key_dist, rand62));
+        }
+        exit(0);
+    }
 
     /* Setup dataset if specified */
     if (config.dataset_file) {
