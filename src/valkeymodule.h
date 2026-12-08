@@ -752,7 +752,8 @@ typedef struct ValkeyModuleClientInfo {
 
 #define ValkeyModuleClientInfo ValkeyModuleClientInfoV1
 
-#define VALKEYMODULE_CLIENTINFO_INITIALIZER_V1 {.version = 1}
+#define VALKEYMODULE_CLIENTINFO_INITIALIZER_V1 \
+    { .version = 1 }
 
 #define VALKEYMODULE_REPLICATIONINFO_VERSION 1
 typedef struct ValkeyModuleReplicationInfo {
@@ -845,11 +846,11 @@ typedef struct ValkeyModuleSwapDbInfo {
 
 #define VALKEYMODULE_KEYCHANGE_VERSION 1
 typedef struct ValkeyModuleKeyChange {
-    uint64_t version;        /* VALKEYMODULE_KEYCHANGE_VERSION */
-    int kind;                /* VALKEYMODULE_KEYCHANGE_* */
-    int dbid;                /* KEY: the key's db. FLUSHDB: the db, or -1. SWAPDB: the first db. */
-    int dbid2;               /* SWAPDB: the second db. Otherwise -1. */
-    ValkeyModuleString *key; /* KEY: the key. Otherwise NULL. */
+    uint64_t version;             /* VALKEYMODULE_KEYCHANGE_VERSION */
+    int kind;                     /* VALKEYMODULE_KEYCHANGE_* */
+    int dbid;                     /* KEY: the key's db. FLUSHDB: the db, or -1. SWAPDB: the first db. */
+    int dbid2;                    /* SWAPDB: the second db. Otherwise -1. */
+    ValkeyModuleString *key;      /* KEY: the key. Otherwise NULL. */
     int from_dbid;                /* KEY after RENAME or MOVE: the source key's db. Otherwise -1. */
     ValkeyModuleString *from_key; /* KEY after RENAME or MOVE: the source key. Otherwise NULL. */
 } ValkeyModuleKeyChange;
@@ -881,7 +882,8 @@ typedef struct ValkeyModuleAuthenticationInfo {
 
 #define ValkeyModuleAuthenticationInfo ValkeyModuleAuthenticationInfoV1
 
-#define VALKEYMODULE_AUTHENTICATIONINFO_INITIALIZER_V1 {.version = 1}
+#define VALKEYMODULE_AUTHENTICATIONINFO_INITIALIZER_V1 \
+    { .version = 1 }
 
 #define VALKEYMODULE_ATOMICSLOTMIGRATION_INFO_VERSION 1
 
@@ -921,7 +923,8 @@ typedef struct ValkeyModuleCommandResultInfo {
 
 #define ValkeyModuleCommandResultInfo ValkeyModuleCommandResultInfoV1
 
-#define VALKEYMODULE_ATOMICSLOTMIGRATIONINFO_INITIALIZER_V1 {.version = 1}
+#define VALKEYMODULE_ATOMICSLOTMIGRATIONINFO_INITIALIZER_V1 \
+    { .version = 1 }
 
 typedef enum {
     VALKEYMODULE_ACL_LOG_AUTH = 0, /* Authentication failure */
@@ -1245,7 +1248,8 @@ typedef struct ValkeyModuleScriptingEngineDebuggerCommand {
         .desc = DESC,                                                                                              \
         .invisible = INVISIBLE,                                                                                    \
         .handler = HANDLER,                                                                                        \
-        .context = NULL}
+        .context = NULL                                                                                            \
+    }
 
 #define VALKEYMODULE_SCRIPTING_ENGINE_DEBUGGER_COMMAND_WITH_CTX(NAME, PREFIX, PARAMS, PARAMS_LEN, DESC, INVISIBLE, HANDLER, CTX) \
     {                                                                                                                            \
@@ -1257,7 +1261,8 @@ typedef struct ValkeyModuleScriptingEngineDebuggerCommand {
         .desc = DESC,                                                                                                            \
         .invisible = INVISIBLE,                                                                                                  \
         .handler = HANDLER,                                                                                                      \
-        .context = CTX}
+        .context = CTX                                                                                                           \
+    }
 
 /* The callback function called when `SCRIPT DEBUG (YES|SYNC)` command is called,
  * and again at the start of each debugging session, to enable the remote
