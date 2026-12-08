@@ -63,6 +63,37 @@ tags {"benchmark network external:skip logreqres:skip"} {
             assert_match {*RPS Summary:*avg*min*p50*p95*p99*p99.9*max*Latency by percentile*} $output
         }
 
+        test {benchmark: open loop measures the requests a stall delayed} {
+            # One request every 50 ms for 1 s, with a 500 ms pause once the
+            # first request is served. The requests scheduled during the pause
+            # go out late, back to back: their response latency includes the
+            # wait, their service latency does not.
+            set cmd [valkeybenchmark $master_host $master_port "-c 1 -n 20 --rps 20 --open-loop --csv INCR counter"]
+            r config resetstat
+            r flushall
+            set fd [open |[list {*}$cmd 2>@1] r]
+            wait_for_condition 100 10 {[r get counter] ne {}} else {
+                fail "benchmark did not start"
+            }
+            r client pause 500 all
+            set output [read $fd]
+            close $fd
+            assert_equal 20 [r get counter]
+            set row [split [string map {\" ""} [lindex [split [string trim $output] "\n"] end]] ","]
+            # Columns: service p95 at 5, response p95 at 12, late requests at 16.
+            assert_lessthan [lindex $row 5] 100
+            assert_morethan [lindex $row 12] 300
+            assert_morethan [lindex $row 16] 5
+        }
+
+        test {benchmark: open loop requires --rps and -P 1} {
+            foreach opts {{--open-loop} {--rps 10 -P 2 --open-loop}} {
+                set cmd [valkeybenchmark $master_host $master_port "-c 1 -n 1 $opts PING"]
+                catch {exec {*}$cmd 2>@1} output
+                assert_match {*--open-loop requires --rps, -P 1 and keepalive*} $output
+            }
+        }
+
         test {benchmark: connecting using URI set,get} {
             set cmd [valkeybenchmarkuri $master_host $master_port "-c 5 -n 10 -t set,get"]
             common_bench_setup $cmd

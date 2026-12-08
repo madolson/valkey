@@ -62,6 +62,7 @@
 #include "cli_common.h"
 #include "mt19937-64.h"
 #include "valkey-benchmark-dataset.h"
+#include "valkey-benchmark-schedule.h"
 
 #define UNUSED(V) ((void)V)
 #define RANDPTR_INITIAL_SIZE 8
@@ -151,6 +152,7 @@ static struct config {
     struct hdr_histogram *latency_histogram;
     struct hdr_histogram *current_sec_latency_histogram;
     struct hdr_histogram *rps_histogram;
+    struct hdr_histogram *response_histogram; /* --open-loop: latency from intended send time */
     _Atomic int is_fetching_slots;
     _Atomic int is_updating_slots;
     _Atomic int slots_last_update;
@@ -164,6 +166,10 @@ static struct config {
     atomic_uint_fast64_t last_time_ns;
     uint64_t time_per_token;
     uint64_t time_per_burst;
+    int open_loop;                     /* Send on a fixed schedule of --rps requests/sec */
+    _Atomic long long open_loop_start; /* Schedule start in us, 0 until clients exist */
+    _Atomic int open_loop_next_id;     /* Next client slot in the schedule */
+    _Atomic long long open_loop_late;  /* Requests sent > OPEN_LOOP_LATE_US behind schedule */
     /* Dataset support */
     sds dataset_file;
     int max_documents;        /* Maximum documents to load from dataset */
@@ -204,6 +210,11 @@ typedef struct _client {
     int thread_id;
     struct clusterNode *cluster_node;
     int slots_last_update;
+    long long response_latency; /* --open-loop: latency from the intended send time */
+    long long intended;         /* --open-loop: intended send time of the current request */
+    long long open_loop_seq;    /* --open-loop: index of the next request of this client */
+    long long open_loop_timer;  /* --open-loop: id of the pending send timer, or -1 */
+    int open_loop_id;           /* --open-loop: this client's slot in the schedule */
     uint64_t paused : 1;
     uint64_t reuse : 1;
     uint64_t request_started : 1; /* Request initialized, even if no bytes were written. */
@@ -223,6 +234,7 @@ typedef struct benchmarkThread {
      * and the main thread folds them after join for the final report. */
     struct hdr_histogram *latency_histogram;
     struct hdr_histogram *current_sec_latency_histogram;
+    struct hdr_histogram *response_histogram;
 } benchmarkThread;
 
 /* Cluster. */
@@ -604,6 +616,7 @@ static void freeClient(client c) {
     listNode *ln;
     aeDeleteFileEvent(el, c->context->fd, AE_WRITABLE);
     aeDeleteFileEvent(el, c->context->fd, AE_READABLE);
+    if (c->open_loop_timer != -1) aeDeleteTimeEvent(el, c->open_loop_timer);
     if (c->thread_id >= 0) {
         int requests_finished = atomic_load_explicit(&config.requests_finished, memory_order_relaxed);
         if (isBenchmarkFinished(requests_finished)) {
@@ -778,7 +791,11 @@ static void readHandler(aeEventLoop *el, int fd, void *privdata, int mask) {
     /* Calculate latency only for the first read event. This means that the
      * server already sent the reply and we need to parse it. Parsing overhead
      * is not part of the latency, so calculate it only once, here. */
-    if (c->latency < 0) c->latency = ustime() - (c->start);
+    if (c->latency < 0) {
+        long long now = ustime();
+        c->latency = now - c->start;
+        if (config.open_loop) c->response_latency = now - openLoopResponseStart(c->intended, c->start);
+    }
 
     if (valkeyBufferRead(c->context) != VALKEY_OK) {
         fprintf(stderr, "Error: %s\n", c->context->errstr);
@@ -843,6 +860,13 @@ static void readHandler(aeEventLoop *el, int fd, void *privdata, int mask) {
                 }
                 int requests_finished = addRequestFinished();
                 if (!isBenchmarkFinished(requests_finished)) {
+                    struct hdr_histogram *response_histogram =
+                        config.num_threads ? config.threads[c->thread_id]->response_histogram : config.response_histogram;
+                    if (response_histogram) {
+                        hdr_record_value(response_histogram, c->response_latency <= CONFIG_LATENCY_HISTOGRAM_MAX_VALUE
+                                                                 ? c->response_latency
+                                                                 : CONFIG_LATENCY_HISTOGRAM_MAX_VALUE);
+                    }
                     if (config.num_threads == 0) {
                         hdr_record_value(config.latency_histogram, // Histogram to record to
                                          (long)c->latency <= CONFIG_LATENCY_HISTOGRAM_MAX_VALUE
@@ -923,14 +947,39 @@ static long long awakenPausedClient(struct aeEventLoop *eventLoop, long long id,
     return delay;
 }
 
+/* --open-loop: the client's next request is due, resume writing. */
+static long long openLoopWake(struct aeEventLoop *eventLoop, long long id, void *clientData) {
+    UNUSED(id);
+    client c = clientData;
+    c->open_loop_timer = -1;
+    createFileEvent(eventLoop, c->context->fd, AE_WRITABLE, writeHandler, c);
+    return AE_NOMORE;
+}
+
 static void writeHandler(aeEventLoop *el, int fd, void *privdata, int mask) {
     client c = privdata;
     UNUSED(el);
     UNUSED(fd);
     UNUSED(mask);
 
+    /* --open-loop: wait for this client's next slot in the schedule. A client
+     * that is behind sends immediately and keeps its backlog. */
+    if (config.open_loop && !c->request_started) {
+        long long start = atomic_load_explicit(&config.open_loop_start, memory_order_relaxed);
+        long long delay = 1; /* Schedule not started yet: all clients still connecting. */
+        if (start) {
+            c->intended = openLoopIntendedUs(start, c->open_loop_seq, c->open_loop_id, config.numclients, config.rps);
+            delay = openLoopDelayMs(c->intended, ustime());
+        }
+        if (delay) {
+            aeDeleteFileEvent(el, c->context->fd, AE_WRITABLE);
+            c->open_loop_timer = aeCreateTimeEvent(el, delay, openLoopWake, c, NULL);
+            return;
+        }
+    }
+
     /* Acquire a token only for a new request not already resumed by the timer. */
-    if (config.rps > 0 && c->reuse == 0 && !c->request_started) {
+    if (config.rps > 0 && !config.open_loop && c->reuse == 0 && !c->request_started) {
         /* Acquire a token from the token bucket. */
         long long delay = acquireTokenOrWait(config.pipeline);
 
@@ -1003,6 +1052,11 @@ static void writeHandler(aeEventLoop *el, int fd, void *privdata, int mask) {
         c->start = ustime();
         c->latency = -1;
         c->request_started = 1;
+        if (config.open_loop) {
+            c->open_loop_seq++;
+            if (c->start - c->intended > OPEN_LOOP_LATE_US)
+                atomic_fetch_add_explicit(&config.open_loop_late, 1, memory_order_relaxed);
+        }
     }
     const ssize_t buflen = sdslen(c->obuf);
     const ssize_t writeLen = buflen - c->written;
@@ -1103,6 +1157,11 @@ static client createClient(char *cmd, int len, int seqlen, client from, int thre
     c->reuse = 0;
     c->request_started = 0;
     c->thread_id = thread_id;
+    c->intended = 0;
+    c->response_latency = 0;
+    c->open_loop_seq = 0;
+    c->open_loop_timer = -1;
+    c->open_loop_id = atomic_fetch_add_explicit(&config.open_loop_next_id, 1, memory_order_relaxed);
     /* Suppress libvalkey cleanup of unused buffers for max speed. */
     c->context->reader->maxbuf = 0;
 
@@ -1250,6 +1309,21 @@ static void showRPSReport(void) {
     }
 }
 
+/* --open-loop: response latency is measured from the intended send time and
+ * includes time spent waiting behind a stalled server. Late requests point at
+ * a load generator that cannot keep up rather than at the server. */
+static void showOpenLoopReport(void) {
+    struct hdr_histogram *h = config.response_histogram;
+    long long late = atomic_load_explicit(&config.open_loop_late, memory_order_relaxed);
+    printf("  response latency summary (msec, from intended send time):\n");
+    printf("    %9s %9s %9s %9s %9s %9s %9s\n", "avg", "min", "p50", "p95", "p99", "p99.9", "max");
+    printf("    %9.3f %9.3f %9.3f %9.3f %9.3f %9.3f %9.3f\n", hdr_mean(h) / 1000.0f, hdr_min(h) / 1000.0f,
+           hdr_value_at_percentile(h, 50.0) / 1000.0f, hdr_value_at_percentile(h, 95.0) / 1000.0f,
+           hdr_value_at_percentile(h, 99.0) / 1000.0f, hdr_value_at_percentile(h, 99.9) / 1000.0f,
+           hdr_max(h) / 1000.0f);
+    printf("  requests sent more than %d ms behind schedule: %lld\n", OPEN_LOOP_LATE_US / 1000, late);
+}
+
 static void showReport(void) {
     const float reqpersec = (float)config.requests_finished / ((float)config.totlatency / 1000.0f);
     const float p0 = ((float)hdr_min(config.latency_histogram)) / 1000.0f;
@@ -1336,9 +1410,19 @@ static void showReport(void) {
         printf("  latency summary (msec):\n");
         printf("    %9s %9s %9s %9s %9s %9s %9s\n", "avg", "min", "p50", "p95", "p99", "p99.9", "max");
         printf("    %9.3f %9.3f %9.3f %9.3f %9.3f %9.3f %9.3f\n", avg, p0, p50, p95, p99, p999, p100);
+        if (config.open_loop) showOpenLoopReport();
     } else if (config.csv) {
-        printf("\"%s\",\"%.2f\",\"%.3f\",\"%.3f\",\"%.3f\",\"%.3f\",\"%.3f\",\"%.3f\",\"%.3f\"\n", config.title, reqpersec,
+        printf("\"%s\",\"%.2f\",\"%.3f\",\"%.3f\",\"%.3f\",\"%.3f\",\"%.3f\",\"%.3f\",\"%.3f\"", config.title, reqpersec,
                avg, p0, p50, p95, p99, p999, p100);
+        if (config.open_loop) {
+            struct hdr_histogram *h = config.response_histogram;
+            printf(",\"%.3f\",\"%.3f\",\"%.3f\",\"%.3f\",\"%.3f\",\"%.3f\",\"%.3f\",\"%lld\"", hdr_mean(h) / 1000.0f,
+                   hdr_min(h) / 1000.0f, hdr_value_at_percentile(h, 50.0) / 1000.0f,
+                   hdr_value_at_percentile(h, 95.0) / 1000.0f, hdr_value_at_percentile(h, 99.0) / 1000.0f,
+                   hdr_value_at_percentile(h, 99.9) / 1000.0f, hdr_max(h) / 1000.0f,
+                   atomic_load_explicit(&config.open_loop_late, memory_order_relaxed));
+        }
+        printf("\n");
     } else {
         printf("%*s\r", config.last_printed_bytes, " "); // ensure there is a clean line
         printf("%s: %.2f requests per second, p50=%.3f msec\n", config.title, reqpersec, p50);
@@ -1371,6 +1455,7 @@ static void startBenchmarkThreads(void) {
     hdr_reset(config.latency_histogram);
     for (i = 0; i < config.num_threads; i++) {
         hdr_add(config.latency_histogram, config.threads[i]->latency_histogram);
+        if (config.response_histogram) hdr_add(config.response_histogram, config.threads[i]->response_histogram);
     }
 }
 
@@ -1400,6 +1485,13 @@ static void benchmarkSequence(const char *title, char *cmd, int len, int seqlen)
                  config.precision,
                  &config.rps_histogram);
     }
+    if (config.open_loop) {
+        hdr_init(CONFIG_LATENCY_HISTOGRAM_MIN_VALUE, CONFIG_LATENCY_HISTOGRAM_MAX_VALUE, config.precision,
+                 &config.response_histogram);
+        config.open_loop_start = 0;
+        config.open_loop_next_id = 0;
+        config.open_loop_late = 0;
+    }
 
     initPlaceholders(cmd, len);
     if (config.num_threads) initBenchmarkThreads();
@@ -1415,6 +1507,9 @@ static void benchmarkSequence(const char *title, char *cmd, int len, int seqlen)
     createMissingClients(c);
 
     config.start = mstime();
+    /* Start the schedule once every client is connected so slow connection
+     * setup is not counted as falling behind. */
+    if (config.open_loop) config.open_loop_start = ustime();
     if (!config.num_threads) {
         aeMain(config.el);
     } else
@@ -1426,6 +1521,7 @@ static void benchmarkSequence(const char *title, char *cmd, int len, int seqlen)
     if (config.current_sec_latency_histogram) hdr_close(config.current_sec_latency_histogram);
     if (config.latency_histogram) hdr_close(config.latency_histogram);
     if (config.rps_histogram) hdr_close(config.rps_histogram);
+    if (config.response_histogram) hdr_close(config.response_histogram);
 }
 
 /* Benchmark a single RESP-encoded command of length len. */
@@ -1449,6 +1545,11 @@ static benchmarkThread *createBenchmarkThread(int index) {
              CONFIG_LATENCY_HISTOGRAM_INSTANT_MAX_VALUE, // Maximum value
              config.precision,                           // Number of significant figures
              &thread->current_sec_latency_histogram);    // Pointer to initialise
+    thread->response_histogram = NULL;
+    if (config.open_loop) {
+        hdr_init(CONFIG_LATENCY_HISTOGRAM_MIN_VALUE, CONFIG_LATENCY_HISTOGRAM_MAX_VALUE, config.precision,
+                 &thread->response_histogram);
+    }
     aeCreateTimeEvent(thread->el, 1, showThroughput, (void *)thread, NULL);
     return thread;
 }
@@ -1457,6 +1558,7 @@ static void freeBenchmarkThread(benchmarkThread *thread) {
     if (thread->el) aeDeleteEventLoop(thread->el);
     if (thread->latency_histogram) hdr_close(thread->latency_histogram);
     if (thread->current_sec_latency_histogram) hdr_close(thread->current_sec_latency_histogram);
+    if (thread->response_histogram) hdr_close(thread->response_histogram);
     listRelease(thread->paused_clients);
     zfree(thread);
 }
@@ -1866,6 +1968,8 @@ int parseOptions(int argc, char **argv) {
         } else if (!strcmp(argv[i], "--rps")) {
             if (lastarg) goto invalid;
             config.rps = atoi(argv[++i]);
+        } else if (!strcmp(argv[i], "--open-loop")) {
+            config.open_loop = 1;
         } else if (!strcmp(argv[i], "-u") && !lastarg) {
             parseUri(argv[++i], "valkey-benchmark", &config.conn_info, &config.tls);
             if (config.conn_info.hostport < 0 || config.conn_info.hostport > 65535) {
@@ -2196,6 +2300,13 @@ usage:
         " -x                 Read last argument from STDIN.\n"
         " --rps <requests>   Limit the total number of requests per second.\n"
         "                    Default 0 (no limit)\n"
+        " --open-loop        With --rps, send each client's requests on a fixed\n"
+        "                    schedule of rps/clients per second instead of after\n"
+        "                    the previous reply, and also report response latency\n"
+        "                    from the intended send time, which includes time\n"
+        "                    spent waiting behind a stalled server. A client that\n"
+        "                    falls behind sends immediately until it catches up.\n"
+        "                    Requires -P 1 and keepalive.\n"
         " --seed <num>       Set the seed for random number generator.\n"
         "                    With --threads, per-thread streams are seeded\n"
         "                    deterministically but their order of first use\n"
@@ -2270,12 +2381,15 @@ long long showThroughput(struct aeEventLoop *eventLoop, long long id, void *clie
             atomic_store_explicit(&config.requests_issued, 0, memory_order_relaxed);
             atomic_store_explicit(&config.previous_requests_finished, 0, memory_order_relaxed);
             hdr_reset(config.latency_histogram);
+            if (config.response_histogram) hdr_reset(config.response_histogram);
+            atomic_store_explicit(&config.open_loop_late, 0, memory_order_relaxed);
             /* Per-thread histograms carry the recorded values now; clear them
              * too. Concurrent recording may leak a warmup sample into the
              * results -- same benign-race class as the counter resets above. */
             for (int t = 0; t < config.num_threads; t++) {
                 hdr_reset(config.threads[t]->latency_histogram);
                 hdr_reset(config.threads[t]->current_sec_latency_histogram);
+                if (config.threads[t]->response_histogram) hdr_reset(config.threads[t]->response_histogram);
             }
         }
     } else if (isBenchmarkFinished(requests_finished)) {
@@ -2446,6 +2560,7 @@ int main(int argc, char **argv) {
     config.fuzz_log_level = "info";
     config.fuzz_flags = 0;
     config.rps = 0;
+    config.open_loop = 0;
     config.read_from_replica = FROM_PRIMARY_ONLY;
     config.cluster_node_count = 0;
     config.cluster_nodes = NULL;
@@ -2672,6 +2787,10 @@ int main(int argc, char **argv) {
         pthread_mutex_init(&(config.is_updating_slots_mutex), NULL);
     }
 
+    if (config.open_loop && (config.rps <= 0 || config.pipeline != 1 || config.keepalive == 0)) {
+        fprintf(stderr, "--open-loop requires --rps, -P 1 and keepalive.\n");
+        exit(1);
+    }
     if (config.keepalive == 0) {
         fprintf(stderr, "WARNING: Keepalive disabled. You probably need "
                         "'echo 1 > /proc/sys/net/ipv4/tcp_tw_reuse' for Linux and "
@@ -2699,7 +2818,13 @@ int main(int argc, char **argv) {
     }
     if (config.csv) {
         printf("\"test\",\"rps\",\"avg_latency_ms\",\"min_latency_ms\",\"p50_latency_ms\",\"p95_latency_ms\",\"p99_"
-               "latency_ms\",\"p999_latency_ms\",\"max_latency_ms\"\n");
+               "latency_ms\",\"p999_latency_ms\",\"max_latency_ms\"");
+        if (config.open_loop) {
+            printf(",\"response_avg_latency_ms\",\"response_min_latency_ms\",\"response_p50_latency_ms\",\"response_"
+                   "p95_latency_ms\",\"response_p99_latency_ms\",\"response_p999_latency_ms\",\"response_max_"
+                   "latency_ms\",\"late_requests\"");
+        }
+        printf("\n");
     }
 
     if (config.fuzz_mode) {
