@@ -124,6 +124,17 @@ static struct config {
     long long keyspacelen;
     int sequential_replacement;
     int keepalive;
+    int reconnect_every; /* Reconnect after this many requests per connection. */
+    int storm_clients;   /* --connect-storm: connections to open. */
+    int storm_hold;      /* --connect-storm: seconds to hold them open. */
+    int storm_ready;     /* Storm connections that got their first reply. */
+    int storm_holding;   /* The hold period has started. */
+    long long storm_ready_time;
+    /* Per-connection setup latency, recorded with --reconnect-every and
+     * --connect-storm. Atomic recording is fine since connects are rare. */
+    struct hdr_histogram *connect_histogram;
+    struct hdr_histogram *auth_histogram;
+    struct hdr_histogram *first_reply_histogram;
     int pipeline;
     long long start;
     long long totlatency;
@@ -204,9 +215,14 @@ typedef struct _client {
     int thread_id;
     struct clusterNode *cluster_node;
     int slots_last_update;
+
+    long long conn_start; /* When the connection was initiated */
+    int conn_requests;    /* Requests completed on this connection */
     uint64_t paused : 1;
     uint64_t reuse : 1;
     uint64_t request_started : 1; /* Request initialized, even if no bytes were written. */
+    uint64_t conn_connected : 1;  /* Connect latency recorded. */
+    uint64_t conn_authed : 1;     /* AUTH latency recorded. */
 } *client;
 
 /* Threads. */
@@ -313,6 +329,12 @@ static bool isBenchmarkFinished(int request_count) {
         if (request_count >= config.requests) return true;
     }
     return false;
+}
+
+static void recordConnLatency(struct hdr_histogram *h, long long start) {
+    if (h == NULL) return;
+    long long v = ustime() - start;
+    hdr_record_value_atomic(h, v <= CONFIG_LATENCY_HISTOGRAM_MAX_VALUE ? v : CONFIG_LATENCY_HISTOGRAM_MAX_VALUE);
 }
 
 static uint64_t dictSdsHash(const void *key) {
@@ -749,15 +771,53 @@ static long long acquireTokenOrWait(int tokens) {
     return delay_time / 1000000;
 }
 
+static long long stormEnd(struct aeEventLoop *eventLoop, long long id, void *clientData) {
+    UNUSED(id);
+    UNUSED(clientData);
+    aeStop(eventLoop);
+    return AE_NOMORE;
+}
+
+static void stormStartHold(void) {
+    if (config.storm_holding) return;
+    config.storm_holding = 1;
+    aeCreateTimeEvent(config.el, config.storm_hold * 1000LL, stormEnd, NULL, NULL);
+}
+
+/* Connects dropped by a full listen backlog retry with backoff; stop waiting for them eventually. */
+static long long stormConnectDeadline(struct aeEventLoop *eventLoop, long long id, void *clientData) {
+    UNUSED(eventLoop);
+    UNUSED(id);
+    UNUSED(clientData);
+    stormStartHold();
+    return AE_NOMORE;
+}
+
+/* A storm connection got its first reply: leave it idle until the hold ends. */
+static void stormClientReady(client c) {
+    aeDeleteFileEvent(config.el, c->context->fd, AE_WRITABLE);
+    aeDeleteFileEvent(config.el, c->context->fd, AE_READABLE);
+    config.storm_ready_time = ustime();
+    if (++config.storm_ready == config.storm_clients) stormStartHold();
+}
+
 static void clientDone(client c) {
+    if (config.storm_clients) {
+        stormClientReady(c);
+        return;
+    }
     int requests_finished = atomic_load_explicit(&config.requests_finished, memory_order_relaxed);
     if (isBenchmarkFinished(requests_finished)) {
         freeClient(c);
         if (!config.num_threads && config.el) aeStop(config.el);
         return;
     }
-    if (config.keepalive) {
+    if (config.keepalive && !(config.reconnect_every && c->conn_requests >= config.reconnect_every)) {
         resetClient(c);
+    } else if (config.reconnect_every &&
+               isBenchmarkFinished(atomic_load_explicit(&config.requests_issued, memory_order_relaxed))) {
+        /* Nothing left to send: a new connection would only inflate the connect count. */
+        freeClient(c);
     } else {
         if (config.num_threads) pthread_mutex_lock(&(config.liveclients_mutex));
         config.liveclients--;
@@ -829,6 +889,10 @@ static void readHandler(aeEventLoop *el, int fd, void *privdata, int mask) {
                 freeReplyObject(reply);
                 /* This is an OK for prefix commands such as auth and select.*/
                 if (c->prefix_pending > 0) {
+                    if (config.conn_info.auth && !c->conn_authed) {
+                        c->conn_authed = 1;
+                        recordConnLatency(config.auth_histogram, c->conn_start);
+                    }
                     c->prefix_pending--;
                     c->pending--;
                     /* Discard prefix commands on first response.*/
@@ -841,6 +905,7 @@ static void readHandler(aeEventLoop *el, int fd, void *privdata, int mask) {
                     }
                     continue;
                 }
+                if (c->conn_requests++ == 0) recordConnLatency(config.first_reply_histogram, c->conn_start);
                 int requests_finished = addRequestFinished();
                 if (!isBenchmarkFinished(requests_finished)) {
                     if (config.num_threads == 0) {
@@ -928,6 +993,12 @@ static void writeHandler(aeEventLoop *el, int fd, void *privdata, int mask) {
     UNUSED(el);
     UNUSED(fd);
     UNUSED(mask);
+
+    /* A nonblocking connect completes when the socket first turns writable. */
+    if (!c->conn_connected) {
+        c->conn_connected = 1;
+        recordConnLatency(config.connect_histogram, c->conn_start);
+    }
 
     /* Acquire a token only for a new request not already resumed by the timer. */
     if (config.rps > 0 && c->reuse == 0 && !c->request_started) {
@@ -1083,6 +1154,10 @@ static client createClient(char *cmd, int len, int seqlen, client from, int thre
         c->cluster_node = node;
     }
 
+    c->conn_start = ustime();
+    c->conn_requests = 0;
+    c->conn_connected = 0;
+    c->conn_authed = 0;
     c->context = valkeyConnectWrapper(config.ct, ip, port, tv, 1, config.mptcp);
     if (c->context->err) {
         fprintf(stderr, "Could not connect to server at ");
@@ -1250,6 +1325,34 @@ static void showRPSReport(void) {
     }
 }
 
+static void showConnLatency(const char *name, struct hdr_histogram *h) {
+    if (h->total_count == 0) return;
+    printf("    %-11s %9.3f %9.3f %9.3f %9.3f %9.3f %9.3f %9.3f\n", name, hdr_mean(h) / 1000.0f,
+           hdr_min(h) / 1000.0f, hdr_value_at_percentile(h, 50.0) / 1000.0f,
+           hdr_value_at_percentile(h, 99.0) / 1000.0f, hdr_value_at_percentile(h, 99.9) / 1000.0f,
+           hdr_value_at_percentile(h, 99.99) / 1000.0f, hdr_max(h) / 1000.0f);
+}
+
+/* Connection setup latency, measured from connect() to: the socket turning
+ * writable (connect), the AUTH reply (auth), the first command reply (first_reply). */
+static void showConnReport(double seconds) {
+    if (config.connect_histogram == NULL) return;
+    long long n = config.connect_histogram->total_count;
+    printf("  connection setup: %lld connections, %.2f connections per second\n", n, seconds > 0 ? n / seconds : 0);
+    printf("  connection setup latency (msec):\n");
+    printf("    %-11s %9s %9s %9s %9s %9s %9s %9s\n", "", "avg", "min", "p50", "p99", "p99.9", "p99.99", "max");
+    showConnLatency("connect", config.connect_histogram);
+    showConnLatency("auth", config.auth_histogram);
+    showConnLatency("first_reply", config.first_reply_histogram);
+}
+
+static void resetConnHistograms(void) {
+    if (config.connect_histogram == NULL) return;
+    hdr_reset(config.connect_histogram);
+    hdr_reset(config.auth_histogram);
+    hdr_reset(config.first_reply_histogram);
+}
+
 static void showReport(void) {
     const float reqpersec = (float)config.requests_finished / ((float)config.totlatency / 1000.0f);
     const float p0 = ((float)hdr_min(config.latency_histogram)) / 1000.0f;
@@ -1336,6 +1439,7 @@ static void showReport(void) {
         printf("  latency summary (msec):\n");
         printf("    %9s %9s %9s %9s %9s %9s %9s\n", "avg", "min", "p50", "p95", "p99", "p99.9", "max");
         printf("    %9.3f %9.3f %9.3f %9.3f %9.3f %9.3f %9.3f\n", avg, p0, p50, p95, p99, p999, p100);
+        showConnReport((double)config.totlatency / 1000);
     } else if (config.csv) {
         printf("\"%s\",\"%.2f\",\"%.3f\",\"%.3f\",\"%.3f\",\"%.3f\",\"%.3f\",\"%.3f\",\"%.3f\"\n", config.title, reqpersec,
                avg, p0, p50, p95, p99, p999, p100);
@@ -1401,6 +1505,7 @@ static void benchmarkSequence(const char *title, char *cmd, int len, int seqlen)
                  &config.rps_histogram);
     }
 
+    resetConnHistograms();
     initPlaceholders(cmd, len);
     if (config.num_threads) initBenchmarkThreads();
 
@@ -1799,6 +1904,73 @@ static void genBenchmarkRandomData(char *data, int count) {
     }
 }
 
+#define STORM_CONNECT_TIMEOUT_MS 10000
+
+static long long stormCreateClients(struct aeEventLoop *eventLoop, long long id, void *clientData) {
+    UNUSED(id);
+    /* Create in batches so the event loop completes connects in between. */
+    for (int i = 0; i < 64 && config.liveclients < config.storm_clients; i++) createClient(NULL, 0, 0, clientData, -1);
+    if (config.liveclients < config.storm_clients) return 0;
+    aeCreateTimeEvent(eventLoop, STORM_CONNECT_TIMEOUT_MS, stormConnectDeadline, NULL, NULL);
+    return AE_NOMORE;
+}
+
+static const char *storm_info_fields[] = {"connected_clients", "total_connections_received", "rejected_connections",
+                                          "used_memory", NULL};
+
+static void stormInfo(valkeyContext *ctx, long long *out) {
+    valkeyReply *r = valkeyCommand(ctx, "INFO");
+    for (int i = 0; storm_info_fields[i]; i++) {
+        out[i] = -1;
+        if (r == NULL || r->str == NULL) continue;
+        sds pat = sdscatfmt(sdsempty(), "\n%s:", storm_info_fields[i]);
+        const char *p = strstr(r->str, pat);
+        if (p) out[i] = strtoll(p + sdslen(pat), NULL, 10);
+        sdsfree(pat);
+    }
+    if (r) freeReplyObject(r);
+}
+
+static int runConnectStorm(void) {
+    long long before[4], peak[4];
+    valkeyContext *ctx = getValkeyContext(config.ct, config.conn_info.hostip, config.conn_info.hostport);
+    if (ctx == NULL) exit(1);
+    stormInfo(ctx, before);
+    if (aeResizeSetSize(config.el, config.storm_clients + 1024) != AE_OK) {
+        fprintf(stderr, "Could not resize the event loop for %d connections.\n", config.storm_clients);
+        exit(1);
+    }
+
+    char *cmd = NULL;
+    int len = valkeyFormatCommand(&cmd, "PING");
+    config.title = "connect_storm";
+    config.requests = INT_MAX;
+    /* The progress timer (showThroughput) reads these. */
+    hdr_init(CONFIG_LATENCY_HISTOGRAM_MIN_VALUE, CONFIG_LATENCY_HISTOGRAM_MAX_VALUE, config.precision,
+             &config.latency_histogram);
+    hdr_init(CONFIG_LATENCY_HISTOGRAM_MIN_VALUE, CONFIG_LATENCY_HISTOGRAM_INSTANT_MAX_VALUE, config.precision,
+             &config.current_sec_latency_histogram);
+    config.start = mstime();
+    long long start = ustime();
+    client c = createClient(cmd, len, 1, NULL, -1);
+    free(cmd);
+    aeCreateTimeEvent(config.el, 0, stormCreateClients, c, NULL);
+    aeMain(config.el);
+    stormInfo(ctx, peak);
+
+    printf("%*s\r", config.last_printed_bytes, " ");
+    printf("====== connect_storm ======\n");
+    printf("  %d of %d connections ready in %.3f seconds, held %d seconds\n", config.storm_ready,
+           config.storm_clients, (config.storm_ready_time - start) / 1e6, config.storm_hold);
+    showConnReport((config.storm_ready_time - start) / 1e6);
+    printf("  server INFO: %-28s %14s %14s\n", "", "before", "end of hold");
+    for (int i = 0; storm_info_fields[i]; i++)
+        printf("    %-38s %14lld %14lld\n", storm_info_fields[i], before[i], peak[i]);
+    freeAllClients();
+    valkeyFree(ctx);
+    return 0;
+}
+
 /* Returns number of consumed options. */
 int parseOptions(int argc, char **argv) {
     int i;
@@ -1863,6 +2035,20 @@ int parseOptions(int argc, char **argv) {
         } else if (!strcmp(argv[i], "--user")) {
             if (lastarg) goto invalid;
             config.conn_info.user = sdsnew(argv[++i]);
+        } else if (!strcmp(argv[i], "--reconnect-every")) {
+            if (lastarg) goto invalid;
+            config.reconnect_every = atoi(argv[++i]);
+            if (config.reconnect_every <= 0) {
+                fprintf(stderr, "--reconnect-every must be positive.\n");
+                exit(1);
+            }
+        } else if (!strcmp(argv[i], "--connect-storm")) {
+            if (lastarg) goto invalid;
+            if (sscanf(argv[++i], "%d:%d", &config.storm_clients, &config.storm_hold) != 2 ||
+                config.storm_clients <= 0 || config.storm_hold < 0) {
+                fprintf(stderr, "--connect-storm expects <connections>:<seconds>.\n");
+                exit(1);
+            }
         } else if (!strcmp(argv[i], "--rps")) {
             if (lastarg) goto invalid;
             config.rps = atoi(argv[++i]);
@@ -2193,6 +2379,14 @@ usage:
         "                    The -t option is ignored if a specific command is supplied\n"
         "                    on the command line.\n"
         " -I                 Idle mode. Just open N idle connections and wait.\n"
+        " --reconnect-every <n>\n"
+        "                    Close and reopen each connection after <n> requests.\n"
+        "                    Reports connect, auth and first reply latency.\n"
+        " --connect-storm <n>:<seconds>\n"
+        "                    Open <n> connections as fast as possible, send one PING on\n"
+        "                    each, hold them open for <seconds>, then close them.\n"
+        "                    Reports connection setup latency and server INFO before\n"
+        "                    and at the end of the hold. Runs instead of the tests.\n"
         " -x                 Read last argument from STDIN.\n"
         " --rps <requests>   Limit the total number of requests per second.\n"
         "                    Default 0 (no limit)\n"
@@ -2270,6 +2464,7 @@ long long showThroughput(struct aeEventLoop *eventLoop, long long id, void *clie
             atomic_store_explicit(&config.requests_issued, 0, memory_order_relaxed);
             atomic_store_explicit(&config.previous_requests_finished, 0, memory_order_relaxed);
             hdr_reset(config.latency_histogram);
+            resetConnHistograms();
             /* Per-thread histograms carry the recorded values now; clear them
              * too. Concurrent recording may leak a warmup sample into the
              * results -- same benign-race class as the counter resets above. */
@@ -2290,6 +2485,12 @@ long long showThroughput(struct aeEventLoop *eventLoop, long long id, void *clie
     if (config.csv) return SHOW_THROUGHPUT_INTERVAL;
     /* only first thread output throughput */
     if (thread != NULL && thread->index != 0) {
+        return SHOW_THROUGHPUT_INTERVAL;
+    }
+    if (config.storm_clients) {
+        config.last_printed_bytes = printf("connect_storm: %d of %d connections ready\r", config.storm_ready,
+                                           config.storm_clients);
+        fflush(stdout);
         return SHOW_THROUGHPUT_INTERVAL;
     }
     if (config.idlemode == 1) {
@@ -2508,6 +2709,19 @@ int main(int argc, char **argv) {
     /* Set default for requests if not specified */
     if (config.requests < 0) config.requests = 100000;
 
+    if (config.storm_clients && (config.num_threads || config.cluster_mode)) {
+        fprintf(stderr, "Option --connect-storm does not support --threads or --cluster.\n");
+        exit(1);
+    }
+    if (config.reconnect_every || config.storm_clients) {
+        hdr_init(CONFIG_LATENCY_HISTOGRAM_MIN_VALUE, CONFIG_LATENCY_HISTOGRAM_MAX_VALUE, config.precision,
+                 &config.connect_histogram);
+        hdr_init(CONFIG_LATENCY_HISTOGRAM_MIN_VALUE, CONFIG_LATENCY_HISTOGRAM_MAX_VALUE, config.precision,
+                 &config.auth_histogram);
+        hdr_init(CONFIG_LATENCY_HISTOGRAM_MIN_VALUE, CONFIG_LATENCY_HISTOGRAM_MAX_VALUE, config.precision,
+                 &config.first_reply_histogram);
+    }
+
     tag = "";
 
 #ifdef USE_OPENSSL
@@ -2681,6 +2895,8 @@ int main(int argc, char **argv) {
     if (argc > 0 && config.tests != NULL) {
         fprintf(stderr, "WARNING: Option -t is ignored.\n");
     }
+
+    if (config.storm_clients) return runConnectStorm();
 
     if (config.idlemode) {
         printf("Creating %d idle connections and waiting forever (Ctrl+C when done)\n", config.numclients);

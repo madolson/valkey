@@ -645,6 +645,34 @@ tags {"benchmark network external:skip logreqres:skip"} {
             default_set_get_checks
         }
 
+        test {benchmark: --reconnect-every opens one connection per n requests} {
+            set cmd [valkeybenchmark $master_host $master_port "-c 1 -n 100 --reconnect-every 10 INCR counter"]
+            set output [common_bench_setup $cmd]
+            assert_equal 100 [r get counter]
+            # 10 benchmark connections plus the one that reads CONFIG.
+            assert_equal 11 [status r total_connections_received]
+            assert_match {*connection setup: 10 connections*connect*first_reply*} $output
+        }
+
+        test {benchmark: --reconnect-every with several pipelined clients} {
+            set cmd [valkeybenchmark $master_host $master_port "-c 4 -P 5 -n 100 --reconnect-every 10 INCR counter"]
+            common_bench_setup $cmd
+            assert_equal 100 [r get counter]
+            # Every connection serves 10 requests, except up to 3 that are
+            # still open when the requests run out.
+            assert_range [expr {[status r total_connections_received] - 1}] 10 13
+        }
+
+        test {benchmark: --connect-storm opens and holds n connections} {
+            set cmd [valkeybenchmark $master_host $master_port "--connect-storm 50:0"]
+            set output [common_bench_setup $cmd]
+            # 50 storm connections, one for CONFIG and one for INFO.
+            assert_equal 52 [status r total_connections_received]
+            assert_match {*50 of 50 connections ready*connect*first_reply*} $output
+            assert {[regexp {connected_clients +(\d+) +(\d+)} $output -> before after]}
+            assert_equal 50 [expr {$after - $before}]
+        }
+
         # tls specific tests
         if {$::tls} {
             set tls_groups_supported 0
