@@ -86,4 +86,4 @@ Enable the `p` [keyspace notification flag](notifications.md) to subscribe to Pa
 
 Path Hash keys support [RDB and AOF persistence](persistence.md).
 For RDB readers, the Path Hash object type is 23, introduced in RDB format version 81.
-For modules, [`ValkeyModule_KeyType()`](modules-api-ref.md#ValkeyModule_KeyType) returns `VALKEYMODULE_KEYTYPE_PATH_HASH` for a Path Hash key.
+For modules, [`ValkeyModule_KeyType()`](https://valkey.io/topics/modules-api-ref/#ValkeyModule_KeyType) returns `VALKEYMODULE_KEYTYPE_PATH_HASH` for a Path Hash key.
