@@ -190,6 +190,22 @@ tags {"aof-integrity external:skip"} {
         }
     }
 
+    test "AOF integrity: failed CONFIG SET aof-integrity-check schedules no rewrite" {
+        start_server {overrides {appendonly yes}} {
+            set used_port [find_available_port $::baseport $::portcount]
+            set lsock [socket -server [list apply {{c a p} {close $c}}] -myaddr 127.0.0.1 $used_port]
+            test_defer { close $lsock }
+            set rewrites [s aof_rewrites]
+            assert_error "ERR CONFIG SET failed (possibly related to argument 'port') - Unable to listen on this port*" {
+                r config set aof-integrity-check yes port $used_port
+            }
+            assert_equal no [lindex [r config get aof-integrity-check] 1]
+            # serverCron may already have started the scheduled rewrite, which counts it.
+            assert_equal 0 [s aof_rewrite_scheduled]
+            assert_equal $rewrites [s aof_rewrites]
+        }
+    }
+
     test "AOF integrity: a RESP base written on startup, with a timestamp, ends with a CRC that verifies" {
         set sp [tmpdir server.aof-integrity-startup-resp-base]
         set overrides [list dir $sp appendonly yes appendfsync always aof-integrity-check yes \

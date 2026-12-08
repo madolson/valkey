@@ -281,6 +281,25 @@ start_server {tags {"hotkey external:skip"}} {
         assert {$qps > 0}
     }
 
+    test "Failed CONFIG SET keeps the live hotkey window" {
+        set used_port [find_available_port $::baseport $::portcount]
+        set lsock [socket -server [list apply {{c a p} {close $c}}] -myaddr 127.0.0.1 $used_port]
+        test_defer { close $lsock }
+        test_config_set r hotkeys-top-k 16
+        test_config_set r hotkeys-sampling-percentage 100
+        test_config_set r hotkeys-window-seconds 3
+        r set "rollback_key" "val"
+        foreach {config value} {hotkeys-sampling-percentage 50 hotkeys-window-seconds 4 hotkeys-top-k 0} {
+            # Starts a new live window, so every access below lands in it.
+            r hotkeys reset
+            for {set i 0} {$i < 100} {incr i} { r get "rollback_key" }
+            assert_error "ERR CONFIG SET failed (possibly related to argument 'port') - Unable to listen on this port*" {
+                r config set $config $value port $used_port
+            }
+            assert_equal {rollback_key} [hk_names [hk_wait_hotkeys]]
+        }
+    }
+
     test "Cold keys drop after a completed idle window" {
         r hotkeys reset
         r config set hotkeys-sampling-percentage 100

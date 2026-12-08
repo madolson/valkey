@@ -1403,3 +1403,20 @@ tags {"external:skip"} {
         }
     }
 }
+
+start_server {tags {"Multi Part AOF external:skip"} overrides {appendonly yes aof-disable-auto-gc yes}} {
+    test "Failed CONFIG SET aof-disable-auto-gc keeps the history AOFs" {
+        set used_port [find_available_port $::baseport $::portcount]
+        set lsock [socket -server [list apply {{c a p} {close $c}}] -myaddr 127.0.0.1 $used_port]
+        test_defer { close $lsock }
+        set manifest [file join [lindex [r config get dir] 1] appendonlydir appendonly.aof.manifest]
+        r bgrewriteaof
+        waitForBgrewriteaof r
+        assert_match {*type h*} [read_binary_file $manifest]
+        assert_error "ERR CONFIG SET failed (possibly related to argument 'port') - Unable to listen on this port*" {
+            r config set aof-disable-auto-gc no port $used_port
+        }
+        assert_equal yes [lindex [r config get aof-disable-auto-gc] 1]
+        assert_match {*type h*} [read_binary_file $manifest]
+    }
+}

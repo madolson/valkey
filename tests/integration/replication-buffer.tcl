@@ -375,3 +375,24 @@ test "Replica client-output-buffer size is limited to backlog_limit/16 when no r
 }
 }
 
+start_server {tags {"repl external:skip"}} {
+start_server {} {
+    test "Failed CONFIG SET repl-backlog-size keeps the backlog" {
+        set primary [srv -1 client]
+        set replica [srv 0 client]
+        set used_port [find_available_port $::baseport $::portcount]
+        set lsock [socket -server [list apply {{c a p} {close $c}}] -myaddr 127.0.0.1 $used_port]
+        test_defer { close $lsock }
+        $replica replicaof [srv -1 host] [srv -1 port]
+        wait_for_sync $replica
+        for {set i 0} {$i < 100} {incr i} { $primary set key$i [string repeat x 10000] }
+        # Once the replica catches up, only the backlog references the older blocks, so they can be trimmed.
+        wait_for_ofs_sync $primary $replica
+        set first_byte [status $primary repl_backlog_first_byte_offset]
+        assert_error "ERR CONFIG SET failed (possibly related to argument 'port') - Unable to listen on this port*" {
+            $primary config set repl-backlog-size 16kb port $used_port
+        }
+        assert_equal $first_byte [status $primary repl_backlog_first_byte_offset]
+    }
+}
+}
