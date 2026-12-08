@@ -1763,7 +1763,7 @@ inline int isDeferredReplyEnabled(client *c) {
  * keyspace notifications can block the client from within the notification
  * callback. */
 void initDeferredReplyBuffer(client *c) {
-    if (moduleNotifyKeyspaceSubscribersCnt() == 0) return;
+    if (moduleNotifyKeyspaceSubscribersCnt() == 0 && moduleKeyChangeSubscribersCnt() == 0) return;
     if (c->deferred_reply == NULL) {
         c->deferred_reply = listCreate();
         listSetFreeMethod(c->deferred_reply, freeClientReplyValue);

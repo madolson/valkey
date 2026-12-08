@@ -376,6 +376,10 @@ typedef struct ValkeyModuleKeyChangeSubscriber {
 /* The module key change subscribers list */
 static list *moduleKeyChangeSubscribers;
 
+/* The module whose key API write is being signaled, if any. Its own key
+ * change subscribers are not told about it. */
+static ValkeyModule *moduleKeyChangeOrigin = NULL;
+
 /* The module post keyspace jobs list */
 static list *modulePostExecUnitJobs;
 
@@ -2740,7 +2744,10 @@ void VM_SetModuleOptions(ValkeyModuleCtx *ctx, int options) {
  * VM_SetModuleOptions().
  */
 int VM_SignalModifiedKey(ValkeyModuleCtx *ctx, ValkeyModuleString *keyname) {
+    ValkeyModule *prev = moduleKeyChangeOrigin;
+    moduleKeyChangeOrigin = ctx->module;
     signalModifiedKey(ctx->client, ctx->client->db, keyname);
+    moduleKeyChangeOrigin = prev;
     return VALKEYMODULE_OK;
 }
 
@@ -4461,7 +4468,12 @@ int VM_GetOpenKeyModesAll(void) {
 /* Destroy a ValkeyModuleKey struct (freeing is the responsibility of the caller). */
 static void moduleCloseKey(ValkeyModuleKey *key) {
     int signal = SHOULD_SIGNAL_MODIFIED_KEYS(key->ctx);
-    if ((key->mode & VALKEYMODULE_WRITE) && signal) signalModifiedKey(key->ctx->client, key->db, key->key);
+    if ((key->mode & VALKEYMODULE_WRITE) && signal) {
+        ValkeyModule *prev = moduleKeyChangeOrigin;
+        moduleKeyChangeOrigin = key->ctx->module;
+        signalModifiedKey(key->ctx->client, key->db, key->key);
+        moduleKeyChangeOrigin = prev;
+    }
     if (key->value) {
         if (key->iter) moduleFreeKeyIterator(key);
         switch (objectGetType(key->value)) {
@@ -9771,7 +9783,10 @@ int VM_SubscribeToKeyspaceEvents(ValkeyModuleCtx *ctx, int types, ValkeyModuleNo
  * The callback's ctx has the change's db selected and cannot reply to a
  * client. As with keyspace notifications, it must not write to the keyspace;
  * use VM_AddPostNotificationJob for that. A change the callback itself makes
- * is not reported back to it.
+ * is not reported back to it, and neither is a write the module makes through
+ * its own key API (VM_OpenKey for writing, VM_SignalModifiedKey): it knows
+ * about those already. Its writes through VM_Call are commands and are
+ * reported.
  *
  * Unlike VM_SubscribeToKeyspaceEvents there are no event names, type masks or
  * from/to pairs to interpret: a module that keeps state derived from keys
@@ -9797,7 +9812,7 @@ static void moduleFireKeyChange(int kind, int dbid, int dbid2, robj *key, int fr
     listRewind(moduleKeyChangeSubscribers, &li);
     while ((ln = listNext(&li))) {
         ValkeyModuleKeyChangeSubscriber *sub = ln->value;
-        if (sub->active) continue;
+        if (sub->active || sub->module == moduleKeyChangeOrigin) continue;
         ValkeyModuleCtx ctx;
         if (executing_client == NULL) {
             moduleCreateContext(&ctx, sub->module, VALKEYMODULE_CTX_TEMP_CLIENT);
@@ -9816,6 +9831,10 @@ static void moduleFireKeyChange(int kind, int dbid, int dbid2, robj *key, int fr
     }
     if (executing_client != NULL) selectDb(executing_client, origin_dbid);
     exitExecutionUnit();
+}
+
+unsigned long moduleKeyChangeSubscribersCnt(void) {
+    return listLength(moduleKeyChangeSubscribers);
 }
 
 void moduleNotifyKeyChange(int dbid, robj *key, int from_dbid, robj *from_key) {
