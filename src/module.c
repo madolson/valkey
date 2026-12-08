@@ -334,6 +334,9 @@ static pthread_mutex_t moduleGIL = PTHREAD_MUTEX_INITIALIZER;
 /* Function pointer type for keyspace event notification subscriptions from modules. */
 typedef int (*ValkeyModuleNotificationFunc)(ValkeyModuleCtx *ctx, int type, const char *event, ValkeyModuleString *key);
 
+/* Function pointer type for key change subscriptions from modules. */
+typedef void (*ValkeyModuleKeyChangeFunc)(ValkeyModuleCtx *ctx, const ValkeyModuleKeyChange *change);
+
 /* Function pointer type for post jobs */
 typedef void (*ValkeyModulePostNotificationJobFunc)(ValkeyModuleCtx *ctx, void *pd);
 
@@ -362,6 +365,16 @@ typedef struct ValkeyModulePostExecUnitJob {
 
 /* The module keyspace notification subscribers list */
 static list *moduleKeyspaceSubscribers;
+
+/* Key change subscriber. See VM_SubscribeToKeyChanges(). */
+typedef struct ValkeyModuleKeyChangeSubscriber {
+    ValkeyModule *module;
+    ValkeyModuleKeyChangeFunc callback;
+    int active; /* Set while the callback runs, so a change it makes is not reported back to it. */
+} ValkeyModuleKeyChangeSubscriber;
+
+/* The module key change subscribers list */
+static list *moduleKeyChangeSubscribers;
 
 /* The module post keyspace jobs list */
 static list *modulePostExecUnitJobs;
@@ -9732,6 +9745,92 @@ int VM_SubscribeToKeyspaceEvents(ValkeyModuleCtx *ctx, int types, ValkeyModuleNo
     return VALKEYMODULE_OK;
 }
 
+/* Subscribe to changes of the keyspace's content. The callback runs
+ * synchronously on the main thread, right after the change is made, once per:
+ *
+ * - VALKEYMODULE_KEYCHANGE_KEY: `change->key` in `change->dbid` was written,
+ *   created, deleted, expired, evicted, overwritten (by any type), renamed
+ *   away or onto, moved or copied, by a command, a script, a replica's
+ *   primary, AOF loading, slot migration, or a module through the key API.
+ *   This is the same point that invalidates WATCH and client-side tracking
+ *   (signalModifiedKey), so it fires exactly when either would. The key is
+ *   in its new state: open it to read it; an empty key means it is gone.
+ *   RENAME reports the source and then the destination; MOVE the key in
+ *   the source db and then in the destination db.
+ * - VALKEYMODULE_KEYCHANGE_FLUSHDB: `change->dbid` (-1 for all) is about to be
+ *   emptied by FLUSHDB or FLUSHALL. No per-key change follows.
+ * - VALKEYMODULE_KEYCHANGE_SWAPDB: `change->dbid` and `change->dbid2` were
+ *   swapped by SWAPDB.
+ *
+ * Not reported: keys loaded from an RDB file (use the loading server events),
+ * and the keyspace swapped in by a diskless replication load (use the
+ * REPL_ASYNC_LOAD server events).
+ *
+ * The callback's ctx has the change's db selected and cannot reply to a
+ * client. As with keyspace notifications, it must not write to the keyspace;
+ * use VM_AddPostNotificationJob for that. A change the callback itself makes
+ * is not reported back to it.
+ *
+ * Unlike VM_SubscribeToKeyspaceEvents there are no event names, type masks or
+ * from/to pairs to interpret: a module that keeps state derived from keys
+ * re-reads the key it is told about. */
+int VM_SubscribeToKeyChanges(ValkeyModuleCtx *ctx, ValkeyModuleKeyChangeFunc callback) {
+    ValkeyModuleKeyChangeSubscriber *sub = zmalloc(sizeof(*sub));
+    sub->module = ctx->module;
+    sub->callback = callback;
+    sub->active = 0;
+    listAddNodeTail(moduleKeyChangeSubscribers, sub);
+    return VALKEYMODULE_OK;
+}
+
+/* Dispatcher for VM_SubscribeToKeyChanges. Mirrors moduleNotifyKeyspaceEvent. */
+static void moduleFireKeyChange(int kind, int dbid, int dbid2, robj *key) {
+    enterExecutionUnit(0, 0);
+    client *executing_client = server.executing_client;
+    int origin_dbid = (executing_client != NULL) ? executing_client->db->id : -1;
+    ValkeyModuleKeyChange change = {VALKEYMODULE_KEYCHANGE_VERSION, kind, dbid, dbid2, key};
+
+    listIter li;
+    listNode *ln;
+    listRewind(moduleKeyChangeSubscribers, &li);
+    while ((ln = listNext(&li))) {
+        ValkeyModuleKeyChangeSubscriber *sub = ln->value;
+        if (sub->active) continue;
+        ValkeyModuleCtx ctx;
+        if (executing_client == NULL) {
+            moduleCreateContext(&ctx, sub->module, VALKEYMODULE_CTX_TEMP_CLIENT);
+        } else {
+            moduleCreateContext(&ctx, sub->module, VALKEYMODULE_CTX_NONE);
+            ctx.client = executing_client;
+        }
+        selectDb(ctx.client, dbid < 0 ? 0 : dbid);
+        ctx.flags |= VALKEYMODULE_CTX_KEYSPACE_NOTIFICATION;
+        sub->active = 1;
+        server.lazy_expire_disabled++;
+        sub->callback(&ctx, &change);
+        server.lazy_expire_disabled--;
+        sub->active = 0;
+        moduleFreeContext(&ctx);
+    }
+    if (executing_client != NULL) selectDb(executing_client, origin_dbid);
+    exitExecutionUnit();
+}
+
+void moduleNotifyKeyChange(int dbid, robj *key) {
+    if (listLength(moduleKeyChangeSubscribers) == 0) return;
+    moduleFireKeyChange(VALKEYMODULE_KEYCHANGE_KEY, dbid, -1, key);
+}
+
+void moduleNotifyFlushDbChange(int dbid) {
+    if (listLength(moduleKeyChangeSubscribers) == 0) return;
+    moduleFireKeyChange(VALKEYMODULE_KEYCHANGE_FLUSHDB, dbid, -1, NULL);
+}
+
+void moduleNotifySwapDbChange(int dbid1, int dbid2) {
+    if (listLength(moduleKeyChangeSubscribers) == 0) return;
+    moduleFireKeyChange(VALKEYMODULE_KEYCHANGE_SWAPDB, dbid1, dbid2, NULL);
+}
+
 /* Whether any module post-execution-unit job is pending. Kept as a tiny
  * accessor rather than exposing modulePostExecUnitJobs itself, so callers
  * outside this file (postExecutionUnitOperations()) don't need to know it's
@@ -9904,6 +10003,14 @@ void moduleUnsubscribeNotifications(ValkeyModule *module) {
         ValkeyModuleKeyspaceSubscriber *sub = ln->value;
         if (sub->module == module) {
             listDelNode(moduleKeyspaceSubscribers, ln);
+            zfree(sub);
+        }
+    }
+    listRewind(moduleKeyChangeSubscribers, &li);
+    while ((ln = listNext(&li))) {
+        ValkeyModuleKeyChangeSubscriber *sub = ln->value;
+        if (sub->module == module) {
+            listDelNode(moduleKeyChangeSubscribers, ln);
             zfree(sub);
         }
     }
@@ -13607,6 +13714,7 @@ void moduleInitModulesSystem(void) {
 
     /* Set up the keyspace notification subscriber list and static client */
     moduleKeyspaceSubscribers = listCreate();
+    moduleKeyChangeSubscribers = listCreate();
 
     modulePostExecUnitJobs = listCreate();
 
@@ -16022,6 +16130,7 @@ void moduleRegisterCoreAPI(void) {
     REGISTER_API(NotifyKeyspaceEvent);
     REGISTER_API(GetNotifyKeyspaceEvents);
     REGISTER_API(SubscribeToKeyspaceEvents);
+    REGISTER_API(SubscribeToKeyChanges);
     REGISTER_API(AddPostNotificationJob);
     REGISTER_API(RegisterClusterMessageReceiver);
     REGISTER_API(SendClusterMessage);

@@ -794,10 +794,12 @@ void signalModifiedKey(client *c, serverDb *db, robj *key) {
     touchWatchedKey(db, key);
     trackingInvalidateKey(c, key, 1);
     bgIteration_keyModified(db->id, objectGetVal(key));
+    moduleNotifyKeyChange(db->id, key);
 }
 
 void signalFlushedDb(int dbid, int async) {
     int startdb, enddb;
+    moduleNotifyFlushDbChange(dbid);
     if (dbid == -1) {
         startdb = 0;
         enddb = server.dbnum - 1;
@@ -1849,6 +1851,7 @@ int dbSwapDatabases(int id1, int id2) {
      * client watching keys */
     touchAllWatchedKeysInDb(db1, db2);
     touchAllWatchedKeysInDb(db2, db1);
+    moduleNotifySwapDbChange(id1, id2);
 
     /* Try to unblock any XREADGROUP clients if the key no longer exists. */
     scanDatabaseForDeletedKeys(db1, db2);

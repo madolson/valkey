@@ -836,6 +836,20 @@ typedef struct ValkeyModuleSwapDbInfo {
 
 #define ValkeyModuleSwapDbInfo ValkeyModuleSwapDbInfoV1
 
+/* Key change kinds, see ValkeyModule_SubscribeToKeyChanges. */
+#define VALKEYMODULE_KEYCHANGE_KEY 0     /* `key` in `dbid` changed; open it to read its new state. */
+#define VALKEYMODULE_KEYCHANGE_FLUSHDB 1 /* `dbid` (-1: every db) is about to be emptied. */
+#define VALKEYMODULE_KEYCHANGE_SWAPDB 2  /* `dbid` and `dbid2` were swapped. */
+
+#define VALKEYMODULE_KEYCHANGE_VERSION 1
+typedef struct ValkeyModuleKeyChange {
+    uint64_t version;        /* VALKEYMODULE_KEYCHANGE_VERSION */
+    int kind;                /* VALKEYMODULE_KEYCHANGE_* */
+    int dbid;                /* KEY: the key's db. FLUSHDB: the db, or -1. SWAPDB: the first db. */
+    int dbid2;               /* SWAPDB: the second db. Otherwise -1. */
+    ValkeyModuleString *key; /* KEY: the key. Otherwise NULL. */
+} ValkeyModuleKeyChange;
+
 #define VALKEYMODULE_KEYINFO_VERSION 1
 typedef struct ValkeyModuleKeyInfo {
     uint64_t version;     /* Not used since this structure is never passed
@@ -1488,6 +1502,8 @@ typedef int (*ValkeyModuleCmdFunc)(ValkeyModuleCtx *ctx, ValkeyModuleString **ar
 typedef void (*ValkeyModuleDisconnectFunc)(ValkeyModuleCtx *ctx, ValkeyModuleBlockedClient *bc);
 typedef int (*ValkeyModuleNotificationFunc)(ValkeyModuleCtx *ctx, int type, const char *event, ValkeyModuleString *key);
 typedef void (*ValkeyModulePostNotificationJobFunc)(ValkeyModuleCtx *ctx, void *pd);
+
+typedef void (*ValkeyModuleKeyChangeFunc)(ValkeyModuleCtx *ctx, const ValkeyModuleKeyChange *change);
 typedef void *(*ValkeyModuleTypeLoadFunc)(ValkeyModuleIO *rdb, int encver);
 typedef void (*ValkeyModuleTypeSaveFunc)(ValkeyModuleIO *rdb, void *value);
 typedef int (*ValkeyModuleTypeAuxLoadFunc)(ValkeyModuleIO *rdb, int encver, int when);
@@ -2114,6 +2130,8 @@ VALKEYMODULE_API void (*ValkeyModule_ThreadSafeContextUnlock)(ValkeyModuleCtx *c
 VALKEYMODULE_API int (*ValkeyModule_SubscribeToKeyspaceEvents)(ValkeyModuleCtx *ctx,
                                                                int types,
                                                                ValkeyModuleNotificationFunc cb) VALKEYMODULE_ATTR;
+VALKEYMODULE_API int (*ValkeyModule_SubscribeToKeyChanges)(ValkeyModuleCtx *ctx,
+                                                           ValkeyModuleKeyChangeFunc cb) VALKEYMODULE_ATTR;
 VALKEYMODULE_API int (*ValkeyModule_AddPostNotificationJob)(ValkeyModuleCtx *ctx,
                                                             ValkeyModulePostNotificationJobFunc callback,
                                                             void *pd,
@@ -2656,6 +2674,7 @@ static int ValkeyModule_Init(ValkeyModuleCtx *ctx, const char *name, int ver, in
     VALKEYMODULE_GET_API(BlockedClientMeasureTimeEnd);
     VALKEYMODULE_GET_API(SetDisconnectCallback);
     VALKEYMODULE_GET_API(SubscribeToKeyspaceEvents);
+    VALKEYMODULE_GET_API(SubscribeToKeyChanges);
     VALKEYMODULE_GET_API(AddPostNotificationJob);
     VALKEYMODULE_GET_API(NotifyKeyspaceEvent);
     VALKEYMODULE_GET_API(GetNotifyKeyspaceEvents);
