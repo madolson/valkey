@@ -911,14 +911,9 @@ static int findKeyInBucketNeon(hashtable *ht, bucket *b, uint8_t h2, const void 
  *
  * If 'table_index' is provided, it is set to the index of the table (0 or 1)
  * the returned bucket belongs to. */
-static bucket *findBucket(hashtable *ht, uint64_t hash, const void *key, int *pos_in_bucket, int *table_index) {
-    if (hashtableSize(ht) == 0) return 0;
+static inline bucket *findBucketInTables(hashtable *ht, uint64_t hash, const void *key, int *pos_in_bucket, int *table_index) {
     uint8_t h2 = highBits(hash);
     int table;
-
-    /* Do some incremental rehashing. */
-    rehashStepOnReadIfNeeded(ht);
-
     for (table = 0; table <= 1; table++) {
         if (ht->used[table] == 0) continue;
         size_t mask = expToMask(ht->bucket_exp[table]);
@@ -945,6 +940,17 @@ static bucket *findBucket(hashtable *ht, uint64_t hash, const void *key, int *po
         } while (b != NULL);
     }
     return NULL;
+}
+
+/* Like findBucketInTables, but returns NULL for an empty table and does some
+ * incremental rehashing first. */
+static bucket *findBucket(hashtable *ht, uint64_t hash, const void *key, int *pos_in_bucket, int *table_index) {
+    if (hashtableSize(ht) == 0) return 0;
+
+    /* Do some incremental rehashing. */
+    rehashStepOnReadIfNeeded(ht);
+
+    return findBucketInTables(ht, hash, key, pos_in_bucket, table_index);
 }
 
 /* Move an entry from one bucket to another. */
@@ -2004,23 +2010,28 @@ uint32_t hashtableFindBatch(hashtable *ht, int numkeys, const void **keys, void 
     if (numkeys == 0) return 0;
 
     rehashStepOnReadIfNeeded(ht);
+    if (hashtableSize(ht) == 0) return 0;
 
-    hashtableIncrementalFindState states[numkeys];
+    /* Hash every key and prefetch its first bucket, then look the keys up one
+     * by one, so the bucket misses overlap. */
+    uint64_t hashes[numkeys];
     for (int i = 0; i < numkeys; i++) {
-        hashtableIncrementalFindInit(&states[i], ht, keys[i]);
-    }
-
-    size_t incomplete;
-    do {
-        incomplete = 0;
-        for (int i = 0; i < numkeys; i++) {
-            incomplete += hashtableIncrementalFindStep(&states[i]);
+        hashes[i] = hashKey(ht, keys[i]);
+        int table = 0;
+        size_t bucket_idx = hashes[i] & expToMask(ht->bucket_exp[0]);
+        if (ht->rehash_idx >= 0 && (ht->used[0] == 0 || bucket_idx < (size_t)ht->rehash_idx)) {
+            table = 1;
+            bucket_idx = hashes[i] & expToMask(ht->bucket_exp[1]);
         }
-    } while (incomplete != 0);
+        valkey_prefetch(&ht->tables[table][bucket_idx]);
+    }
 
     uint32_t result = 0;
     for (int i = 0; i < numkeys; i++) {
-        if (hashtableIncrementalFindGetResult(&states[i], &found_entries[i])) {
+        int pos_in_bucket = 0;
+        bucket *b = findBucketInTables(ht, hashes[i], keys[i], &pos_in_bucket, NULL);
+        if (b) {
+            found_entries[i] = b->entries[pos_in_bucket];
             result |= (uint32_t)1 << i;
         }
     }

@@ -596,6 +596,59 @@ TEST_F(HashtableTest, incremental_find) {
     free(element_array);
 }
 
+/* Batch lookup of present and absent keys while the table grows and shrinks,
+ * so many batches run during rehashing. */
+TEST_F(HashtableTest, find_batch) {
+    const size_t count = 20000;
+    uint8_t *present = (uint8_t *)malloc(count);
+    uint8_t *absent = (uint8_t *)malloc(count);
+    hashtableType type = {};
+    hashtable *ht = hashtableCreate(&type);
+    const void *keys[HASHTABLE_FIND_BATCH_MAX_SIZE];
+    void *found[HASHTABLE_FIND_BATCH_MAX_SIZE];
+    size_t batches_while_rehashing = 0;
+
+    /* Checks a batch of up to the maximum size: odd slots ask for absent keys,
+     * even slots for keys in present[lo, hi). */
+    auto check = [&](size_t lo, size_t hi, size_t seed) {
+        int n = (int)(seed % HASHTABLE_FIND_BATCH_MAX_SIZE) + 1;
+        bool want[HASHTABLE_FIND_BATCH_MAX_SIZE];
+        for (int i = 0; i < n; i++) {
+            want[i] = (i % 2 == 0) && hi > lo;
+            size_t j = (seed * 31 + i * 7919) % count;
+            keys[i] = want[i] ? present + lo + j % (hi - lo) : absent + j;
+        }
+        if (hashtableIsRehashing(ht)) batches_while_rehashing++;
+        uint32_t result = hashtableFindBatch(ht, n, keys, found);
+        for (int i = 0; i < n; i++) {
+            ASSERT_EQ((result >> i) & 1, want[i] ? 1u : 0u);
+            if (want[i]) {
+                ASSERT_EQ(found[i], keys[i]);
+            }
+        }
+        if (n < 32) {
+            ASSERT_EQ(result >> n, 0u);
+        }
+    };
+
+    ASSERT_EQ(hashtableFindBatch(ht, 0, keys, found), 0u);
+    check(0, 0, 5);
+    for (size_t j = 0; j < count; j++) {
+        ASSERT_TRUE(hashtableAdd(ht, present + j));
+        check(0, j + 1, j);
+    }
+    /* Delete from the front so the table shrinks. */
+    for (size_t j = 0; j < count; j++) {
+        ASSERT_TRUE(hashtableDelete(ht, present + j));
+        check(j + 1, count, j);
+    }
+    ASSERT_GT(batches_while_rehashing, 0u);
+
+    hashtableRelease(ht);
+    free(present);
+    free(absent);
+}
+
 /* Helper types and functions for scan tests */
 typedef struct {
     long count;
