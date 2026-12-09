@@ -3455,10 +3455,17 @@ void *objectGetVal(const robj *o);
 
 /* Prefetch the first lines of a RAW string value, enough to cover the reply
  * copy of a small value. The length is not read: it sits on the first line,
- * the one being fetched. */
+ * the one being fetched. For EMBSTR, the object's first line is already warm
+ * from the key compare, so fetch the lines after it that the value reaches. */
 #define STRING_VALUE_PREFETCH_LINES 4
 static inline void prefetchStringValue(const robj *o) {
     const char *s = objectGetVal(o);
+    if (o->encoding == OBJ_ENCODING_EMBSTR) {
+        const char *end = s + sdslen(s);
+        s += CACHE_LINE_SIZE - (uintptr_t)s % CACHE_LINE_SIZE;
+        for (; s <= end; s += CACHE_LINE_SIZE) valkey_prefetch(s);
+        return;
+    }
     for (int i = 0; i < STRING_VALUE_PREFETCH_LINES; i++) valkey_prefetch(s + i * CACHE_LINE_SIZE);
 }
 
