@@ -1296,6 +1296,61 @@ int qsortCompareSetsByRevCardinality(const void *s1, const void *s2) {
     return 0;
 }
 
+#define SETOP_FIND_BATCH_SIZE 16
+static_assert(SETOP_FIND_BATCH_SIZE < HASHTABLE_FIND_BATCH_MAX_SIZE,
+              "set operation batch size exceeds hashtable batch lookup limit");
+
+/* Returns 1 if every existing set is hashtable-encoded. NULL sets are skipped. */
+static int setopAllHashtable(robj **sets, unsigned long setnum) {
+    for (unsigned long j = 0; j < setnum; j++) {
+        if (sets[j] && sets[j]->encoding != OBJ_ENCODING_HASHTABLE) return 0;
+    }
+    return 1;
+}
+
+/* Pulls up to SETOP_FIND_BATCH_SIZE members of sets[0] from 'si' into 'members'
+ * and stores their count in '*count'. Then looks them up in sets[1..setnum-1]
+ * with batched hashtable lookups, one set at a time, probing each set only for
+ * the members still undecided. NULL sets and sets that are the same object as
+ * sets[0] are skipped.
+ *
+ * Returns a bitmap where bit i is set if members[i] is in every other set
+ * ('diff' == 0) or in none of them ('diff' == 1). */
+static uint32_t setopFindBatch(setTypeIterator *si,
+                               robj **sets,
+                               unsigned long setnum,
+                               int diff,
+                               sds *members,
+                               int *count) {
+    const void *keys[SETOP_FIND_BATCH_SIZE];
+    void *found[SETOP_FIND_BATCH_SIZE];
+    int idx[SETOP_FIND_BATCH_SIZE];
+    char *str;
+    size_t len;
+    int64_t llval;
+    int n = 0;
+
+    while (n < SETOP_FIND_BATCH_SIZE && setTypeNext(si, &str, &len, &llval) != -1) members[n++] = str;
+    *count = n;
+
+    uint32_t pending = ((uint32_t)1 << n) - 1;
+    for (unsigned long j = 1; j < setnum && pending; j++) {
+        if (!sets[j] || sets[j] == sets[0]) continue;
+        int m = 0;
+        for (int i = 0; i < n; i++) {
+            if ((pending >> i) & 1) {
+                keys[m] = members[i];
+                idx[m++] = i;
+            }
+        }
+        uint32_t hits = hashtableFindBatch(objectGetVal(sets[j]), m, keys, found);
+        for (int k = 0; k < m; k++) {
+            if (((hits >> k) & 1) == (uint32_t)diff) pending &= ~((uint32_t)1 << idx[k]);
+        }
+    }
+    return pending;
+}
+
 /* SINTER / SMEMBERS / SINTERSTORE / SINTERCARD
  *
  * 'cardinality_only' work for SINTERCARD, only return the cardinality
@@ -1318,7 +1373,10 @@ void sinterGenericCommand(client *c,
     int64_t intobj;
     void *replylen = NULL;
     unsigned long j, cardinality = 0;
-    int encoding, empty = 0;
+    int encoding, empty = 0, batched;
+    sds batch[SETOP_FIND_BATCH_SIZE];
+    int batch_len = 0, batch_pos = 0;
+    uint32_t batch_matches = 0;
 
     for (j = 0; j < setnum; j++) {
         robj *setobj = lookupKeyRead(c->db, setkeys[j]);
@@ -1392,11 +1450,29 @@ void sinterGenericCommand(client *c,
      * the element against all the other sets, if at least one set does
      * not include the element it is discarded */
     int only_integers = 1;
+    batched = setnum > 1 && setopAllHashtable(sets, setnum);
     si = setTypeInitIterator(sets[0]);
-    while ((encoding = setTypeNext(si, &str, &len, &intobj)) != -1) {
-        for (j = 1; j < setnum; j++) {
-            if (sets[j] == sets[0]) continue;
-            if (!setTypeIsMemberAux(sets[j], str, len, intobj, encoding == OBJ_ENCODING_HASHTABLE)) break;
+    while (1) {
+        if (batched) {
+            if (batch_pos == batch_len) {
+                batch_matches = setopFindBatch(si, sets, setnum, 0, batch, &batch_len);
+                batch_pos = 0;
+                if (batch_len == 0) break;
+            }
+            if (!((batch_matches >> batch_pos) & 1)) {
+                batch_pos++;
+                continue;
+            }
+            str = batch[batch_pos++];
+            len = sdslen(str);
+            encoding = OBJ_ENCODING_HASHTABLE;
+            j = setnum;
+        } else {
+            if ((encoding = setTypeNext(si, &str, &len, &intobj)) == -1) break;
+            for (j = 1; j < setnum; j++) {
+                if (sets[j] == sets[0]) continue;
+                if (!setTypeIsMemberAux(sets[j], str, len, intobj, encoding == OBJ_ENCODING_HASHTABLE)) break;
+            }
         }
 
         /* Only take action when all sets contain the member */
@@ -1612,15 +1688,27 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
          * This way we perform at max N*M operations, where N is the size of
          * the first set, and M the number of sets. */
         si = setTypeInitIterator(sets[0]);
-        while ((encoding = setTypeNext(si, &str, &len, &llval)) != -1) {
-            for (j = 1; j < setnum; j++) {
-                if (!sets[j]) continue;        /* no key is an empty set. */
-                if (sets[j] == sets[0]) break; /* same set! */
-                if (setTypeIsMemberAux(sets[j], str, len, llval, encoding == OBJ_ENCODING_HASHTABLE)) break;
+        if (setnum > 1 && setopAllHashtable(sets, setnum)) {
+            sds batch[SETOP_FIND_BATCH_SIZE];
+            int batch_len;
+            while (1) {
+                uint32_t misses = setopFindBatch(si, sets, setnum, 1, batch, &batch_len);
+                if (batch_len == 0) break;
+                for (int i = 0; i < batch_len; i++) {
+                    if ((misses >> i) & 1) cardinality += setTypeAddAux(dstset, batch[i], sdslen(batch[i]), 0, 1);
+                }
             }
-            if (j == setnum) {
-                /* There is no other set with this element. Add it. */
-                cardinality += setTypeAddAux(dstset, str, len, llval, encoding == OBJ_ENCODING_HASHTABLE);
+        } else {
+            while ((encoding = setTypeNext(si, &str, &len, &llval)) != -1) {
+                for (j = 1; j < setnum; j++) {
+                    if (!sets[j]) continue;        /* no key is an empty set. */
+                    if (sets[j] == sets[0]) break; /* same set! */
+                    if (setTypeIsMemberAux(sets[j], str, len, llval, encoding == OBJ_ENCODING_HASHTABLE)) break;
+                }
+                if (j == setnum) {
+                    /* There is no other set with this element. Add it. */
+                    cardinality += setTypeAddAux(dstset, str, len, llval, encoding == OBJ_ENCODING_HASHTABLE);
+                }
             }
         }
         setTypeReleaseIterator(si);
