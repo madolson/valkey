@@ -2,8 +2,7 @@
 
 The command pages and topics published on [valkey.io](https://valkey.io/docs/).
 Each module keeps its own pages in the same layout in its repository.
-The man pages are built from these files by
-[valkey-doc](https://github.com/valkey-io/valkey-doc).
+The man pages are built from these files (see [Man pages](#man-pages)).
 
 ## Links
 
@@ -107,6 +106,27 @@ Please use the following formatting rules (aiming for smaller diffs that are eas
   sentence or paragraph, don't change the existing linebreaks. That just makes
   reviewing harder.
 * Start every sentence on a new line.
+
+## Man pages
+
+To build the man pages under `docs/_build/man/` and install them, from the root of the repository:
+
+```bash
+make -C docs man
+sudo make -C docs install INSTALL_MAN_DIR=/usr/local/share/man
+```
+
+Prerequisites: GNU Make, Python 3, Python 3 YAML (pyyaml), Pandoc.
+Ruby is needed for the module API reference page, which is skipped without it.
+
+Module pages are included for each module repository found next to this one
+(`../valkey-bloom`, `../valkey-json`, `../valkey-search`,
+`../valkey-large-object`, `../valkey-ldap`), or at the path given by
+`VALKEY_BLOOM_ROOT`, `VALKEY_JSON_ROOT`, `VALKEY_SEARCH_ROOT`,
+`VALKEY_LARGE_OBJECT_ROOT` and `VALKEY_LDAP_ROOT`.
+Each module keeps its pages in `docs/commands/` and `docs/topics/`.
+
+To uninstall, run `sudo make -C docs uninstall INSTALL_MAN_DIR=/usr/local/share/man`.
 
 ## Checking your work
 
