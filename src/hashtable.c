@@ -2012,9 +2012,11 @@ uint32_t hashtableFindBatch(hashtable *ht, int numkeys, const void **keys, void 
     rehashStepOnReadIfNeeded(ht);
     if (hashtableSize(ht) == 0) return 0;
 
-    /* Hash every key and prefetch its first bucket, then look the keys up one
-     * by one, so the bucket misses overlap. */
+    /* Hash every key and prefetch its first bucket. Then, with the buckets
+     * in flight, prefetch the first entry whose hash bits match. Then look the
+     * keys up one by one, so the bucket and entry misses overlap. */
     uint64_t hashes[numkeys];
+    bucket *buckets[numkeys];
     for (int i = 0; i < numkeys; i++) {
         hashes[i] = hashKey(ht, keys[i]);
         int table = 0;
@@ -2023,7 +2025,18 @@ uint32_t hashtableFindBatch(hashtable *ht, int numkeys, const void **keys, void 
             table = 1;
             bucket_idx = hashes[i] & expToMask(ht->bucket_exp[1]);
         }
-        valkey_prefetch(&ht->tables[table][bucket_idx]);
+        buckets[i] = &ht->tables[table][bucket_idx];
+        valkey_prefetch(buckets[i]);
+    }
+    for (int i = 0; i < numkeys; i++) {
+        bucket *b = buckets[i];
+        uint8_t h2 = highBits(hashes[i]);
+        for (int pos = 0; pos < numBucketPositions(b); pos++) {
+            if (isPositionFilled(b, pos) && b->hashes[pos] == h2) {
+                valkey_prefetch(b->entries[pos]);
+                break;
+            }
+        }
     }
 
     uint32_t result = 0;
