@@ -1,14 +1,26 @@
 /* Test module for ValkeyModule_SubscribeToKeyChanges: records every change
- * and returns the log with KEYCHANGE.LOG, which also clears it. */
+ * and returns the log with KEYCHANGE.LOG, which also clears it. A change of a
+ * key named held:* holds the writing client's replies until
+ * KEYCHANGE.RELEASE. */
 #include "valkeymodule.h"
 
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
+
+static ValkeyModuleReplyHold *holds[1024];
+static int holds_len = 0;
 
 static ValkeyModuleString *log_entries[1024];
 static int log_len = 0;
 
 static void onChange(ValkeyModuleCtx *ctx, const ValkeyModuleKeyChange *ch) {
+  if (ch->kind == VALKEYMODULE_KEYCHANGE_KEY && holds_len < 1024 &&
+      !strncmp(ValkeyModule_StringPtrLen(ch->key, NULL), "held:", 5)) {
+    ValkeyModuleReplyHold *h = ValkeyModule_KeyChangeHoldReply(ctx);
+    if (h)
+      holds[holds_len++] = h;
+  }
   if (log_len == 1024)
     return;
   ValkeyModuleString *s;
@@ -62,6 +74,31 @@ static int ownWriteCommand(ValkeyModuleCtx *ctx, ValkeyModuleString **argv,
   return ValkeyModule_ReplyWithSimpleString(ctx, "OK");
 }
 
+static void *releaseThread(void *arg) {
+  ValkeyModule_KeyChangeReleaseReply(arg);
+  return NULL;
+}
+
+/* KEYCHANGE.RELEASE [THREAD]: release every hold, from a thread if asked.
+ * Replies with the number released. */
+static int releaseCommand(ValkeyModuleCtx *ctx, ValkeyModuleString **argv,
+                          int argc) {
+  if (argc > 2)
+    return ValkeyModule_WrongArity(ctx);
+  int n = holds_len;
+  for (int i = 0; i < holds_len; i++) {
+    if (argc == 2) {
+      pthread_t t;
+      pthread_create(&t, NULL, releaseThread, holds[i]);
+      pthread_join(t, NULL);
+    } else {
+      ValkeyModule_KeyChangeReleaseReply(holds[i]);
+    }
+  }
+  holds_len = 0;
+  return ValkeyModule_ReplyWithLongLong(ctx, n);
+}
+
 int ValkeyModule_OnLoad(ValkeyModuleCtx *ctx, ValkeyModuleString **argv,
                         int argc) {
   VALKEYMODULE_NOT_USED(argv);
@@ -73,6 +110,9 @@ int ValkeyModule_OnLoad(ValkeyModuleCtx *ctx, ValkeyModuleString **argv,
     return VALKEYMODULE_ERR;
   if (ValkeyModule_CreateCommand(ctx, "keychange.log", logCommand, "", 0, 0,
                                  0) == VALKEYMODULE_ERR)
+    return VALKEYMODULE_ERR;
+  if (ValkeyModule_CreateCommand(ctx, "keychange.release", releaseCommand, "",
+                                 0, 0, 0) == VALKEYMODULE_ERR)
     return VALKEYMODULE_ERR;
   if (ValkeyModule_CreateCommand(ctx, "keychange.ownwrite", ownWriteCommand,
                                  "write", 1, 1, 1) == VALKEYMODULE_ERR)

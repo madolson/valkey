@@ -1295,6 +1295,7 @@ typedef struct ClientFlags {
     uint64_t priority_source : 1;          /* Client connection originated from priority-subnets */
     uint64_t forkless_managed : 1;         /* Client is owned by forkless save. Written only on the
                                             * main thread. The save thread only reads it */
+    uint64_t reply_hold_wait : 1;          /* Postponed until its held replies are released. */
 } ClientFlags;
 /* Ensure ClientFlags never silently grows beyond two uint64_t words.
  * If this fires, move a flag to a separate field or widen the limit. */
@@ -1529,6 +1530,8 @@ typedef struct client {
     list *deferred_reply;                    /* List of reply objects to be sent to the client, typically after
                                                 the client has been unblocked. */
     unsigned long long deferred_reply_bytes; /* Total bytes of objects in the blocked client pending list.*/
+    uint32_t reply_holds;                    /* Module holds on the replies, VM_KeyChangeHoldReply(). */
+    uint32_t reply_hold_cmds;                /* Commands executed while replies are held. */
     /* Throttling */
     struct throttler *throttler;       /* Current throttler this client is queued in, or NULL */
     listNode *throttle_node;           /* Node in throttler's client_queue */
@@ -3290,6 +3293,9 @@ void initSharedQueryBuf(void);
 void freeSharedQueryBuf(void);
 int isSharedQueryBufRegistered(int tid);
 client *lookupClientByID(uint64_t id);
+void releaseClientReplyHold(client *c);
+/* Writes a client may run while a module holds its replies. */
+#define REPLY_HOLD_MAX_CMDS 1024
 int authRequired(client *c);
 void clientSetUser(client *c, user *u, int authenticated);
 void putClientInPendingWriteQueue(client *c);

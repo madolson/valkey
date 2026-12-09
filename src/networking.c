@@ -395,6 +395,8 @@ client *createClient(connection *conn) {
     c->deferred_reply_errors = NULL;
     c->reply_bytes = 0;
     c->deferred_reply_bytes = ULLONG_MAX;
+    c->reply_holds = 0;
+    c->reply_hold_cmds = 0;
     c->obuf_soft_limit_reached_time = 0;
     listSetFreeMethod(c->reply, freeClientReplyValue);
     listSetDupMethod(c->reply, dupClientReplyValue);
@@ -1771,6 +1773,23 @@ void initDeferredReplyBuffer(client *c) {
     if (!isDeferredReplyEnabled(c)) c->deferred_reply_bytes = 0;
 }
 
+/* A module released one of its holds on the client's replies
+ * (VM_KeyChangeHoldReply). With none left, the replies held so far are sent
+ * and a command postponed for them runs. */
+void releaseClientReplyHold(client *c) {
+    serverAssert(c->reply_holds > 0);
+    if (--c->reply_holds) return;
+    c->reply_hold_cmds = 0;
+    commitDeferredReplyBuffer(c, 0);
+    /* commitDeferredReplyBuffer() queues the write only for a client that had
+     * nothing to send, and the held replies were already counted as pending. */
+    if (clientHasPendingReplies(c) && prepareClientToWrite(c) == C_OK) putClientInPendingWriteQueue(c);
+    if (c->flag.reply_hold_wait) {
+        c->flag.reply_hold_wait = 0;
+        if (c->flag.blocked && c->bstate->btype == BLOCKED_POSTPONE) unblockClient(c, 1);
+    }
+}
+
 static void resetDeferredReplyBuffer(client *c) {
     listEmpty(c->deferred_reply);
     c->deferred_reply_bytes = ULLONG_MAX;
@@ -1780,6 +1799,7 @@ static void resetDeferredReplyBuffer(client *c) {
  * in the pending write queue. */
 void commitDeferredReplyBuffer(client *c, int skip_if_blocked) {
     if (skip_if_blocked && c->flag.blocked) return;
+    if (c->reply_holds) return; /* Released by releaseClientReplyHold(). */
 
     if (!isDeferredReplyEnabled(c) || (c->deferred_reply && listLength(c->deferred_reply) == 0)) {
         resetDeferredReplyBuffer(c);

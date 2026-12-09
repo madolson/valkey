@@ -1491,6 +1491,7 @@ typedef struct ValkeyModuleCommand ValkeyModuleCommand;
 typedef struct ValkeyModuleCallReply ValkeyModuleCallReply;
 typedef struct ValkeyModuleType ValkeyModuleType;
 typedef struct ValkeyModuleBlockedClient ValkeyModuleBlockedClient;
+typedef struct ValkeyModuleReplyHold ValkeyModuleReplyHold;
 typedef struct ValkeyModuleClusterInfo ValkeyModuleClusterInfo;
 typedef struct ValkeyModuleDict ValkeyModuleDict;
 typedef struct ValkeyModuleDictIter ValkeyModuleDictIter;
@@ -2136,6 +2137,8 @@ VALKEYMODULE_API int (*ValkeyModule_SubscribeToKeyspaceEvents)(ValkeyModuleCtx *
                                                                ValkeyModuleNotificationFunc cb) VALKEYMODULE_ATTR;
 VALKEYMODULE_API int (*ValkeyModule_SubscribeToKeyChanges)(ValkeyModuleCtx *ctx,
                                                            ValkeyModuleKeyChangeFunc cb) VALKEYMODULE_ATTR;
+VALKEYMODULE_API ValkeyModuleReplyHold *(*ValkeyModule_KeyChangeHoldReply)(ValkeyModuleCtx *ctx)VALKEYMODULE_ATTR;
+VALKEYMODULE_API void (*ValkeyModule_KeyChangeReleaseReply)(ValkeyModuleReplyHold *hold) VALKEYMODULE_ATTR;
 VALKEYMODULE_API int (*ValkeyModule_AddPostNotificationJob)(ValkeyModuleCtx *ctx,
                                                             ValkeyModulePostNotificationJobFunc callback,
                                                             void *pd,
@@ -2679,6 +2682,8 @@ static int ValkeyModule_Init(ValkeyModuleCtx *ctx, const char *name, int ver, in
     VALKEYMODULE_GET_API(SetDisconnectCallback);
     VALKEYMODULE_GET_API(SubscribeToKeyspaceEvents);
     VALKEYMODULE_GET_API(SubscribeToKeyChanges);
+    VALKEYMODULE_GET_API(KeyChangeHoldReply);
+    VALKEYMODULE_GET_API(KeyChangeReleaseReply);
     VALKEYMODULE_GET_API(AddPostNotificationJob);
     VALKEYMODULE_GET_API(NotifyKeyspaceEvent);
     VALKEYMODULE_GET_API(GetNotifyKeyspaceEvents);

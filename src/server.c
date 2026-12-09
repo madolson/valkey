@@ -5081,6 +5081,16 @@ int processCommand(client *c) {
         return C_OK;
     }
 
+    /* A module holds this client's replies until it has applied the client's
+     * earlier writes (VM_KeyChangeHoldReply). Further writes run, their
+     * replies held behind; anything else waits until the replies are
+     * released, so it observes those writes. */
+    if (c->reply_holds && (!(c->cmd->flags & CMD_WRITE) || ++c->reply_hold_cmds > REPLY_HOLD_MAX_CMDS)) {
+        c->flag.reply_hold_wait = 1;
+        blockPostponeClient(c);
+        return C_OK;
+    }
+
     if (throttle_throttleClientIfNeeded(c)) return C_OK;
 
     /* Exec the command */

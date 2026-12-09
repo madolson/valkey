@@ -44,6 +44,53 @@ tags "modules" {
             r keychange.log
         } {{key 9 k set}}
 
+        test {Key changes: held replies wait, later writes run, reads wait} {
+            r keychange.log
+            r config resetstat
+            set rd [valkey_deferring_client]
+            $rd select 9
+            $rd read
+            $rd hset held:1 f v
+            $rd hset held:2 f v
+            $rd set plain x
+            $rd get plain
+            wait_for_condition 50 100 {[r exists plain] == 1} else { fail "later writes did not run" }
+            # The GET waits for the holds.
+            assert_no_match {*cmdstat_get:*} [r info commandstats]
+            set held [r keychange.release]
+            assert_equal {1 1 OK x} [list [$rd read] [$rd read] [$rd read] [$rd read]]
+            $rd close
+            r keychange.log
+            set held
+        } {2}
+
+        test {Key changes: replies are not held inside MULTI} {
+            r multi
+            r hset held:3 f v
+            r exec
+            r keychange.release
+        } {0}
+
+        test {Key changes: a held client may disconnect; release from a thread} {
+            set rd [valkey_deferring_client]
+            $rd select 9
+            $rd read
+            $rd hset held:4 f v
+            wait_for_condition 50 100 {[r exists held:4] == 1} else { fail "write did not run" }
+            $rd close
+            assert_equal 1 [r keychange.release thread]
+            set rd [valkey_deferring_client]
+            $rd select 9
+            $rd read
+            $rd hset held:5 f v
+            wait_for_condition 50 100 {[r exists held:5] == 1} else { fail "write did not run" }
+            r keychange.release thread
+            set reply [$rd read]
+            $rd close
+            r keychange.log
+            set reply
+        } {1}
+
         test {Key changes: MULTI and Lua report each write} {
             r multi
             r set m 1

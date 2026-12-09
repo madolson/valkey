@@ -317,6 +317,10 @@ static list *moduleAuthCallbacks;
 static pthread_mutex_t moduleUnblockedClientsMutex = PTHREAD_MUTEX_INITIALIZER;
 static list *moduleUnblockedClients;
 
+/* Released reply holds (VM_KeyChangeReleaseReply), protected by
+ * moduleUnblockedClientsMutex and handled with the unblocked clients. */
+static list *moduleReleasedReplyHolds;
+
 /* Pool for temporary client objects. Creating and destroying a client object is
  * costly. We manage a pool of clients to avoid this cost. Pool expands when
  * more clients are needed and shrinks when unused. Please see modulesCron()
@@ -379,6 +383,15 @@ static list *moduleKeyChangeSubscribers;
 /* The module whose key API write is being signaled, if any. Its own key
  * change subscribers are not told about it. */
 static ValkeyModule *moduleKeyChangeOrigin = NULL;
+
+/* Set while a key change callback runs: VM_KeyChangeHoldReply is only valid there. */
+static int moduleKeyChangeDispatching = 0;
+static void moduleHandleReleasedReplyHolds(void);
+
+/* See VM_KeyChangeHoldReply(). */
+typedef struct ValkeyModuleReplyHold {
+    uint64_t client_id;
+} ValkeyModuleReplyHold;
 
 /* The module post keyspace jobs list */
 static list *modulePostExecUnitJobs;
@@ -9325,6 +9338,8 @@ void moduleHandleBlockedClients(void) {
     listNode *ln;
     ValkeyModuleBlockedClient *bc;
 
+    moduleHandleReleasedReplyHolds();
+
     pthread_mutex_lock(&moduleUnblockedClientsMutex);
     while (listLength(moduleUnblockedClients)) {
         ln = listFirst(moduleUnblockedClients);
@@ -9824,13 +9839,86 @@ static void moduleFireKeyChange(int kind, int dbid, int dbid2, robj *key, int fr
         ctx.flags |= VALKEYMODULE_CTX_KEYSPACE_NOTIFICATION;
         sub->active = 1;
         server.lazy_expire_disabled++;
+        moduleKeyChangeDispatching++;
         sub->callback(&ctx, &change);
+        moduleKeyChangeDispatching--;
         server.lazy_expire_disabled--;
         sub->active = 0;
         moduleFreeContext(&ctx);
     }
     if (executing_client != NULL) selectDb(executing_client, origin_dbid);
     exitExecutionUnit();
+}
+
+/* From a key change callback: hold the replies of the client whose command
+ * made the change, starting with that command's own reply, until
+ * VM_KeyChangeReleaseReply(). Unlike VM_BlockClient, the client keeps
+ * running its pipelined write commands, whose replies queue up behind the
+ * hold; any other command waits until every hold on the client is released,
+ * so it observes what the module did for the earlier writes, and so does a
+ * write past the 1024th. All held replies are sent, in order, once the last
+ * hold is released.
+ *
+ * Use it to make a write's reply wait for work done off the main thread
+ * (indexing it, say) without serializing the client's pipeline.
+ *
+ * Returns NULL when there is no such client to hold: the change did not come
+ * from a normal client's command (expiry, eviction, replication, AOF), or the
+ * command runs inside MULTI/EXEC or a script, which execute as one unit. The
+ * module can then fall back to VM_BlockClient or not wait at all.
+ *
+ * The handle must be released exactly once, from any thread. If the client
+ * disconnects first, releasing it does nothing. */
+ValkeyModuleReplyHold *VM_KeyChangeHoldReply(ValkeyModuleCtx *ctx) {
+    client *c = ctx->client;
+    if (!moduleKeyChangeDispatching || c == NULL || c != server.executing_client || c->conn == NULL ||
+        getClientType(c) != CLIENT_TYPE_NORMAL || c->flag.module || c->flag.primary || c->id == UINT64_MAX ||
+        c->flag.multi || server.in_exec || scriptIsRunning() || c->flag.blocked) {
+        return NULL;
+    }
+    if (c->deferred_reply == NULL) {
+        c->deferred_reply = listCreate();
+        listSetFreeMethod(c->deferred_reply, freeClientReplyValue);
+    }
+    if (!isDeferredReplyEnabled(c)) c->deferred_reply_bytes = 0;
+    c->reply_holds++;
+    ValkeyModuleReplyHold *h = zmalloc(sizeof(*h));
+    h->client_id = c->id;
+    return h;
+}
+
+/* Releases a hold taken with VM_KeyChangeHoldReply(). Thread safe. */
+void VM_KeyChangeReleaseReply(ValkeyModuleReplyHold *hold) {
+    pthread_mutex_lock(&moduleUnblockedClientsMutex);
+    if (listLength(moduleUnblockedClients) == 0 && listLength(moduleReleasedReplyHolds) == 0) {
+        if (write(server.module_pipe[1], "A", 1) != 1) {
+            /* Ignore the error, this is best-effort. */
+        }
+    }
+    listAddNodeTail(moduleReleasedReplyHolds, hold);
+    pthread_mutex_unlock(&moduleUnblockedClientsMutex);
+}
+
+/* Main thread: apply the released reply holds. */
+static void moduleHandleReleasedReplyHolds(void) {
+    pthread_mutex_lock(&moduleUnblockedClientsMutex);
+    if (listLength(moduleReleasedReplyHolds) == 0) {
+        pthread_mutex_unlock(&moduleUnblockedClientsMutex);
+        return;
+    }
+    list *released = moduleReleasedReplyHolds;
+    moduleReleasedReplyHolds = listCreate();
+    pthread_mutex_unlock(&moduleUnblockedClientsMutex);
+    listIter li;
+    listNode *ln;
+    listRewind(released, &li);
+    while ((ln = listNext(&li))) {
+        ValkeyModuleReplyHold *h = ln->value;
+        client *c = lookupClientByID(h->client_id);
+        if (c && c->reply_holds) releaseClientReplyHold(c);
+        zfree(h);
+    }
+    listRelease(released);
 }
 
 unsigned long moduleKeyChangeSubscribersCnt(void) {
@@ -13726,6 +13814,7 @@ dictType sdsKeyValueHashDictType = {
 
 void moduleInitModulesSystem(void) {
     moduleUnblockedClients = listCreate();
+    moduleReleasedReplyHolds = listCreate();
     server.loadmodule_queue = listCreate();
     modules = listCreate();
     listSetMatchMethod(modules, moduleNameMatch);
@@ -16152,6 +16241,8 @@ void moduleRegisterCoreAPI(void) {
     REGISTER_API(GetNotifyKeyspaceEvents);
     REGISTER_API(SubscribeToKeyspaceEvents);
     REGISTER_API(SubscribeToKeyChanges);
+    REGISTER_API(KeyChangeHoldReply);
+    REGISTER_API(KeyChangeReleaseReply);
     REGISTER_API(AddPostNotificationJob);
     REGISTER_API(RegisterClusterMessageReceiver);
     REGISTER_API(SendClusterMessage);
