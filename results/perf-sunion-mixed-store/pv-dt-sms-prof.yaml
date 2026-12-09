@@ -1,0 +1,43 @@
+# sunion-mixed-store profiling bench (sunionmix, sunionmix3 only) for the A/B (row 41): base = perf-sunion-direct-largest (#274) c3942696, cand = perf-sunion-mixed-store.
+# Fill fill_sms.py: the pv-dt sets (4000 x 1000, hashtable) plus 4000 small sets t: of 20 members (listpack),
+# same member universe. Targets sunionmix (1 big + 1 small), sunionmix3 (1 big + 2 small); must-not-lose sunion; control smembers.
+name: pv-dt-sms-prof
+topology:
+  ttl_hours: 3
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+    loadgen: {type: c7i.8xlarge}
+build:
+  variants:
+    base: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+    cand: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+  packages:
+    server: [perf]
+benchmark:
+  name: dt
+  tool: valkey-benchmark
+  warmup_s: 5
+  duration_s: 30
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  prepare:
+    - name: fill-dt
+      tool: custom
+      script: fill_sms.py
+      timeout_s: 900
+  workloads:
+    - name: sunionmix
+      args: [-c, 50, --threads, 4, -P, 1, -r, 4000, SUNION, "s:__rand_int__", "t:__rand_int__"]
+    - name: sunionmix3
+      args: [-c, 50, --threads, 4, -P, 1, -r, 4000, SUNION, "s:__rand_int__", "t:__rand_int__", "t:__rand_int__"]
