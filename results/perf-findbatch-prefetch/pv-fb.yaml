@@ -1,0 +1,54 @@
+# findbatch-prefetch copy of pv-dt.yaml (docs/HARNESS.md): same topology, server config and
+# durations; fill replaced by fill_fb.py (S:/H:/Z: keys, 50% of queried members present at -r 3000,
+# see its docstring). Targets: SMISMEMBER, HMGET, ZMSCORE with 8 and 16 members (16 = one full
+# caller batch, HASH_FIND_BATCH_SIZE etc.). Control: lpush (as pv-dt). 8 client threads throughout.
+name: pv-fb
+topology:
+  ttl_hours: 3
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+    loadgen: {type: c7i.8xlarge}
+build:
+  variants:
+    base: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+    cand: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+  packages:
+    server: [perf]
+benchmark:
+  name: fb
+  tool: valkey-benchmark
+  warmup_s: 5
+  duration_s: 30
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  prepare:
+    - name: fill-fb
+      tool: custom
+      script: fill_fb.py
+      timeout_s: 1200
+  workloads:
+    - name: smismember8
+      args: [-c, "50", --threads, "8", -P, "1", -r, "3000", SMISMEMBER, "S:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__"]
+    - name: hmget8
+      args: [-c, "50", --threads, "8", -P, "1", -r, "3000", HMGET, "H:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__"]
+    - name: zmscore8
+      args: [-c, "50", --threads, "8", -P, "1", -r, "3000", ZMSCORE, "Z:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__"]
+    - name: smismember16
+      args: [-c, "50", --threads, "8", -P, "1", -r, "3000", SMISMEMBER, "S:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__"]
+    - name: hmget16
+      args: [-c, "50", --threads, "8", -P, "1", -r, "3000", HMGET, "H:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__"]
+    - name: zmscore16
+      args: [-c, "50", --threads, "8", -P, "1", -r, "3000", ZMSCORE, "Z:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__"]
+    - name: lpush
+      args: [-c, 50, --threads, 8, -P, 1, -r, 20000, -d, 64, LPUSH, "l:__rand_int__", "__data__"]

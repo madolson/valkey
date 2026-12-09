@@ -1,0 +1,57 @@
+# findbatch-prefetch third bench (fb3): base vs v2 (cand) vs v3 (cand2), new hosts; workloads cut from
+# pv-fb.yaml and pv-fb2.yaml to those that moved plus hmget8 and the lpush control. Was: (fb2): command-bound shapes, 128 members at pipeline 1 and 16 at
+# pipeline 16, same hosts and fill as pv-fb.yaml. Copy of pv-dt.yaml (docs/HARNESS.md): same topology, server config and
+# durations; fill replaced by fill_fb.py (S:/H:/Z: keys, 50% of queried members present at -r 3000,
+# see its docstring). Targets: SMISMEMBER, HMGET, ZMSCORE with 8 and 16 members (16 = one full
+# caller batch, HASH_FIND_BATCH_SIZE etc.). Control: lpush (as pv-dt). 8 client threads throughout.
+name: pv-fb3
+topology:
+  ttl_hours: 3
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+    loadgen: {type: c7i.8xlarge}
+build:
+  variants:
+    base: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+    cand: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+    cand2: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+  packages:
+    server: [perf]
+benchmark:
+  name: fb
+  tool: valkey-benchmark
+  warmup_s: 5
+  duration_s: 30
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  prepare:
+    - name: fill-fb
+      tool: custom
+      script: fill_fb.py
+      timeout_s: 1200
+  workloads:
+    - name: smismember128
+      args: ["-c", "50", "--threads", "8", "-P", "1", "-r", "3000", "SMISMEMBER", "S:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__"]
+    - name: hmget128
+      args: ["-c", "50", "--threads", "8", "-P", "1", "-r", "3000", "HMGET", "H:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__"]
+    - name: zmscore128
+      args: ["-c", "50", "--threads", "8", "-P", "1", "-r", "3000", "ZMSCORE", "Z:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__"]
+    - name: hmget16-p16
+      args: ["-c", "50", "--threads", "8", "-P", "16", "-r", "3000", "HMGET", "H:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__"]
+    - name: zmscore16-p16
+      args: ["-c", "50", "--threads", "8", "-P", "16", "-r", "3000", "ZMSCORE", "Z:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__", "m:__rand_int__"]
+    - name: hmget8
+      args: [-c, "50", --threads, "8", -P, "1", -r, "3000", HMGET, "H:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__", "f:__rand_int__"]
+    - name: lpush
+      args: [-c, 50, --threads, 8, -P, 1, -r, 20000, -d, 64, LPUSH, "l:__rand_int__", "__data__"]
