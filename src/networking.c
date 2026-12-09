@@ -4905,12 +4905,52 @@ __attribute__((noinline)) static bool readAndDecodePrimaryStream(client *primary
     return true;
 }
 
+/* With I/O threads inactive, read and parse the client on the main thread the way an
+ * I/O thread would, then queue its command in the prefetch batch instead of running it.
+ * The batch runs when full and in beforeSleep(), so the key lookups of all clients read
+ * in one event loop iteration are prefetched together. Returns 1 if the read was handled. */
+static int batchClientRead(client *c) {
+    if (server.prefetch_batch_max_size <= 1 || server.active_io_threads_num > 1) return 0;
+    if (ProcessingEventsWhileBlocked) return 0;
+    if (!c->conn || connIsTLS(c->conn) || connUpdateStateMayInvokeHandlers(c->conn)) return 0;
+    if (getClientType(c) == CLIENT_TYPE_REPLICA || c->flag.primary || isReplicatedClient(c)) return 0;
+    if (c->flag.lua_debug || c->slot_migration_job) return 0;
+    if (!canParseCommand(c) || c->cmd_queue.off < c->cmd_queue.len) return 0;
+
+    c->read_flags = authRequired(c) ? READ_FLAGS_AUTH_REQUIRED : 0;
+    readToQueryBuf(c);
+    if (handleReadResult(c) == C_ERR) {
+        beforeNextClient(c);
+        return 1;
+    }
+    parseInputBuffer(c);
+    trimCommandQueue(c);
+    prepareCommandQueue(c);
+
+    parseResult res = handleParseResults(c);
+    if (res != PARSE_OK) {
+        beforeNextClient(c);
+        return 1;
+    }
+    if (c->argc > 0) c->flag.pending_command = 1;
+    /* Detach the shared query buffer before another client reads into it. */
+    trimClientQueryBuffer(c);
+    if (addCommandToBatchAndProcessIfFull(c) == C_ERR) {
+        if (processPendingCommandAndInputBuffer(c) == C_OK) beforeNextClient(c);
+    }
+    return 1;
+}
+
 void readQueryFromClient(connection *conn) {
     client *c = connGetPrivateData(conn);
     /* Check if we can send the client to be handled by the IO-thread */
     if (postponeClientRead(c)) return;
 
     if (c->io_write_state != CLIENT_IDLE || c->io_read_state != CLIENT_IDLE) return;
+
+    if (batchClientRead(c)) return;
+    /* Keep the order of commands across clients: run what was batched before this client. */
+    if (server.active_io_threads_num <= 1) processClientsCommandsBatch();
 
     bool repeat = false;
     int iter = 0;
