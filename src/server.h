@@ -3744,6 +3744,7 @@ int zzlLexValueLteMax(unsigned char *p, zlexrangespec *spec);
 int getMaxmemoryState(size_t *total, size_t *logical, size_t *tofree, float *level);
 size_t freeMemoryGetNotCountedMemory(void);
 int overMaxmemoryAfterAlloc(size_t moremem);
+size_t refreshUsedMemoryCache(void);
 uint64_t getCommandFlags(client *c);
 void prepareCommand(client *c);
 void prepareCommandQueue(client *c);

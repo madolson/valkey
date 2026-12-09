@@ -1222,6 +1222,9 @@ static void handleReadJobs(client **read_jobs, int read_count) {
     serverAssert(server.stat_io_reads_pending >= 0);
     uint64_t read_client_ids[JOB_BATCH_SIZE];
     int id_count = 0;
+    /* The I/O threads allocated these clients' query buffers. Count them before their commands
+     * run their maxmemory check (see refreshUsedMemoryCache). */
+    if (server.maxmemory && read_count) refreshUsedMemoryCache();
     /* process each client */
     for (int i = 0; i < read_count; i++) {
         client *c = read_jobs[i];

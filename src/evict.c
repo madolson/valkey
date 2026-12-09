@@ -306,6 +306,35 @@ int getMaxmemoryState(size_t *total, size_t *logical, size_t *tofree, float *lev
     return C_ERR;
 }
 
+/* performEvictions() runs before every command. zmalloc_used_memory() reads one cache line per
+ * thread there, and the I/O threads keep writing theirs. Instead, keep the full sum from the last
+ * refresh along with the main thread's own counter and the external memory at that time. The
+ * current total is then estimated as the cached sum plus what the main thread and external
+ * accounting changed since. The estimate misses only what other threads allocated since the
+ * refresh, so it is trusted only while it is more than maxmemory / 32 below the limit. The cache
+ * is refreshed in beforeSleep() and before the main thread handles a set of completed I/O thread
+ * reads, so the query buffers of the commands about to run are counted. */
+static size_t used_memory_cached = 0;
+static size_t used_memory_cached_self = 0;
+static size_t used_memory_cached_external = 0;
+
+/* Refresh the cache above and return zmalloc_used_memory(). Main thread only. */
+size_t refreshUsedMemoryCache(void) {
+    used_memory_cached_self = zmalloc_thread_used_memory();
+    used_memory_cached_external = zmalloc_used_external_memory();
+    used_memory_cached = zmalloc_used_memory();
+    return used_memory_cached;
+}
+
+/* Return 1 if used memory is certainly far enough below maxmemory to skip the full check.
+ * The counters are unsigned and wrap, so the deltas are correct even when negative. */
+static int usedMemoryFarBelowMaxmemory(void) {
+    if (!used_memory_cached) return 0;
+    size_t estimate = used_memory_cached + (zmalloc_thread_used_memory() - used_memory_cached_self) +
+                      (zmalloc_used_external_memory() - used_memory_cached_external);
+    return estimate <= server.maxmemory - server.maxmemory / 32;
+}
+
 /* Return 1 if used memory is more than maxmemory after allocating more memory,
  * return 0 if not. The server may reject user's requests or evict some keys if used
  * memory exceeds maxmemory, especially, when we allocate huge memory at once. */
@@ -459,7 +488,7 @@ int performEvictions(void) {
     int replicas = listLength(server.replicas);
     int result = EVICT_FAIL;
 
-    if (getMaxmemoryState(&mem_reported, NULL, &mem_tofree, NULL) == C_OK) {
+    if (usedMemoryFarBelowMaxmemory() || getMaxmemoryState(&mem_reported, NULL, &mem_tofree, NULL) == C_OK) {
         result = EVICT_OK;
         goto update_metrics;
     }

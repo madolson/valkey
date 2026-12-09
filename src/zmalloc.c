@@ -541,6 +541,18 @@ size_t zmalloc_used_memory(void) {
     return um;
 }
 
+/* Return the calling thread's own counter: the net bytes it allocated minus the bytes it freed,
+ * modulo SIZE_MAX + 1 (a thread that frees memory allocated by another thread can go "negative").
+ * Only differences between two reads by the same thread are meaningful. Reading it touches only
+ * this thread's cache line, unlike zmalloc_used_memory(). */
+size_t zmalloc_thread_used_memory(void) {
+    if (thread_index == -1) return 0;
+    if (unlikely(thread_index >= MAX_THREADS_NUM)) {
+        return atomic_load_explicit(&used_memory_for_additional_threads, memory_order_relaxed);
+    }
+    return used_memory_thread[thread_index].value;
+}
+
 size_t zmalloc_used_external_memory(void) {
     return atomic_load_explicit(&used_memory_external, memory_order_relaxed);
 }
