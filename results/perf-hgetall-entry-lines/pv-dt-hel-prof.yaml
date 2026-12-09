@@ -1,0 +1,46 @@
+# Profiling copy: hgetall only, run 60 s per variant.
+# Same as pv-dt-hel.yaml plus variant cand2 (v2: second-line prefetch only when values are emitted).
+# hgetall-entry-lines copy of pv-dt.yaml: io-threads 1, fill unchanged, workloads cut to hgetall, hvals, hkeys (targets) and smembers, lpush (controls).
+# perf-valkey data-type profiles (valkey-benchmark custom commands). See docs/HARNESS.md.
+# lpush and hset use 8 client threads: at 4, 8 threads gained +14% (hset) and +3% (lpush) in run
+# pv-check2-1209-0333 bench dtsat, so 4 limited the loadgen. The plan A/A (pv-base-dt-1209-0145) used 4.
+# fill_dt.py loads: 4000 sets x 1000 members, 20000 lists x 200 x 64 B, 10000 hashes x 600 fields x 64 B (hashtable).
+name: pv-dt-hel
+topology:
+  ttl_hours: 3
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+    loadgen: {type: c7i.8xlarge}
+build:
+  variants:
+    base: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+    cand: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+    cand2: {valkey: {repo: https://github.com/madolson/valkey.git, ref: 3661f93158de8495c3c86dc9edf1cd7d610a5921}}
+  packages:
+    server: [perf]
+benchmark:
+  name: hel
+  tool: valkey-benchmark
+  warmup_s: 5
+  duration_s: 30
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  prepare:
+    - name: fill-dt
+      tool: custom
+      script: fill_dt.py
+      timeout_s: 1200
+  workloads:
+    - name: hgetall
+      args: [-c, 50, --threads, 4, -P, 1, -r, 10000, HGETALL, "h:__rand_int__"]
