@@ -2192,7 +2192,8 @@ void hgetexCommand(client *c) {
     commitDeferredReplyBuffer(c, 1);
 }
 
-/* Number of hash entries prefetched at a time by the HGETALL fast path. */
+/* Number of hash entries kept in flight by the HGETALL fast path. Must be a
+ * power of two. */
 #define HGETALL_PREFETCH_BATCH 16
 
 /* Iterate a hashtable-encoded hash with no volatile fields, emitting fields
@@ -2201,55 +2202,60 @@ void hgetexCommand(client *c) {
  *
  * Walking the hash chases pointers into scattered heap allocations
  * (bucket -> entry -> field/value sds). Emitting each reply as we reach the
- * entry serializes those cache misses; collecting a batch of entries and
- * prefetching them first lets the misses overlap. */
+ * entry serializes those cache misses, so the loop is software-pipelined over
+ * a ring of HGETALL_PREFETCH_BATCH entries: each entry is prefetched when the
+ * iterator returns it, its value pointer is read and prefetched half a ring
+ * later, and it is emitted a full ring later. Every entry gets the same lead
+ * time, instead of the first entries of a batch getting none. */
 static long hashTypeReplyNonVolatileHashtable(writePreparedClient *wpc, robj *o, int flags) {
     hashtableIterator iter;
-    void *batch[HGETALL_PREFETCH_BATCH];
+    void *ring[HGETALL_PREFETCH_BATCH];
+    const size_t mask = HGETALL_PREFETCH_BATCH - 1;
+    size_t pulled = 0, staged = 0, emitted = 0;
+    int more = 1;
     long count = 0;
 
     hashtableInitIterator(&iter, objectGetVal(o), 0);
     while (1) {
-        /* Phase 1: collect a batch of entry pointers and prefetch the entry
-         * structs themselves. We deliberately do not dereference them here,
-         * so the prefetches have time to land. An entry with an embedded
-         * value (up to EMBED_VALUE_MAX_ALLOC_SIZE bytes) usually spans two
-         * cache lines, so when values are emitted prefetch the second one
-         * too, without reading the length. */
-        int batch_count = 0;
-        while (batch_count < HGETALL_PREFETCH_BATCH) {
+        /* Stage 1: pull entries until the ring is full and prefetch the entry
+         * structs without dereferencing them. An entry with an embedded value
+         * (up to EMBED_VALUE_MAX_ALLOC_SIZE bytes) usually spans two cache
+         * lines, so when values are emitted prefetch the second one too,
+         * without reading the length. */
+        while (more && pulled - emitted < HGETALL_PREFETCH_BATCH) {
             void *next;
-            if (!hashtableNext(&iter, &next)) break;
-            batch[batch_count++] = next;
+            if (!hashtableNext(&iter, &next)) {
+                /* End of the hash: stage the entries still pending. */
+                if (flags & OBJ_HASH_VALUE)
+                    for (; staged < pulled; staged++) valkey_prefetch(entryGetValue(ring[staged & mask], NULL));
+                more = 0;
+                break;
+            }
+            ring[pulled++ & mask] = next;
             valkey_prefetch(next);
             if (flags & OBJ_HASH_VALUE) valkey_prefetch((char *)next + CACHE_LINE_SIZE);
-        }
-        if (batch_count == 0) break;
 
-        /* Phase 2: the entries are warm now, so prefetch the separately
-         * allocated value buffers. The field needs no prefetch - it is the
-         * entry pointer itself, already prefetched in phase 1. */
+            /* Stage 2: an entry half a ring behind is warm now, so prefetch its
+             * separately allocated value buffer. The field needs no prefetch,
+             * it is the entry pointer itself. Only the value pointer is read
+             * here; its length is read when emitting, so pass NULL. */
+            if ((flags & OBJ_HASH_VALUE) && pulled - staged > HGETALL_PREFETCH_BATCH / 2)
+                valkey_prefetch(entryGetValue(ring[staged++ & mask], NULL));
+        }
+        if (emitted == pulled) break;
+
+        /* Stage 3: emit the oldest entry against cache-warm data. */
+        void *entry = ring[emitted++ & mask];
+        if (flags & OBJ_HASH_FIELD) {
+            sds field = entryGetField(entry);
+            addWritePreparedReplyBulkCBuffer(wpc, field, sdslen(field));
+            count++;
+        }
         if (flags & OBJ_HASH_VALUE) {
-            for (int i = 0; i < batch_count; i++) {
-                /* Only the value pointer is prefetched here; its length is
-                 * read in phase 3, so pass NULL for the out-param. */
-                valkey_prefetch(entryGetValue(batch[i], NULL));
-            }
-        }
-
-        /* Phase 3: emit the replies against cache-warm data. */
-        for (int i = 0; i < batch_count; i++) {
-            if (flags & OBJ_HASH_FIELD) {
-                sds field = entryGetField(batch[i]);
-                addWritePreparedReplyBulkCBuffer(wpc, field, sdslen(field));
-                count++;
-            }
-            if (flags & OBJ_HASH_VALUE) {
-                size_t vlen;
-                char *val = entryGetValue(batch[i], &vlen);
-                addWritePreparedReplyBulkCBuffer(wpc, val, vlen);
-                count++;
-            }
+            size_t vlen;
+            char *val = entryGetValue(entry, &vlen);
+            addWritePreparedReplyBulkCBuffer(wpc, val, vlen);
+            count++;
         }
     }
     hashtableCleanupIterator(&iter);
