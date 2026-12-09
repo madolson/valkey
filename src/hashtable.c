@@ -1599,6 +1599,41 @@ hashtable *hashtableDefragTables(hashtable *ht, void *(*defragfn)(void *)) {
     return ht1;
 }
 
+/* Returns a copy of the hashtable with each entry duplicated by 'dupfn', or
+ * NULL if the hashtable is rehashing. The buckets, including the stored hash
+ * bits, are copied as they are, so no entry is hashed or probed. Metadata is
+ * not copied. */
+hashtable *hashtableDuplicate(hashtable *ht, void *(*dupfn)(const void *entry)) {
+    if (hashtableIsRehashing(ht)) return NULL;
+    hashtable *copy = hashtableCreate(ht->type);
+    if (ht->bucket_exp[0] < 0) return copy;
+    size_t num_buckets = numBuckets(ht->bucket_exp[0]);
+    copy->tables[0] = zmalloc(num_buckets * sizeof(bucket));
+    memcpy(copy->tables[0], ht->tables[0], num_buckets * sizeof(bucket));
+    copy->bucket_exp[0] = ht->bucket_exp[0];
+    copy->used[0] = ht->used[0];
+    copy->child_buckets[0] = ht->child_buckets[0];
+    if (ht->type->trackMemUsage) {
+        ht->type->trackMemUsage(copy, sizeof(bucket) * (num_buckets + copy->child_buckets[0]));
+    }
+    for (size_t idx = 0; idx < num_buckets; idx++) {
+        bucket *b = &copy->tables[0][idx];
+        while (1) {
+            if (b->presence) {
+                for (int pos = 0; pos < numBucketPositions(b); pos++) {
+                    if (isPositionFilled(b, pos)) b->entries[pos] = dupfn(b->entries[pos]);
+                }
+            }
+            if (!b->chained) break;
+            bucket *child = zmalloc(sizeof(bucket));
+            memcpy(child, getChildBucket(b), sizeof(bucket));
+            b->entries[ENTRIES_PER_BUCKET - 1] = child;
+            b = child;
+        }
+    }
+    return copy;
+}
+
 /* Used for releasing memory to OS to avoid unnecessary CoW. Called when we've
  * forked and memory won't be used again. See zmadvise_dontneed() */
 void dismissHashtable(hashtable *ht) {

@@ -27,6 +27,8 @@ checks = 0
 allht = 0
 kinds = {}
 mixed = 0
+storeht = 0
+dstsrc = 0
 for it in range(int(__import__("os").environ.get("ITERS", "600"))):
     for r in rs: r.flushall()
     nkeys = rng.randint(1, 8)
@@ -54,7 +56,20 @@ for it in range(int(__import__("os").environ.get("ITERS", "600"))):
             for i in range(0, len(ml), 500): p.sadd("k%d" % k, *ml[i:i+500])
             p.execute()
         kinds["k%d" % k] = rs[0].object("encoding", "k%d" % k)
-    for q in range(5):
+    for q in range(6):
+        if q == 5:
+            # SUNIONSTORE into one of its own sources (last query: it changes the data).
+            args = [rng.choice(["k%d" % i for i in range(nkeys)] + ["nokey"]) for _ in range(rng.randint(1, 4))]
+            expect = sorted(set().union(*[model.get(a, set()) for a in args]))
+            encs = []
+            for i, r in enumerate(rs):
+                n = r.sunionstore(args[0], *args)
+                if n != len(expect) or sorted(r.smembers(args[0])) != expect: print("MISMATCH dst-is-source", ports[i], args); sys.exit(1)
+                encs.append(r.object("encoding", args[0]) if expect else None)
+            if len(set(encs)) > 1: print("ENCODING dst-is-source", args, encs); sys.exit(1)
+            dstsrc += 1
+            checks += 1
+            break
         args = [rng.choice(["k%d" % i for i in range(nkeys)] + ["nokey"]) for _ in range(rng.randint(1, 6))]
         present = [a for a in args if a in model]
         if present:
@@ -64,6 +79,7 @@ for it in range(int(__import__("os").environ.get("ITERS", "600"))):
             mixed += kinds[big] == "hashtable" and any(kinds[a] != "hashtable" for a in set(present))
         allht += bool(present) and all(kinds[a] == "hashtable" for a in present) and len(set(present)) > 1
         expect = sorted(set().union(*[model.get(a, set()) for a in args]))
+        encs = []
         for i, r in enumerate(rs):
             got = r.sunion(*args)
             gl = sorted(got) if isinstance(got, (list, set)) else got
@@ -74,6 +90,10 @@ for it in range(int(__import__("os").environ.get("ITERS", "600"))):
             if t3 != "~" or sorted(g3) != expect: print("MISMATCH resp3", ports[i], args); sys.exit(1)
             r.sunionstore("dst", *args)
             if sorted(r.smembers("dst")) != expect: print("MISMATCH store", ports[i], args); sys.exit(1)
+            encs.append(r.object("encoding", "dst") if expect else None)
             r.delete("dst")
             checks += 1
+        if len(set(encs)) > 1: print("ENCODING store", args, encs); sys.exit(1)
+        storeht += encs[0] == "hashtable" and kinds.get(big) == "hashtable" if present else 0
+print("store hashtable results with hashtable largest input:", storeht, "; dst-is-source stores:", dstsrc)
 print("OK", checks, "checks;", mixed, "queries largest-hashtable with a non-hashtable input;", allht, "queries all-hashtable with >1 distinct set;", "checks across", ports)
