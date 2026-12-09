@@ -1,0 +1,53 @@
+samples 435802970134; per thread:
+  io_thd_1              25.28%
+  valkey-server         25.24%
+  io_thd_3              24.83%
+  io_thd_2              24.64%
+
+valkey-server: top self symbols (% of thread samples)
+   18.90%  __memmove_avx512_unaligned_erms
+    9.91%  canParseCommand
+    8.27%  spscIsFull
+    5.66%  __rdtsc
+    5.33%  hashtableIncrementalFindStep
+    4.37%  __memcmp_evex_movbe
+    3.93%  zmalloc_used_memory
+    2.73%  call
+    2.44%  sdsType
+    2.43%  objectGetKey
+    2.07%  markKeyAsdone
+    1.73%  addCommandToBatch
+    1.67%  siphash
+    1.10%  processCommand
+    1.06%  updateCachedTimeWithUs
+    1.02%  objectGetVal
+    1.01%  getMonotonicUs_x86
+    0.74%  sdslen
+    0.70%  addCommandToBatchAndProcessIfFull
+    0.67%  spmcEnqueue
+    0.65%  commandlogPushEntryIfNeeded
+    0.60%  lookupKeyReadWithFlags
+    0.59%  connUpdateStateMayInvokeHandlers
+    0.59%  getNextPrefetchInfo
+    0.57%  tryOffloadFreeObjToIOThreads
+
+valkey-server: inclusive share of selected frames
+   99.44%  aeMain
+   99.44%  aeProcessEvents
+    0.82%  epoll_wait
+    0.27%  readQueryFromClient
+   69.48%  processInputBuffer
+   53.00%  processCommand
+   48.66%  call
+    5.29%  lookupKey
+    4.18%  hashtableFind
+    5.45%  getCommand
+    6.31%  setCommand
+    3.60%  setGenericCommand
+    0.23%  addReply
+    1.22%  _addReplyToBufferOrList
+   97.37%  beforeSleep
+    9.19%  freeClientArgv
+   16.61%  prefetchCommands
+    0.03%  decrRefCount
+    2.27%  setKey
