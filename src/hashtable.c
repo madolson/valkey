@@ -2001,26 +2001,28 @@ bool hashtableIncrementalFindGetResult(hashtableIncrementalFindState *state, voi
  * indicates whether the key at the same index was found. */
 uint32_t hashtableFindBatch(hashtable *ht, int numkeys, const void **keys, void **found_entries) {
     assert(numkeys >= 0 && numkeys <= HASHTABLE_FIND_BATCH_MAX_SIZE);
-    if (numkeys == 0) return 0;
+    if (numkeys == 0 || hashtableSize(ht) == 0) return 0;
 
-    rehashStepOnReadIfNeeded(ht);
-
-    hashtableIncrementalFindState states[numkeys];
+    /* Hash every key and prefetch its first bucket, then look the keys up one
+     * by one. The bucket misses overlap; the lookups themselves are plain. */
+    uint64_t hashes[numkeys];
     for (int i = 0; i < numkeys; i++) {
-        hashtableIncrementalFindInit(&states[i], ht, keys[i]);
-    }
-
-    size_t incomplete;
-    do {
-        incomplete = 0;
-        for (int i = 0; i < numkeys; i++) {
-            incomplete += hashtableIncrementalFindStep(&states[i]);
+        hashes[i] = hashKey(ht, keys[i]);
+        int table = 0;
+        size_t bucket_idx = hashes[i] & expToMask(ht->bucket_exp[0]);
+        if (ht->rehash_idx >= 0 && (ht->used[0] == 0 || bucket_idx < (size_t)ht->rehash_idx)) {
+            table = 1;
+            bucket_idx = hashes[i] & expToMask(ht->bucket_exp[1]);
         }
-    } while (incomplete != 0);
+        valkey_prefetch(&ht->tables[table][bucket_idx]);
+    }
 
     uint32_t result = 0;
     for (int i = 0; i < numkeys; i++) {
-        if (hashtableIncrementalFindGetResult(&states[i], &found_entries[i])) {
+        int pos_in_bucket = 0;
+        bucket *b = findBucket(ht, hashes[i], keys[i], &pos_in_bucket, NULL);
+        if (b) {
+            found_entries[i] = b->entries[pos_in_bucket];
             result |= (uint32_t)1 << i;
         }
     }
