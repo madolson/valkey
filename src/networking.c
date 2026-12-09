@@ -4935,9 +4935,14 @@ static int batchClientRead(client *c) {
     if (c->argc > 0) c->flag.pending_command = 1;
     /* Detach the shared query buffer before another client reads into it. */
     trimClientQueryBuffer(c);
-    if (addCommandToBatchAndProcessIfFull(c) == C_ERR) {
-        if (processPendingCommandAndInputBuffer(c) == C_OK) beforeNextClient(c);
+    /* A pipeline fills the batch by itself: run it now with its own queue prefetch. */
+    if (c->cmd_queue.off < c->cmd_queue.len) {
+        processClientsCommandsBatch();
+        prefetchCommandQueueKeys(c);
+    } else if (addCommandToBatchAndProcessIfFull(c) == C_OK) {
+        return 1;
     }
+    if (processPendingCommandAndInputBuffer(c) == C_OK) beforeNextClient(c);
     return 1;
 }
 
