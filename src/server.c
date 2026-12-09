@@ -1959,6 +1959,9 @@ void beforeSleep(struct aeEventLoop *eventLoop) {
      * events to handle. */
     if (ProcessingEventsWhileBlocked) {
         uint64_t processed = 0;
+        /* Commands read before the blocking operation started may still be in the
+         * prefetch batch (e.g. SCRIPT KILL). Run them now, like reads done here would be. */
+        processClientsCommandsBatch();
         processed += processIOThreadsResponses();
         processed += connTypeProcessPendingData();
         /* Keep an online compressed primary draining when a long-running
@@ -1980,6 +1983,9 @@ void beforeSleep(struct aeEventLoop *eventLoop) {
     /* We should handle pending reads clients ASAP after event loop. */
     int io_responses = processIOThreadsResponses();
     if (io_responses > 0) server.el_iteration_active = true;
+
+    /* Run the commands main-thread reads left in the prefetch batch. */
+    processClientsCommandsBatch();
 
     /* Handle pending data(typical TLS). (must be done before flushAppendOnlyFile) */
     int conn_pending = connTypeProcessPendingData();
@@ -3453,6 +3459,7 @@ void initListeners(void) {
 void InitServerLast(void) {
     bioInit();
     initIOThreads(1);
+    prefetchCommandsBatchInit();
     set_jemalloc_bg_thread(server.jemalloc_bg_thread);
 
     /* First set initial_memory_usage to zero as baseline for getMemoryOverheadData(). */
