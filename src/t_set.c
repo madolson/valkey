@@ -1515,6 +1515,7 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
     int sameset = 0;
     int all_hashtable = 1;
     size_t max_setsize = 0;
+    size_t sum_setsize = 0;
 
     for (j = 0; j < setnum; j++) {
         robj *setobj = lookupKeyRead(c->db, setkeys[j]);
@@ -1549,6 +1550,7 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
         }
         if (setobj->encoding != OBJ_ENCODING_HASHTABLE) all_hashtable = 0;
         if (setTypeSize(setobj) > max_setsize) max_setsize = setTypeSize(setobj);
+        sum_setsize += setTypeSize(setobj);
     }
 
     /* SUNION of hashtable sets: every member is an sds owned by a source set,
@@ -1556,7 +1558,9 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
      * pointers in a temporary table instead of copying each member. */
     if (op == SET_OP_UNION && !dstkey && all_hashtable) {
         hashtable *ht = hashtableCreate(&sdsReplyHashtableType);
-        hashtableExpand(ht, max_setsize);
+        /* Presize for a mostly disjoint union, capped at twice the largest
+         * input so heavy overlap does not allocate far more than needed. */
+        hashtableExpand(ht, sum_setsize < 2 * max_setsize ? sum_setsize : 2 * max_setsize);
         for (j = 0; j < setnum; j++) {
             if (!sets[j]) continue;
             si = setTypeInitIterator(sets[j]);
