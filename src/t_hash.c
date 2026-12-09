@@ -2212,13 +2212,17 @@ static long hashTypeReplyNonVolatileHashtable(writePreparedClient *wpc, robj *o,
     while (1) {
         /* Phase 1: collect a batch of entry pointers and prefetch the entry
          * structs themselves. We deliberately do not dereference them here,
-         * so the prefetches have time to land. */
+         * so the prefetches have time to land. An entry with an embedded
+         * value (up to EMBED_VALUE_MAX_ALLOC_SIZE bytes) usually spans two
+         * cache lines, so prefetch the second one too without reading the
+         * length. */
         int batch_count = 0;
         while (batch_count < HGETALL_PREFETCH_BATCH) {
             void *next;
             if (!hashtableNext(&iter, &next)) break;
             batch[batch_count++] = next;
             valkey_prefetch(next);
+            valkey_prefetch((char *)next + CACHE_LINE_SIZE);
         }
         if (batch_count == 0) break;
 
