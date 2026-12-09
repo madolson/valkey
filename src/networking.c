@@ -4575,8 +4575,12 @@ void trimCommandQueue(client *c) {
 int canParseCommand(client *c) {
     if (c->cmd != NULL) return 0;
 
-    /* Don't parse a command if the client is in the middle of something. */
-    if (c->flag.blocked || c->flag.unblocked) return 0;
+    /* Don't parse a command if the client is in the middle of something.
+     *
+     * CLIENT_CLOSE_AFTER_REPLY closes the connection once the reply is
+     * written to the client. Make sure to not let the reply grow after
+     * this flag has been set (i.e. don't process more commands). */
+    if (c->flag.blocked || c->flag.unblocked || c->flag.close_after_reply) return 0;
 
     /* Don't process more buffers from clients that have already pending
      * commands to execute in c->argv. */
@@ -4588,12 +4592,13 @@ int canParseCommand(client *c) {
      * later resume the processing. */
     if (isInsideYieldingLongCommand() && isReplicatedClient(c)) return 0;
 
-    /* CLIENT_CLOSE_AFTER_REPLY closes the connection once the reply is
-     * written to the client. Make sure to not let the reply grow after
-     * this flag has been set (i.e. don't process more commands).
+    /* The same applies for clients we want to terminate ASAP.
      *
-     * The same applies for clients we want to terminate ASAP. */
-    if (c->flag.close_after_reply || c->flag.close_asap) return 0;
+     * Kept apart from the close_after_reply check so that each check is a
+     * one-byte load. A combined check is a two-byte load that straddles the
+     * flag byte call() and resetClient() just wrote, which cannot be
+     * forwarded from the store buffer and stalls on every command. */
+    if (c->flag.close_asap) return 0;
 
     return 1;
 }
