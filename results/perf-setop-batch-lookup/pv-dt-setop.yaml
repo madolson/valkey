@@ -1,0 +1,57 @@
+# setop-batch-lookup copy of pv-dt.yaml: same fill, workloads cut to the set-op targets plus
+# controls smembers, lrange100, hset; adds sinter3, sintercard, sdiff. Third build variant cand2.
+# perf-valkey data-type profiles (valkey-benchmark custom commands). See docs/HARNESS.md.
+# lpush and hset use 8 client threads: at 4, 8 threads gained +14% (hset) and +3% (lpush) in run
+# pv-check2-1209-0333 bench dtsat, so 4 limited the loadgen. The plan A/A (pv-base-dt-1209-0145) used 4.
+# fill_dt.py loads: 4000 sets x 1000 members, 20000 lists x 200 x 64 B, 10000 hashes x 600 fields x 64 B (hashtable).
+name: pv-dt-setop
+topology:
+  ttl_hours: 3
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+    loadgen: {type: c7i.8xlarge}
+build:
+  variants:
+    base: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+    cand: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+    cand2: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+  packages:
+    server: [perf]
+benchmark:
+  name: dt
+  tool: valkey-benchmark
+  warmup_s: 5
+  duration_s: 30
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  prepare:
+    - name: fill-dt
+      tool: custom
+      script: fill_dt.py
+      timeout_s: 1200
+  workloads:
+    - name: sinter
+      args: [-c, 50, --threads, 4, -P, 1, -r, 4000, SINTER, "s:__rand_int__", "s:__rand_int__"]
+    - name: sinter3
+      args: [-c, 50, --threads, 4, -P, 1, -r, 4000, SINTER, "s:__rand_int__", "s:__rand_int__", "s:__rand_int__"]
+    - name: sintercard
+      args: [-c, 50, --threads, 4, -P, 1, -r, 4000, SINTERCARD, "2", "s:__rand_int__", "s:__rand_int__"]
+    - name: sdiff
+      args: [-c, 50, --threads, 4, -P, 1, -r, 4000, SDIFF, "s:__rand_int__", "s:__rand_int__"]
+    - name: smembers
+      args: [-c, 50, --threads, 4, -P, 1, -r, 4000, SMEMBERS, "s:__rand_int__"]
+    - name: lrange100
+      args: [-c, 50, --threads, 4, -P, 1, -r, 20000, LRANGE, "l:__rand_int__", "0", "99"]
+    - name: hset
+      args: [-c, 50, --threads, 8, -P, 1, -r, 10000, -d, 64, HSET, "h:__rand_int__", "f:__rand_int__", "__data__"]
