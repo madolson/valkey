@@ -16,6 +16,7 @@ typedef enum {
     PREFETCH_ENTRY,        /* Initial state, prefetch entries associated with the given key's hash */
     PREFETCH_VALUE,        /* prefetch the value object of the entry found in the previous step */
     PREFETCH_VALUE_NESTED, /* nested prefetch of inner hashtable for hash/zset types */
+    PREFETCH_VALUE_LIST,   /* prefetch the head and tail nodes of a quicklist */
     PREFETCH_DONE          /* Indicates that prefetching for this key is complete */
 } PrefetchState;
 
@@ -25,6 +26,11 @@ typedef enum {
     NESTED_PREFETCH_VALUE, /* Prefetch the found entry's value (non-embedded only) */
 } NestedPrefetchPhase;
 
+typedef enum {
+    LIST_PREFETCH_NODES,    /* Prefetch the head and tail quicklist nodes */
+    LIST_PREFETCH_LISTPACKS /* Prefetch the head and tail nodes' listpacks */
+} ListPrefetchPhase;
+
 typedef struct KeyPrefetchInfo {
     PrefetchState state; /* Current state of the prefetch operation */
     hashtableIncrementalFindState hashtab_state;
@@ -32,6 +38,7 @@ typedef struct KeyPrefetchInfo {
     robj *member;      /* field/member to look up in the inner table, NULL if none */
     int inner_is_zset; /* inner table is a zset index: lookup keys need marking */
     NestedPrefetchPhase nested_phase;
+    ListPrefetchPhase list_phase;
     hashtableIncrementalFindState inner_hashtab_state;
 } KeyPrefetchInfo;
 
@@ -169,7 +176,16 @@ static void prefetchValue(KeyPrefetchInfo *info) {
             moveToNextKey();
             return;
         }
-        if (server.io_threads_num < server.min_io_threads_copy_avoid && val->encoding == OBJ_ENCODING_RAW && val->type == OBJ_STRING) {
+        if (val->type == OBJ_LIST && val->encoding == OBJ_ENCODING_QUICKLIST) {
+            valkey_prefetch(objectGetVal(val));
+            info->state = PREFETCH_VALUE_LIST;
+            info->list_phase = LIST_PREFETCH_NODES;
+            moveToNextKey();
+            return;
+        }
+        if (val->type == OBJ_LIST && val->encoding == OBJ_ENCODING_LISTPACK) {
+            valkey_prefetch(objectGetVal(val));
+        } else if (server.io_threads_num < server.min_io_threads_copy_avoid && val->encoding == OBJ_ENCODING_RAW && val->type == OBJ_STRING) {
             valkey_prefetch(objectGetVal(val));
         }
     }
@@ -253,6 +269,37 @@ static void prefetchValueNested(KeyPrefetchInfo *info) {
     }
 }
 
+/* List prefetch: most list commands (push, pop, index 0 or -1, move) touch
+ * the head or the tail node. The command does not say which, so prefetch both:
+ * the nodes, then their listpacks. The tail's last line is prefetched too,
+ * since appends and tail pops start from the end of the listpack. Head and tail
+ * nodes are never compressed. */
+static void prefetchValueList(KeyPrefetchInfo *info) {
+    void *entry;
+    if (!hashtableIncrementalFindGetResult(&info->hashtab_state, &entry)) {
+        markKeyAsdone(info);
+        return;
+    }
+    quicklist *ql = objectGetVal((robj *)entry);
+    quicklistNode *head = ql->head, *tail = ql->tail;
+
+    switch (info->list_phase) {
+    case LIST_PREFETCH_NODES:
+        valkey_prefetch(head);
+        if (tail != head) valkey_prefetch(tail);
+        info->list_phase = LIST_PREFETCH_LISTPACKS;
+        moveToNextKey();
+        return;
+    case LIST_PREFETCH_LISTPACKS:
+        valkey_prefetch(head->entry);
+        if (tail != head) valkey_prefetch(tail->entry);
+        valkey_prefetch(tail->entry + tail->sz - 1);
+        markKeyAsdone(info);
+        return;
+    default: serverPanic("Unknown list prefetch phase %d", info->list_phase);
+    }
+}
+
 /* Prefetch hashtable data for an array of keys.
  *
  * This function takes an array of tables and keys, attempting to bring
@@ -271,6 +318,7 @@ static void hashtablePrefetch(hashtable **tables) {
         case PREFETCH_ENTRY: prefetchEntry(info); break;
         case PREFETCH_VALUE: prefetchValue(info); break;
         case PREFETCH_VALUE_NESTED: prefetchValueNested(info); break;
+        case PREFETCH_VALUE_LIST: prefetchValueList(info); break;
         default: serverPanic("Unknown prefetch state %d", info->state);
         }
     }
