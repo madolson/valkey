@@ -1,0 +1,339 @@
+    25.22%  io_thd_3     
+            |          
+            |--9.38%--___pthread_mutex_lock (inlined)
+            |          IOThreadMain
+            |          start_thread
+            |          __clone3 (inlined)
+            |          
+            |--2.74%--spmcDequeue
+            |          IOThreadMain
+            |          start_thread
+            |          __clone3 (inlined)
+            |          
+            |--2.35%--__rdtsc (inlined)
+            |          getMonotonicUs_x86
+            |          IOThreadMain
+            |          start_thread
+            |          __clone3 (inlined)
+            |          
+            |--2.07%--__GI___pthread_mutex_unlock_usercnt
+            |          |          
+            |           --2.05%--IOThreadMain
+            |                     start_thread
+            |                     __clone3 (inlined)
+            |          
+            |--0.76%--spscDequeueBatch
+            |          IOThreadMain
+            |          start_thread
+            |          __clone3 (inlined)
+            |          
+             --0.72%--IOThreadMain
+                       start_thread
+                       __clone3 (inlined)
+    25.17%  valkey-server
+            |          
+            |--4.62%--__memmove_avx512_unaligned_erms
+            |          |          
+            |           --4.45%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     |          
+            |                      --4.20%--processInputBuffer
+            |                                processClientsCommandsBatch
+            |                                processClientsCommandsBatch
+            |                                addCommandToBatchAndProcessIfFull
+            |                                processClientIOReadsDone
+            |                                processClientIOReadsDone
+            |                                handleReadJobs (inlined)
+            |                                processOutboxBatch
+            |                                processIOThreadsResponses
+            |                                processIOThreadsResponses
+            |                                beforeSleep
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--2.17%--canParseCommand (inlined)
+            |          |          
+            |           --2.15%--canParseCommand (inlined)
+            |                     processInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     addCommandToBatchAndProcessIfFull
+            |                     processClientIOReadsDone
+            |                     processClientIOReadsDone
+            |                     handleReadJobs (inlined)
+            |                     processOutboxBatch
+            |                     processIOThreadsResponses
+            |                     processIOThreadsResponses
+            |                     beforeSleep
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.80%--spscIsFull (inlined)
+            |          tryOffloadFreeArgvToIOThreads
+            |          freeClientArgv
+            |          resetClient
+            |          commandProcessed (inlined)
+            |          commandProcessed (inlined)
+            |          processCommandAndResetClient
+            |          |          
+            |           --1.69%--processInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     addCommandToBatchAndProcessIfFull
+            |                     processClientIOReadsDone
+            |                     processClientIOReadsDone
+            |                     handleReadJobs (inlined)
+            |                     processOutboxBatch
+            |                     processIOThreadsResponses
+            |                     processIOThreadsResponses
+            |                     beforeSleep
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.58%--__rdtsc (inlined)
+            |          getMonotonicUs_x86
+            |          |          
+            |           --0.89%--call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     |          
+            |                      --0.83%--processInputBuffer
+            |                                processClientsCommandsBatch
+            |                                processClientsCommandsBatch
+            |                                addCommandToBatchAndProcessIfFull
+            |                                processClientIOReadsDone
+            |                                processClientIOReadsDone
+            |                                handleReadJobs (inlined)
+            |                                processOutboxBatch
+            |                                processIOThreadsResponses
+            |                                processIOThreadsResponses
+            |                                beforeSleep
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.37%--hashtableIncrementalFindStep
+            |          prefetchEntry (inlined)
+            |          hashtablePrefetch (inlined)
+            |          prefetchCommands (inlined)
+            |          processClientsCommandsBatch
+            |          |          
+            |           --1.37%--addCommandToBatchAndProcessIfFull
+            |                     processClientIOReadsDone
+            |                     processClientIOReadsDone
+            |                     handleReadJobs (inlined)
+            |                     processOutboxBatch
+            |                     processIOThreadsResponses
+            |                     processIOThreadsResponses
+            |                     beforeSleep
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.12%--markKeyAsdone (inlined)
+            |          prefetchValueNested (inlined)
+            |          hashtablePrefetch (inlined)
+            |          prefetchCommands (inlined)
+            |          processClientsCommandsBatch
+            |          addCommandToBatchAndProcessIfFull
+            |          processClientIOReadsDone
+            |          processClientIOReadsDone
+            |          handleReadJobs (inlined)
+            |          processOutboxBatch
+            |          processIOThreadsResponses
+            |          processIOThreadsResponses
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.05%--__memcmp_evex_movbe
+            |          dictSdsKeyCompare
+            |          compareKeys (inlined)
+            |          |          
+            |           --0.99%--hashtableIncrementalFindStep
+            |                     prefetchEntry (inlined)
+            |                     hashtablePrefetch (inlined)
+            |                     prefetchCommands (inlined)
+            |                     processClientsCommandsBatch
+            |                     addCommandToBatchAndProcessIfFull
+            |                     processClientIOReadsDone
+            |                     processClientIOReadsDone
+            |                     handleReadJobs (inlined)
+            |                     processOutboxBatch
+            |                     processIOThreadsResponses
+            |                     processIOThreadsResponses
+            |                     beforeSleep
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--0.69%--zmalloc_used_memory
+            |          |          
+            |           --0.59%--call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     |          
+            |                      --0.56%--processInputBuffer
+            |                                processClientsCommandsBatch
+            |                                processClientsCommandsBatch
+            |                                addCommandToBatchAndProcessIfFull
+            |                                processClientIOReadsDone
+            |                                processClientIOReadsDone
+            |                                handleReadJobs (inlined)
+            |                                processOutboxBatch
+            |                                processIOThreadsResponses
+            |                                processIOThreadsResponses
+            |                                beforeSleep
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--0.64%--addCommandToBatch
+            |          addCommandToBatchAndProcessIfFull
+            |          processClientIOReadsDone
+            |          processClientIOReadsDone
+            |          handleReadJobs (inlined)
+            |          processOutboxBatch
+            |          processIOThreadsResponses
+            |          processIOThreadsResponses
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.64%--sdsType (inlined)
+            |          sdslen (inlined)
+            |          |          
+            |           --0.51%--tryObjectEncodingEx
+            |                     tryObjectEncoding (inlined)
+            |                     setCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     |          
+            |                      --0.50%--processInputBuffer
+            |                                processClientsCommandsBatch
+            |                                processClientsCommandsBatch
+            |                                addCommandToBatchAndProcessIfFull
+            |                                processClientIOReadsDone
+            |                                processClientIOReadsDone
+            |                                handleReadJobs (inlined)
+            |                                processOutboxBatch
+            |                                processIOThreadsResponses
+            |                                processIOThreadsResponses
+            |                                beforeSleep
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+             --0.52%--call (inlined)
+                       processCommand
+                       processCommandAndResetClient
+    25.15%  io_thd_1     
+            |          
+            |--8.42%--___pthread_mutex_lock (inlined)
+            |          IOThreadMain
+            |          start_thread
+            |          __clone3 (inlined)
+            |          
+            |--2.91%--spmcDequeue
+            |          IOThreadMain
+            |          start_thread
+            |          __clone3 (inlined)
+            |          
+            |--2.70%--__rdtsc (inlined)
+            |          getMonotonicUs_x86
+            |          IOThreadMain
+            |          start_thread
+            |          __clone3 (inlined)
+            |          
+            |--1.72%--__GI___pthread_mutex_unlock_usercnt
+            |          |          
+            |           --1.69%--IOThreadMain
+            |                     start_thread
+            |                     __clone3 (inlined)
+            |          
+            |--1.12%--spscDequeueBatch
+            |          IOThreadMain
+            |          start_thread
+            |          __clone3 (inlined)
+            |          
+             --0.73%--IOThreadMain
+                       start_thread
+                       __clone3 (inlined)
+    24.46%  io_thd_2     
+            |          
+            |--5.86%--__GI___pthread_mutex_unlock_usercnt
+            |          |          
+            |           --5.84%--IOThreadMain
+            |                     start_thread
+            |                     __clone3 (inlined)
+            |          
+            |--4.03%--___pthread_mutex_lock (inlined)
+            |          |          
+            |           --4.03%--IOThreadMain
+            |                     start_thread
+            |                     __clone3 (inlined)
+            |          
+            |--2.95%--___pthread_mutex_lock (inlined)
+            |          IOThreadMain
+            |          start_thread
+            |          __clone3 (inlined)
+            |          
+            |--2.18%--spmcDequeue
+            |          IOThreadMain
+            |          start_thread
+            |          __clone3 (inlined)
+            |          
+            |--0.88%--__rdtsc (inlined)
+            |          getMonotonicUs_x86
+            |          IOThreadMain
+            |          start_thread
+            |          __clone3 (inlined)
+            |          
+            |--0.74%--spscDequeueBatch
+            |          IOThreadMain
+            |          start_thread
+            |          __clone3 (inlined)
+            |          
+             --0.64%--__rdtsc (inlined)
+                       getMonotonicUs_x86
+                       IOThreadMain
+                       start_thread
+                       __clone3 (inlined)

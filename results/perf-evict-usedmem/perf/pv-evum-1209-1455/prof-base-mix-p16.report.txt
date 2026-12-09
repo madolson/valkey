@@ -1,0 +1,400 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 59K of event 'cycles'
+# Event count (approx.): 403930864743
+#
+# Overhead  Command        Shared Object      Symbol                                                   
+# ........  .............  .................  .........................................................
+#
+     9.61%  io_thd_1       libc.so.6          [.] pthread_mutex_lock@@GLIBC_2.2.5
+            |
+            ---___pthread_mutex_lock (inlined)
+               IOThreadMain
+               start_thread
+               __clone3 (inlined)
+     9.60%  io_thd_3       libc.so.6          [.] pthread_mutex_lock@@GLIBC_2.2.5
+            |
+            ---___pthread_mutex_lock (inlined)
+               IOThreadMain
+               start_thread
+               __clone3 (inlined)
+     7.55%  io_thd_2       libc.so.6          [.] pthread_mutex_lock@@GLIBC_2.2.5
+            |
+            ---___pthread_mutex_lock (inlined)
+               |          
+                --7.55%--IOThreadMain
+                          start_thread
+                          __clone3 (inlined)
+     5.78%  io_thd_2       libc.so.6          [.] __GI___pthread_mutex_unlock_usercnt
+            |
+            ---__GI___pthread_mutex_unlock_usercnt
+               |          
+                --5.76%--IOThreadMain
+                          start_thread
+                          __clone3 (inlined)
+     4.42%  valkey-server  libc.so.6          [.] __memmove_avx512_unaligned_erms
+            |
+            ---__memmove_avx512_unaligned_erms
+               |          
+                --4.22%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+                          call (inlined)
+                          processCommand
+                          processCommandAndResetClient
+                          |          
+                           --4.00%--processInputBuffer
+                                     processClientsCommandsBatch
+                                     processClientsCommandsBatch
+                                     addCommandToBatchAndProcessIfFull
+                                     processClientIOReadsDone
+                                     processClientIOReadsDone
+                                     handleReadJobs (inlined)
+                                     processOutboxBatch
+                                     processIOThreadsResponses
+                                     processIOThreadsResponses
+                                     beforeSleep
+                                     aeProcessEvents (inlined)
+                                     aeMain
+                                     main
+                                     __libc_start_call_main
+                                     __libc_start_main_alias_2 (inlined)
+                                     _start
+     2.56%  io_thd_1       valkey-server      [.] getMonotonicUs_x86
+            |          
+             --2.26%--__rdtsc (inlined)
+                       getMonotonicUs_x86
+                       IOThreadMain
+                       start_thread
+                       __clone3 (inlined)
+     2.42%  valkey-server  valkey-server      [.] processInputBuffer
+            |          
+             --2.35%--canParseCommand (inlined)
+                       |          
+                        --2.34%--canParseCommand (inlined)
+                                  processInputBuffer
+                                  processClientsCommandsBatch
+                                  processClientsCommandsBatch
+                                  addCommandToBatchAndProcessIfFull
+                                  processClientIOReadsDone
+                                  processClientIOReadsDone
+                                  handleReadJobs (inlined)
+                                  processOutboxBatch
+                                  processIOThreadsResponses
+                                  processIOThreadsResponses
+                                  beforeSleep
+                                  aeProcessEvents (inlined)
+                                  aeMain
+                                  main
+                                  __libc_start_call_main
+                                  __libc_start_main_alias_2 (inlined)
+                                  _start
+     2.41%  io_thd_1       valkey-server      [.] spmcDequeue
+            |
+            ---spmcDequeue
+               IOThreadMain
+               start_thread
+               __clone3 (inlined)
+     2.37%  io_thd_3       valkey-server      [.] spmcDequeue
+            |
+            ---spmcDequeue
+               IOThreadMain
+               start_thread
+               __clone3 (inlined)
+     2.36%  io_thd_3       valkey-server      [.] getMonotonicUs_x86
+            |          
+             --2.01%--__rdtsc (inlined)
+                       getMonotonicUs_x86
+                       IOThreadMain
+                       start_thread
+                       __clone3 (inlined)
+     2.20%  io_thd_2       valkey-server      [.] spmcDequeue
+            |
+            ---spmcDequeue
+               IOThreadMain
+               start_thread
+               __clone3 (inlined)
+     2.18%  valkey-server  valkey-server      [.] tryOffloadFreeArgvToIOThreads
+            |          
+             --1.92%--spscIsFull (inlined)
+                       tryOffloadFreeArgvToIOThreads
+                       freeClientArgv
+                       resetClient
+                       commandProcessed (inlined)
+                       commandProcessed (inlined)
+                       processCommandAndResetClient
+                       |          
+                        --1.86%--processInputBuffer
+                                  processClientsCommandsBatch
+                                  processClientsCommandsBatch
+                                  addCommandToBatchAndProcessIfFull
+                                  processClientIOReadsDone
+                                  processClientIOReadsDone
+                                  handleReadJobs (inlined)
+                                  processOutboxBatch
+                                  processIOThreadsResponses
+                                  processIOThreadsResponses
+                                  beforeSleep
+                                  aeProcessEvents (inlined)
+                                  aeMain
+                                  main
+                                  __libc_start_call_main
+                                  __libc_start_main_alias_2 (inlined)
+                                  _start
+     1.82%  io_thd_2       valkey-server      [.] getMonotonicUs_x86
+            |          
+             --1.57%--__rdtsc (inlined)
+                       getMonotonicUs_x86
+                       IOThreadMain
+                       start_thread
+                       __clone3 (inlined)
+     1.80%  io_thd_3       libc.so.6          [.] __GI___pthread_mutex_unlock_usercnt
+            |
+            ---__GI___pthread_mutex_unlock_usercnt
+               |          
+                --1.77%--IOThreadMain
+                          start_thread
+                          __clone3 (inlined)
+     1.77%  valkey-server  valkey-server      [.] getMonotonicUs_x86
+            |          
+             --1.47%--__rdtsc (inlined)
+                       getMonotonicUs_x86
+                       |          
+                        --0.86%--call (inlined)
+                                  processCommand
+                                  processCommandAndResetClient
+                                  |          
+                                   --0.81%--processInputBuffer
+                                             processClientsCommandsBatch
+                                             processClientsCommandsBatch
+                                             addCommandToBatchAndProcessIfFull
+                                             processClientIOReadsDone
+                                             processClientIOReadsDone
+                                             handleReadJobs (inlined)
+                                             processOutboxBatch
+                                             processIOThreadsResponses
+                                             processIOThreadsResponses
+                                             beforeSleep
+                                             aeProcessEvents (inlined)
+                                             aeMain
+                                             main
+                                             __libc_start_call_main
+                                             __libc_start_main_alias_2 (inlined)
+                                             _start
+     1.53%  io_thd_1       libc.so.6          [.] __GI___pthread_mutex_unlock_usercnt
+            |
+            ---__GI___pthread_mutex_unlock_usercnt
+               |          
+                --1.52%--IOThreadMain
+                          start_thread
+                          __clone3 (inlined)
+     1.46%  valkey-server  valkey-server      [.] hashtableIncrementalFindStep
+            |          
+             --1.42%--hashtableIncrementalFindStep
+                       prefetchEntry (inlined)
+                       hashtablePrefetch (inlined)
+                       prefetchCommands (inlined)
+                       processClientsCommandsBatch
+                       |          
+                        --1.41%--addCommandToBatchAndProcessIfFull
+                                  processClientIOReadsDone
+                                  processClientIOReadsDone
+                                  handleReadJobs (inlined)
+                                  processOutboxBatch
+                                  processIOThreadsResponses
+                                  processIOThreadsResponses
+                                  beforeSleep
+                                  aeProcessEvents (inlined)
+                                  aeMain
+                                  main
+                                  __libc_start_call_main
+                                  __libc_start_main_alias_2 (inlined)
+                                  _start
+     1.33%  valkey-server  valkey-server      [.] zmalloc_used_memory
+            |
+            ---zmalloc_used_memory
+               |          
+                --0.79%--call (inlined)
+                          processCommand
+                          processCommandAndResetClient
+                          |          
+                           --0.77%--processInputBuffer
+                                     processClientsCommandsBatch
+                                     processClientsCommandsBatch
+                                     addCommandToBatchAndProcessIfFull
+                                     processClientIOReadsDone
+                                     processClientIOReadsDone
+                                     handleReadJobs (inlined)
+                                     processOutboxBatch
+                                     processIOThreadsResponses
+                                     processIOThreadsResponses
+                                     beforeSleep
+                                     aeProcessEvents (inlined)
+                                     aeMain
+                                     main
+                                     __libc_start_call_main
+                                     __libc_start_main_alias_2 (inlined)
+                                     _start
+     1.28%  valkey-server  valkey-server      [.] processClientsCommandsBatch
+            |          
+             --0.95%--markKeyAsdone (inlined)
+                       prefetchValueNested (inlined)
+                       hashtablePrefetch (inlined)
+                       prefetchCommands (inlined)
+                       processClientsCommandsBatch
+                       addCommandToBatchAndProcessIfFull
+                       processClientIOReadsDone
+                       processClientIOReadsDone
+                       handleReadJobs (inlined)
+                       processOutboxBatch
+                       processIOThreadsResponses
+                       processIOThreadsResponses
+                       beforeSleep
+                       aeProcessEvents (inlined)
+                       aeMain
+                       main
+                       __libc_start_call_main
+                       __libc_start_main_alias_2 (inlined)
+                       _start
+     1.18%  valkey-server  valkey-server      [.] call.part.0
+            |          
+             --0.64%--call (inlined)
+                       processCommand
+                       |          
+                        --0.64%--processCommandAndResetClient
+                                  |          
+                                   --0.60%--processInputBuffer
+                                             processClientsCommandsBatch
+                                             processClientsCommandsBatch
+                                             addCommandToBatchAndProcessIfFull
+                                             processClientIOReadsDone
+                                             processClientIOReadsDone
+                                             handleReadJobs (inlined)
+                                             processOutboxBatch
+                                             processIOThreadsResponses
+                                             processIOThreadsResponses
+                                             beforeSleep
+                                             aeProcessEvents (inlined)
+                                             aeMain
+                                             main
+                                             __libc_start_call_main
+                                             __libc_start_main_alias_2 (inlined)
+                                             _start
+     1.10%  valkey-server  libc.so.6          [.] __memcmp_evex_movbe
+            |
+            ---__memcmp_evex_movbe
+               dictSdsKeyCompare
+               compareKeys (inlined)
+               |          
+                --1.02%--hashtableIncrementalFindStep
+                          prefetchEntry (inlined)
+                          hashtablePrefetch (inlined)
+                          prefetchCommands (inlined)
+                          processClientsCommandsBatch
+                          addCommandToBatchAndProcessIfFull
+                          processClientIOReadsDone
+                          processClientIOReadsDone
+                          handleReadJobs (inlined)
+                          processOutboxBatch
+                          processIOThreadsResponses
+                          processIOThreadsResponses
+                          beforeSleep
+                          aeProcessEvents (inlined)
+                          aeMain
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     1.03%  io_thd_2       valkey-server      [.] spscDequeueBatch
+            |
+            ---spscDequeueBatch
+               IOThreadMain
+               start_thread
+               __clone3 (inlined)
+     1.01%  io_thd_3       valkey-server      [.] spscDequeueBatch
+            |
+            ---spscDequeueBatch
+               IOThreadMain
+               start_thread
+               __clone3 (inlined)
+     0.80%  io_thd_1       valkey-server      [.] spscDequeueBatch
+            |
+            ---spscDequeueBatch
+               IOThreadMain
+               start_thread
+               __clone3 (inlined)
+     0.67%  io_thd_3       valkey-server      [.] IOThreadMain
+            |
+            ---IOThreadMain
+               start_thread
+               __clone3 (inlined)
+     0.63%  valkey-server  valkey-server      [.] hashtableObjectGetKey
+            |          
+             --0.51%--objectGetKey (inlined)
+                       hashtableObjectGetKey
+                       entryGetKey (inlined)
+     0.61%  io_thd_1       valkey-server      [.] IOThreadMain
+            |
+            ---IOThreadMain
+               start_thread
+               __clone3 (inlined)
+     0.51%  valkey-server  valkey-server      [.] addCommandToBatch
+     0.50%  valkey-server  valkey-server      [.] tryObjectEncodingEx
+     0.49%  io_thd_2       valkey-server      [.] IOThreadMain
+     0.44%  io_thd_3       valkey-server      [.] je_malloc_usable_size
+     0.43%  valkey-server  valkey-server      [.] findBucket.lto_priv.0
+     0.43%  io_thd_2       valkey-server      [.] je_malloc_usable_size
+     0.41%  valkey-server  valkey-server      [.] siphash
+     0.41%  io_thd_1       valkey-server      [.] je_malloc_usable_size
+     0.32%  io_thd_1       valkey-server      [.] sdsfree.part.0
+     0.32%  valkey-server  valkey-server      [.] objectGetVal
+     0.31%  io_thd_2       valkey-server      [.] parseMultibulk
+     0.31%  valkey-server  valkey-server      [.] processCommand
+     0.31%  valkey-server  valkey-server      [.] dbSetValue.lto_priv.0
+     0.29%  io_thd_3       valkey-server      [.] parseMultibulk
+     0.29%  io_thd_3       valkey-server      [.] sdsfree.part.0
+     0.28%  io_thd_1       valkey-server      [.] parseMultibulk
+     0.28%  io_thd_3       [kernel.kallsyms]  [k] rep_movs_alternative
+     0.27%  io_thd_1       [kernel.kallsyms]  [k] _raw_spin_lock
+     0.27%  io_thd_1       [kernel.kallsyms]  [k] rep_movs_alternative
+     0.26%  io_thd_2       valkey-server      [.] sdsfree.part.0
+     0.25%  valkey-server  valkey-server      [.] dictSdsKeyCompare
+     0.24%  io_thd_3       [kernel.kallsyms]  [k] _raw_spin_lock
+     0.23%  io_thd_2       [kernel.kallsyms]  [k] _raw_spin_lock
+     0.23%  io_thd_2       valkey-server      [.] zmalloc_usable
+     0.22%  io_thd_3       [kernel.kallsyms]  [k] ena_start_xmit
+     0.21%  io_thd_2       [kernel.kallsyms]  [k] ena_start_xmit
+     0.21%  valkey-server  valkey-server      [.] lookupKey
+     0.20%  io_thd_2       [kernel.kallsyms]  [k] rep_movs_alternative
+     0.20%  io_thd_3       valkey-server      [.] zmalloc_usable
+     0.20%  valkey-server  valkey-server      [.] processOutboxBatch
+     0.19%  io_thd_1       [kernel.kallsyms]  [k] ena_start_xmit
+     0.18%  valkey-server  valkey-server      [.] hdr_record_values
+     0.17%  valkey-server  valkey-server      [.] getCommand
+     0.17%  io_thd_1       valkey-server      [.] zmalloc_usable
+     0.17%  valkey-server  valkey-server      [.] commandlogPushEntryIfNeeded.lto_priv.0
+     0.16%  io_thd_1       valkey-server      [.] createEmbeddedStringObjectWithKeyAndExpire.lto_priv.0
+     0.16%  io_thd_3       valkey-server      [.] string2llAVX512.lto_priv.0
+     0.16%  io_thd_2       valkey-server      [.] createEmbeddedStringObjectWithKeyAndExpire.lto_priv.0
+     0.16%  io_thd_2       valkey-server      [.] string2llAVX512.lto_priv.0
+     0.16%  io_thd_2       valkey-server      [.] je_malloc
+     0.16%  io_thd_2       valkey-server      [.] ioThreadFreeArgv
+     0.16%  io_thd_3       valkey-server      [.] ioThreadFreeArgv
+     0.16%  valkey-server  valkey-server      [.] addCommandToBatchAndProcessIfFull
+     0.15%  io_thd_3       valkey-server      [.] sdswrite
+     0.15%  io_thd_1       valkey-server      [.] ioThreadFreeArgv
+     0.15%  io_thd_1       valkey-server      [.] je_malloc
+     0.15%  io_thd_3       valkey-server      [.] createEmbeddedStringObjectWithKeyAndExpire.lto_priv.0
+     0.15%  io_thd_3       valkey-server      [.] je_malloc
+     0.14%  valkey-server  valkey-server      [.] processClientIOReadsDone
+     0.13%  io_thd_1       valkey-server      [.] string2llAVX512.lto_priv.0
+     0.13%  io_thd_1       [kernel.kallsyms]  [k] fdget_pos
+     0.13%  io_thd_1       valkey-server      [.] mpscEnqueue
+     0.12%  io_thd_1       libc.so.6          [.] __strcasecmp_l_evex
+     0.12%  io_thd_2       valkey-server      [.] je_sdallocx
+     0.11%  io_thd_3       valkey-server      [.] decrRefCount
+     0.11%  io_thd_2       valkey-server      [.] mpscEnqueue
+     0.11%  io_thd_2       valkey-server      [.] sdswrite
+     0.11%  io_thd_3       [kernel.kallsyms]  [k] fdget_pos
+     0.11%  io_thd_2       valkey-server      [.] valkey_malloc
