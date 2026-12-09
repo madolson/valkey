@@ -4727,10 +4727,9 @@ static void prefetchCommandQueueKeys(client *c) {
         void *entry;
         if (hashtableIncrementalFindGetResult(&key_incr_states[i], &entry)) {
             robj *val = entry;
-            /* TODO? Prefetch all types and encodings except OBJ_ENCODING_EMBSTR
-             * and OBJ_ENCODING_INT. */
-            if (val->encoding == OBJ_ENCODING_RAW && val->type == OBJ_STRING) {
-                valkey_prefetch(objectGetVal(val));
+            /* TODO? Prefetch all types and encodings except OBJ_ENCODING_INT. */
+            if ((val->encoding == OBJ_ENCODING_RAW || val->encoding == OBJ_ENCODING_EMBSTR) && val->type == OBJ_STRING) {
+                prefetchStringValue(val);
             }
         }
     }
