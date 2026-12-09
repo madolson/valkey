@@ -2339,7 +2339,8 @@ static void zunionInterDiffGenericCommand(client *c, robj *dstkey, int numkeysIn
             addReplyBulkCBuffer(c, ele_ptr, ele_len);
             if (withscores) addReplyDouble(c, orderedIndexItemGetScore(zn));
         }
-        server.lazyfree_lazy_server_del ? freeObjAsync(NULL, dstobj, -1) : decrRefCount(dstobj);
+        /* Free the temp zset synchronously, see sunionDiffGenericCommand. */
+        decrRefCount(dstobj);
     }
     zfree(src);
 }

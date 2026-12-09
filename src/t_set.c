@@ -1662,7 +1662,10 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
                 addReplyBulkLongLong(c, llval);
         }
         setTypeReleaseIterator(si);
-        server.lazyfree_lazy_server_del ? freeObjAsync(NULL, dstset, -1) : decrRefCount(dstset);
+        /* Free the temp set here rather than in a bio thread: the command just
+         * spent O(N) building it, and freeing on this thread keeps its memory
+         * in the thread cache for the next command. */
+        decrRefCount(dstset);
     } else {
         /* If we have a target key where to store the resulting set
          * create this key with the result set inside */
