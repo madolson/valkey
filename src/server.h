@@ -3462,8 +3462,8 @@ static inline void prefetchStringValue(const robj *o) {
     const char *s = objectGetVal(o);
     if (o->encoding == OBJ_ENCODING_EMBSTR) {
         const char *end = s + sdslen(s);
-        s += CACHE_LINE_SIZE - (uintptr_t)s % CACHE_LINE_SIZE;
-        for (; s <= end; s += CACHE_LINE_SIZE) valkey_prefetch(s);
+        const char *line = (const char *)((uintptr_t)o & ~(uintptr_t)(CACHE_LINE_SIZE - 1)) + CACHE_LINE_SIZE;
+        for (; line <= end; line += CACHE_LINE_SIZE) valkey_prefetch(line);
         return;
     }
     for (int i = 0; i < STRING_VALUE_PREFETCH_LINES; i++) valkey_prefetch(s + i * CACHE_LINE_SIZE);
