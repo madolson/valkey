@@ -1,0 +1,46 @@
+# sunion-mixed-store A/B (row 40, SUNIONSTORE): base = perf-sunion-mixed-store-presize (#274 + #5225 t_set.c hunk),
+# cand = perf-sunion-mixed-store 039c892e (#274 + row 41 + #5225 + hashtableDuplicate). Fill fill_sms.py (the t: sets are unused).
+# One destination key d, overwritten by every call (lazyfree-lazy-server-del is the default yes, so the old d is freed on bio).
+# Targets sunionstore, sunionstore3; control smembers.
+name: pv-dt-smss
+topology:
+  ttl_hours: 3
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+    loadgen: {type: c7i.8xlarge}
+build:
+  variants:
+    base: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+    cand: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+  packages:
+    server: [perf]
+benchmark:
+  name: dt
+  tool: valkey-benchmark
+  warmup_s: 5
+  duration_s: 30
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  prepare:
+    - name: fill-dt
+      tool: custom
+      script: fill_sms.py
+      timeout_s: 900
+  workloads:
+    - name: sunionstore
+      args: [-c, 50, --threads, 4, -P, 1, -r, 4000, SUNIONSTORE, d, "s:__rand_int__", "s:__rand_int__"]
+    - name: sunionstore3
+      args: [-c, 50, --threads, 4, -P, 1, -r, 4000, SUNIONSTORE, d, "s:__rand_int__", "s:__rand_int__", "s:__rand_int__"]
+    - name: smembers
+      args: [-c, 50, --threads, 4, -P, 1, -r, 4000, SMEMBERS, "s:__rand_int__"]
