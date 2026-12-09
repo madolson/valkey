@@ -407,6 +407,12 @@ int addCommandToBatchAndProcessIfFull(client *c) {
     return C_OK;
 }
 
+/* Returns how many more keys the current batch can take, 0 if there is no batch. */
+size_t getCommandsBatchRoom(void) {
+    if (!batch || batch->client_count == batch->max_prefetch_size) return 0;
+    return batch->max_prefetch_size - batch->key_count;
+}
+
 /* Removes the given client from the pending prefetch batch, if present. */
 void removeClientFromPendingCommandsBatch(client *c) {
     if (!batch) return;

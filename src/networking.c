@@ -4935,8 +4935,11 @@ static int batchClientRead(client *c) {
     if (c->argc > 0) c->flag.pending_command = 1;
     /* Detach the shared query buffer before another client reads into it. */
     trimClientQueryBuffer(c);
-    /* A pipeline fills the batch by itself: run it now with its own queue prefetch. */
-    if (c->cmd_queue.off < c->cmd_queue.len) {
+    /* Batch a pipeline only if all its commands fit in the batch's remaining room (one key
+     * per command assumed). Otherwise run what is batched, then the pipeline with its own
+     * queue prefetch. */
+    size_t queued = c->cmd_queue.len - c->cmd_queue.off;
+    if (queued > 0 && queued + 1 > getCommandsBatchRoom()) {
         processClientsCommandsBatch();
         prefetchCommandQueueKeys(c);
     } else if (addCommandToBatchAndProcessIfFull(c) == C_OK) {
