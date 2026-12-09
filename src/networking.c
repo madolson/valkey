@@ -4937,7 +4937,10 @@ static int batchClientRead(client *c) {
     trimClientQueryBuffer(c);
     /* A pipeline fills the batch by itself: run it now with its own queue prefetch. */
     if (c->cmd_queue.off < c->cmd_queue.len) {
+        uint64_t id = c->id;
         processClientsCommandsBatch();
+        /* A batched command may have freed this client (e.g. CLIENT KILL). */
+        if (!lookupClientByID(id)) return 1;
         prefetchCommandQueueKeys(c);
     } else if (addCommandToBatchAndProcessIfFull(c) == C_OK) {
         return 1;
@@ -4954,8 +4957,13 @@ void readQueryFromClient(connection *conn) {
     if (c->io_write_state != CLIENT_IDLE || c->io_read_state != CLIENT_IDLE) return;
 
     if (batchClientRead(c)) return;
-    /* Keep the order of commands across clients: run what was batched before this client. */
-    if (server.active_io_threads_num <= 1) processClientsCommandsBatch();
+    /* Keep the order of commands across clients: run what was batched before this client.
+     * A batched command may free this client (e.g. CLIENT KILL). */
+    if (server.active_io_threads_num <= 1) {
+        uint64_t id = c->id;
+        processClientsCommandsBatch();
+        if (!lookupClientByID(id)) return;
+    }
 
     bool repeat = false;
     int iter = 0;

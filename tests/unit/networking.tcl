@@ -370,3 +370,56 @@ start_server {tags {logreqres:skip}} {
         }
     }
 }
+
+start_server {config "minimal.conf" tags {"external:skip"}} {
+    set server_pid [s process_id]
+    # Main-thread read batching runs only with io-threads off
+    if {[r config get io-threads] eq "io-threads 1"} {
+        test {Main-thread batch: CLIENT KILL of a client read after it in the same iteration} {
+            set rd0 [valkey_deferring_client]
+            set rd1 [valkey_deferring_client]
+            $rd1 client id
+            set rd1_id [$rd1 read]
+
+            # Both reads land in one event loop iteration: rd0's single command is
+            # batched, rd1's pipeline flushes the batch, which kills rd1.
+            pause_process $server_pid
+            $rd0 client kill id $rd1_id
+            $rd0 flush
+            $rd1 ping
+            $rd1 ping
+            $rd1 flush
+            resume_process $server_pid
+
+            assert_equal {1} [$rd0 read]
+            catch {$rd1 read} err
+            assert_match {I/O error reading reply} $err
+            assert_equal {PONG} [r ping]
+            $rd0 close
+        }
+
+        test {Main-thread batch: CLIENT KILL of a blocked client read after it in the same iteration} {
+            set rd0 [valkey_deferring_client]
+            set rd1 [valkey_deferring_client]
+            $rd1 client id
+            set rd1_id [$rd1 read]
+            $rd1 blpop nolist 0
+            wait_for_blocked_clients_count 1
+
+            # rd1 is blocked, so its read is not batched: it flushes the batch,
+            # which kills rd1, before reading.
+            pause_process $server_pid
+            $rd0 client kill id $rd1_id
+            $rd0 flush
+            $rd1 ping
+            $rd1 flush
+            resume_process $server_pid
+
+            assert_equal {1} [$rd0 read]
+            catch {$rd1 read} err
+            assert_match {I/O error reading reply} $err
+            assert_equal {PONG} [r ping]
+            $rd0 close
+        }
+    }
+}
