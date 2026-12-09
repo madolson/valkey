@@ -1681,11 +1681,11 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
     hashtable *copy = NULL;
     if (dstset_encoding == OBJ_ENCODING_INTSET) {
         dstset = createIntsetObject();
-    } else if (op == SET_OP_UNION && dstkey && largest != -1 && sets[largest]->encoding == OBJ_ENCODING_HASHTABLE &&
-               (copy = hashtableDuplicate(objectGetVal(sets[largest]), setSdsDup)) != NULL) {
+    } else if (op == SET_OP_UNION && dstkey && largest != -1 && sets[largest]->encoding == OBJ_ENCODING_HASHTABLE) {
         /* SUNIONSTORE whose result is a hashtable: start from a copy of the
          * largest input's table, which skips hashing its members, then add
          * the other sets. */
+        copy = hashtableDuplicate(objectGetVal(sets[largest]), setSdsDup);
         dstset = createObject(OBJ_SET, copy);
         dstset->encoding = OBJ_ENCODING_HASHTABLE;
         cardinality = hashtableSize(copy);

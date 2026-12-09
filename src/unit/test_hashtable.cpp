@@ -1839,17 +1839,33 @@ TEST_F(HashtableTest, duplicate) {
     duplicate_test_helper(30);
     hashtableSetResizePolicy(HASHTABLE_RESIZE_ALLOW);
 
-    /* A rehashing table is not duplicated. */
+    /* A rehashing table is copied with its rehashing state. */
     hashtable *ht = hashtableCreate(&keyval_type);
+    char key[32];
     for (int j = 0; j < 100; j++) {
-        char key[32];
         snprintf(key, sizeof(key), "%d", j);
         ASSERT_TRUE(hashtableAdd(ht, create_keyval(key, "v")));
     }
     while (hashtableIsRehashing(ht)) hashtableRehashMicroseconds(ht, 1000);
     ASSERT_TRUE(hashtableExpand(ht, 10000));
+    for (int j = 100; j < 110; j++) {
+        snprintf(key, sizeof(key), "%d", j);
+        ASSERT_TRUE(hashtableAdd(ht, create_keyval(key, "v")));
+    }
     ASSERT_TRUE(hashtableIsRehashing(ht));
-    ASSERT_EQ(hashtableDuplicate(ht, dupkeyval), nullptr);
+    hashtable *copy = hashtableDuplicate(ht, dupkeyval);
+    ASSERT_TRUE(hashtableIsRehashing(copy));
+    ASSERT_EQ(hashtableSize(copy), 110u);
     hashtableRelease(ht);
+    for (int j = 0; j < 110; j++) {
+        snprintf(key, sizeof(key), "%d", j);
+        ASSERT_TRUE(hashtableFind(copy, key, NULL));
+    }
+    while (hashtableIsRehashing(copy)) hashtableRehashMicroseconds(copy, 1000);
+    for (int j = 0; j < 110; j++) {
+        snprintf(key, sizeof(key), "%d", j);
+        ASSERT_TRUE(hashtableFind(copy, key, NULL));
+    }
+    hashtableRelease(copy);
     ASSERT_EQ(zmalloc_used_memory(), used_memory_before);
 }
