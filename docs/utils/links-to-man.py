@@ -69,6 +69,9 @@ def page_to_man(text, dir, name):
 
 def link_to_man(text, url):
     """Returns a replacement for a link [text](url), or None"""
+    # Links between repos are absolute, e.g. https://valkey.io/topics/ldap/. Treat them as relative.
+    url = re.sub(r'^https?://valkey\.io/(commands|topics)/([^/#]+)/(#.*)?$', r'../\1/\2.md\3', url)
+    url = re.sub(r'^https?://valkey\.io/(clients|modules)/$', r'../\1/', url)
     if text == url:
         text = '' # Don't print a label if it's identical to the URL (for autolinked URLs)
     elif text.lower().replace(' ', '-').removeprefix('valkey-') == url.removesuffix('.md').strip('/.').removeprefix('commands/').removeprefix('topics/'):
