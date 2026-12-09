@@ -1513,6 +1513,8 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
     int j, cardinality = 0;
     int diff_algo = 1;
     int sameset = 0;
+    int all_hashtable = 1;
+    size_t max_setsize = 0;
 
     for (j = 0; j < setnum; j++) {
         robj *setobj = lookupKeyRead(c->db, setkeys[j]);
@@ -1545,6 +1547,31 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
         if (j > 0 && sets[0] == sets[j]) {
             sameset = 1;
         }
+        if (setobj->encoding != OBJ_ENCODING_HASHTABLE) all_hashtable = 0;
+        if (setTypeSize(setobj) > max_setsize) max_setsize = setTypeSize(setobj);
+    }
+
+    /* SUNION of hashtable sets: every member is an sds owned by a source set,
+     * and the sources cannot change before we reply. Dedup the borrowed
+     * pointers in a temporary table instead of copying each member. */
+    if (op == SET_OP_UNION && !dstkey && all_hashtable) {
+        hashtable *ht = hashtableCreate(&sdsReplyHashtableType);
+        hashtableExpand(ht, max_setsize);
+        for (j = 0; j < setnum; j++) {
+            if (!sets[j]) continue;
+            si = setTypeInitIterator(sets[j]);
+            while (setTypeNext(si, &str, &len, &llval) != -1) hashtableAdd(ht, str);
+            setTypeReleaseIterator(si);
+        }
+        addReplySetLen(c, hashtableSize(ht));
+        hashtableIterator iter;
+        void *next;
+        hashtableInitIterator(&iter, ht, 0);
+        while (hashtableNext(&iter, &next)) addReplyBulkCBuffer(c, next, sdslen(next));
+        hashtableCleanupIterator(&iter);
+        hashtableRelease(ht);
+        zfree(sets);
+        return;
     }
 
     /* Select what DIFF algorithm to use.
