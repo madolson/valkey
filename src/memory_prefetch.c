@@ -170,7 +170,7 @@ static void prefetchValue(KeyPrefetchInfo *info) {
             return;
         }
         if (server.io_threads_num < server.min_io_threads_copy_avoid && val->encoding == OBJ_ENCODING_RAW && val->type == OBJ_STRING) {
-            valkey_prefetch(objectGetVal(val));
+            prefetchStringValue(val);
         }
     }
 
