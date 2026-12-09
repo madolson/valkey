@@ -1513,7 +1513,6 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
     int j, cardinality = 0;
     int diff_algo = 1;
     int sameset = 0;
-    int all_hashtable = 1;
 
     for (j = 0; j < setnum; j++) {
         robj *setobj = lookupKeyRead(c->db, setkeys[j]);
@@ -1546,29 +1545,34 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
         if (j > 0 && sets[0] == sets[j]) {
             sameset = 1;
         }
-        if (setobj->encoding != OBJ_ENCODING_HASHTABLE) all_hashtable = 0;
     }
 
-    /* SUNION of hashtable sets: every member is an sds owned by a source set,
-     * and the sources cannot change before we reply. Reply the largest set's
-     * members directly, then the members of the other sets that are in
-     * neither the largest set nor an earlier set, deduped by borrowed pointer
-     * in a temporary table. The last set only needs lookups. */
-    if (op == SET_OP_UNION && !dstkey && all_hashtable) {
-        int largest = -1, last = -1;
-        size_t insert_size = 0;
+    /* SUNION whose largest input is a hashtable set: its members are sds
+     * owned by the set, and the sources cannot change before we reply. Reply
+     * the largest set's members directly, then the members of the other sets
+     * that are in neither the largest set nor an earlier set. The last set
+     * only needs lookups. Members of earlier sets are deduped in a temporary
+     * table, by borrowed pointer when every other set is a hashtable, else by
+     * copy. Listpack and intset members are looked up through a scratch sds. */
+    int largest = -1;
+    if (op == SET_OP_UNION && !dstkey) {
         for (j = 0; j < setnum; j++) {
             if (sets[j] && (largest == -1 || setTypeSize(sets[j]) > setTypeSize(sets[largest]))) largest = j;
-        }
-        for (j = 0; j < setnum; j++) {
-            if (!sets[j] || j == largest || sets[j] == sets[largest]) continue;
-            if (last != -1) insert_size += setTypeSize(sets[last]);
-            last = j;
         }
         if (largest == -1) {
             addReplySetLen(c, 0);
             zfree(sets);
             return;
+        }
+    }
+    if (largest != -1 && sets[largest]->encoding == OBJ_ENCODING_HASHTABLE) {
+        int last = -1, borrow = 1;
+        size_t insert_size = 0;
+        for (j = 0; j < setnum; j++) {
+            if (!sets[j] || j == largest || sets[j] == sets[largest]) continue;
+            if (last != -1) insert_size += setTypeSize(sets[last]);
+            if (sets[j]->encoding != OBJ_ENCODING_HASHTABLE) borrow = 0;
+            last = j;
         }
         void *replylen = addReplyDeferredLen(c);
         long count = 0;
@@ -1579,23 +1583,41 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
         }
         setTypeReleaseIterator(si);
         hashtable *largest_ht = objectGetVal(sets[largest]);
-        hashtable *ht = hashtableCreate(&sdsReplyHashtableType);
+        hashtable *ht = hashtableCreate(borrow ? &sdsReplyHashtableType : &setHashtableType);
         if (insert_size) hashtableExpand(ht, insert_size);
+        sds scratch = NULL;
         for (j = 0; j <= last; j++) {
             if (!sets[j] || j == largest || sets[j] == sets[largest]) continue;
+            int is_ht = sets[j]->encoding == OBJ_ENCODING_HASHTABLE;
+            if (!is_ht && !scratch) scratch = sdsempty();
             si = setTypeInitIterator(sets[j]);
             while (setTypeNext(si, &str, &len, &llval) != -1) {
-                if (hashtableFind(largest_ht, str, NULL)) continue;
-                if (j == last) {
-                    if (hashtableFind(ht, str, NULL)) continue;
-                } else if (!hashtableAdd(ht, str)) {
-                    continue;
+                sds key = str;
+                if (!is_ht) {
+                    if (str) {
+                        scratch = sdscpylen(scratch, str, len);
+                    } else {
+                        char buf[LONG_STR_SIZE];
+                        scratch = sdscpylen(scratch, buf, ll2string(buf, sizeof(buf), llval));
+                    }
+                    key = scratch;
                 }
-                addReplyBulkCBuffer(c, str, sdslen(str));
+                if (hashtableFind(largest_ht, key, NULL)) continue;
+                if (j == last) {
+                    if (hashtableFind(ht, key, NULL)) continue;
+                } else if (borrow) {
+                    if (!hashtableAdd(ht, key)) continue;
+                } else {
+                    hashtablePosition pos;
+                    if (!hashtableFindPositionForInsert(ht, key, &pos, NULL)) continue;
+                    hashtableInsertAtPosition(ht, sdsdup(key), &pos);
+                }
+                addReplyBulkCBuffer(c, key, sdslen(key));
                 count++;
             }
             setTypeReleaseIterator(si);
         }
+        sdsfree(scratch);
         hashtableRelease(ht);
         setDeferredSetLen(c, replylen, count);
         zfree(sets);
