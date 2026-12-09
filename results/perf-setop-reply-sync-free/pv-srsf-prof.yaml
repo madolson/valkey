@@ -1,0 +1,42 @@
+# profiling copy of pv-srsf.yaml: zunion2 only, 60 s.
+# setop-reply-sync-free copy of pv-fb.yaml (results/perf-findbatch-prefetch): same topology, server
+# config and durations; fill_fb.py without the H: hashes. Targets: reply-only set ops on 1500-member
+# sets/zsets (skiplist), 3000 keys. Controls: smembers (S:), lpush (as pv-dt).
+name: pv-srsf-prof
+topology:
+  ttl_hours: 3
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+    loadgen: {type: c7i.8xlarge}
+build:
+  variants:
+    base: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+    cand: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+  packages:
+    server: [perf]
+benchmark:
+  name: srsfprof
+  tool: valkey-benchmark
+  warmup_s: 5
+  duration_s: 60
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  prepare:
+    - name: fill-fb
+      tool: custom
+      script: fill_fb.py
+      timeout_s: 1200
+  workloads:
+    - name: zunion2
+      args: [-c, "50", --threads, "4", -P, "1", -r, "3000", ZUNION, "2", "Z:__rand_int__", "Z:__rand_int__"]
