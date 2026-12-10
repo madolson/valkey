@@ -1209,6 +1209,23 @@ static void prefetchNextBucketEntries(iter *iter, bucket *current_bucket) {
     }
 }
 
+/* Like prefetchNextBucketEntries, one bucket further ahead: the entries of the
+ * bucket after next, and the bucket after that. Batch iteration hands out a
+ * bucket's entries back to back, so a prefetch issued one bucket ahead does not
+ * land in time. The bucket after next is in cache from the previous call. */
+static void prefetchSecondNextBucketEntries(iter *iter, bucket *current_bucket) {
+    size_t next_index = iter->index + 1;
+    bucket *next_bucket = getNextBucket(current_bucket, next_index, iter->hashtable, iter->table);
+    if (!next_bucket) return;
+    if (!current_bucket->chained) next_index++;
+    bucket *second_bucket = getNextBucket(next_bucket, next_index, iter->hashtable, iter->table);
+    if (!second_bucket) return;
+    prefetchBucketEntries(second_bucket);
+    if (!next_bucket->chained) next_index++;
+    bucket *third_bucket = getNextBucket(second_bucket, next_index, iter->hashtable, iter->table);
+    if (third_bucket) valkey_prefetch(third_bucket);
+}
+
 /* Prefetches the values associated with the entries in the given bucket by
  * calling the entryPrefetchValue callback in the hashtableType */
 static void prefetchBucketValues(bucket *b, hashtable *ht) {
@@ -2341,9 +2358,9 @@ void hashtableReleaseIterator(hashtableIterator *iterator) {
     zfree(iter);
 }
 
-/* Points elemptr to the next entry and returns true if there is a next entry.
- * Returns false if there are no more entries. */
-bool hashtableNext(hashtableIterator *iterator, void **elemptr) {
+/* Implements hashtableNext. 'batch' selects the prefetch distance used by
+ * hashtableNextBatch. */
+static inline bool iterNext(hashtableIterator *iterator, void **elemptr, bool batch) {
     iter *iter = iteratorFromOpaque(iterator);
     /* Check if iterator has been invalidated */
     if (iter->hashtable == NULL) return false;
@@ -2412,7 +2429,11 @@ bool hashtableNext(hashtableIterator *iterator, void **elemptr) {
             if (shouldPrefetchValues(iter)) {
                 prefetchBucketValues(b, iter->hashtable);
             }
-            prefetchNextBucketEntries(iter, b);
+            if (batch) {
+                prefetchSecondNextBucketEntries(iter, b);
+            } else {
+                prefetchNextBucketEntries(iter, b);
+            }
         }
         if (!isPositionFilled(b, iter->pos_in_bucket)) {
             /* No entry here. */
@@ -2435,13 +2456,19 @@ bool hashtableNext(hashtableIterator *iterator, void **elemptr) {
     return false;
 }
 
+/* Points elemptr to the next entry and returns true if there is a next entry.
+ * Returns false if there are no more entries. */
+bool hashtableNext(hashtableIterator *iterator, void **elemptr) {
+    return iterNext(iterator, elemptr, false);
+}
+
 /* Like hashtableNext, but stores up to 'max' entries in 'entries', all from the
  * same bucket, and returns how many were stored. Returns 0 when there are no
  * more entries. Calls can be mixed with hashtableNext. A safe iterator returns
  * one entry per call, since entries may be replaced before they are returned. */
 size_t hashtableNextBatch(hashtableIterator *iterator, void **entries, size_t max) {
     iter *iter = iteratorFromOpaque(iterator);
-    if (max == 0 || !hashtableNext(iterator, &entries[0])) return 0;
+    if (max == 0 || !iterNext(iterator, &entries[0], true)) return 0;
     if (isSafe(iter)) return 1;
     size_t n = 1;
     bucket *b = iter->bucket;
