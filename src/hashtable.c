@@ -2435,6 +2435,29 @@ bool hashtableNext(hashtableIterator *iterator, void **elemptr) {
     return false;
 }
 
+/* Like hashtableNext, but stores up to 'max' entries in 'entries', all from the
+ * same bucket, and returns how many were stored. Returns 0 when there are no
+ * more entries. Calls can be mixed with hashtableNext. A safe iterator returns
+ * one entry per call, since entries may be replaced before they are returned. */
+size_t hashtableNextBatch(hashtableIterator *iterator, void **entries, size_t max) {
+    iter *iter = iteratorFromOpaque(iterator);
+    if (max == 0 || !hashtableNext(iterator, &entries[0])) return 0;
+    if (isSafe(iter)) return 1;
+    size_t n = 1;
+    bucket *b = iter->bucket;
+    unsigned mask = b->presence & ~((2u << iter->pos_in_bucket) - 1);
+    while (mask && n < max) {
+        int pos = __builtin_ctz(mask);
+        mask &= mask - 1;
+        iter->pos_in_bucket = pos;
+        if (!(iter->flags & HASHTABLE_ITER_SKIP_VALIDATION) && !validateElementIfNeeded(iter->hashtable, b->entries[pos])) {
+            continue;
+        }
+        entries[n++] = b->entries[pos];
+    }
+    return n;
+}
+
 /* --- Random entries --- */
 
 /* Rehashes after sampling that called hashtableScan 'scans' times. While

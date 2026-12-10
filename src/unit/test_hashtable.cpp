@@ -769,6 +769,92 @@ TEST_F(HashtableTest, safe_iterator) {
     free(entry_counts);
 }
 
+TEST_F(HashtableTest, next_batch_rehashing) {
+    size_t count = 1000;
+    uint8_t *entry_counts = (uint8_t *)calloc(count, 1);
+    hashtableType type = {};
+    hashtable *ht = hashtableCreate(&type);
+
+    /* Populate until a resize starts, so the walk covers both tables. */
+    size_t added = 0;
+    while (added < count && !(added > 100 && hashtableIsRehashing(ht))) {
+        ASSERT_TRUE(hashtableAdd(ht, entry_counts + added));
+        added++;
+    }
+    ASSERT_TRUE(hashtableIsRehashing(ht));
+
+    /* Batches of 3 (partial buckets) mixed with single hashtableNext calls. */
+    size_t num_returned = 0, calls = 0;
+    hashtableIterator iter;
+    hashtableInitIterator(&iter, ht, 0);
+    void *batch[3];
+    size_t n;
+    while (1) {
+        if (calls++ % 4 == 3) {
+            n = hashtableNext(&iter, &batch[0]) ? 1 : 0;
+        } else {
+            n = hashtableNextBatch(&iter, batch, 3);
+        }
+        if (n == 0) break;
+        ASSERT_LE(n, 3u);
+        for (size_t i = 0; i < n; i++) {
+            uint8_t *entry = (uint8_t *)batch[i];
+            ASSERT_GE(entry, entry_counts);
+            ASSERT_LT(entry, entry_counts + added);
+            (*entry)++;
+            num_returned++;
+        }
+    }
+    ASSERT_EQ(hashtableNextBatch(&iter, batch, 3), 0u);
+    hashtableCleanupIterator(&iter);
+    ASSERT_TRUE(hashtableIsRehashing(ht));
+
+    ASSERT_EQ(num_returned, added);
+    for (size_t j = 0; j < added; j++) {
+        ASSERT_EQ(entry_counts[j], 1u) << "Entry " << j << " returned " << (int)entry_counts[j] << " times";
+    }
+    hashtableRelease(ht);
+    free(entry_counts);
+}
+
+TEST_F(HashtableTest, next_batch_safe_iterator_deletes) {
+    size_t count = 1000;
+    uint8_t *entry_counts = (uint8_t *)calloc(count, 1);
+    hashtableType type = {};
+    hashtable *ht = hashtableCreate(&type);
+    for (size_t j = 0; j < count; j++) {
+        ASSERT_TRUE(hashtableAdd(ht, entry_counts + j));
+    }
+
+    /* A safe iterator returns one entry per call, so deleting the returned
+     * entry is allowed. */
+    size_t num_returned = 0;
+    hashtableIterator iter;
+    hashtableInitIterator(&iter, ht, HASHTABLE_ITER_SAFE);
+    void *batch[8];
+    size_t n;
+    while ((n = hashtableNextBatch(&iter, batch, 8)) != 0) {
+        ASSERT_EQ(n, 1u);
+        ASSERT_TRUE(hashtableIsRehashingPaused(ht));
+        uint8_t *entry = (uint8_t *)batch[0];
+        (*entry)++;
+        num_returned++;
+        if ((entry - entry_counts) % 4 == 0) {
+            ASSERT_TRUE(hashtableDelete(ht, entry));
+        }
+    }
+    ASSERT_FALSE(hashtableIsRehashingPaused(ht));
+    hashtableCleanupIterator(&iter);
+
+    ASSERT_EQ(num_returned, count);
+    for (size_t j = 0; j < count; j++) {
+        ASSERT_EQ(entry_counts[j], 1u) << "Entry " << j << " returned " << (int)entry_counts[j] << " times";
+    }
+    ASSERT_EQ(hashtableSize(ht), count - count / 4);
+    hashtableRelease(ht);
+    free(entry_counts);
+}
+
 TEST_F(HashtableTest, compact_bucket_chain) {
     size_t used_memory_before = zmalloc_used_memory();
 

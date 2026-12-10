@@ -321,6 +321,7 @@ setTypeIterator *setTypeInitIterator(robj *subject) {
     si->encoding = subject->encoding;
     if (si->encoding == OBJ_ENCODING_HASHTABLE) {
         si->hashtable_iterator = hashtableCreateIterator(objectGetVal(subject), 0);
+        si->batch_pos = si->batch_len = 0;
     } else if (si->encoding == OBJ_ENCODING_INTSET) {
         si->ii = 0;
     } else if (si->encoding == OBJ_ENCODING_LISTPACK) {
@@ -359,9 +360,12 @@ void setTypeReleaseIterator(setTypeIterator *si) {
  * When there are no more elements -1 is returned. */
 int setTypeNext(setTypeIterator *si, char **str, size_t *len, int64_t *llele) {
     if (si->encoding == OBJ_ENCODING_HASHTABLE) {
-        void *next;
-        if (!hashtableNext(si->hashtable_iterator, &next)) return -1;
-        *str = next;
+        if (si->batch_pos == si->batch_len) {
+            si->batch_len = hashtableNextBatch(si->hashtable_iterator, si->batch, sizeof(si->batch) / sizeof(si->batch[0]));
+            si->batch_pos = 0;
+            if (si->batch_len == 0) return -1;
+        }
+        *str = si->batch[si->batch_pos++];
         *len = sdslen(*str);
         *llele = -123456789; /* Not needed. Defensive. */
     } else if (si->encoding == OBJ_ENCODING_INTSET) {

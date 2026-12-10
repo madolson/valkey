@@ -3012,6 +3012,9 @@ typedef struct {
     int ii; /* intset iterator */
     hashtableIterator *hashtable_iterator;
     unsigned char *lpi; /* listpack iterator */
+    /* Entries from the current hashtable bucket not yet returned. */
+    uint8_t batch_pos, batch_len;
+    void *batch[8];
 } setTypeIterator;
 
 /* Enum for the available hashTypeIterator's */

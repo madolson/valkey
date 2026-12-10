@@ -175,6 +175,7 @@ void hashtableCleanupIterator(hashtableIterator *iter);
 hashtableIterator *hashtableCreateIterator(hashtable *ht, uint8_t flags);
 void hashtableReleaseIterator(hashtableIterator *iter);
 bool hashtableNext(hashtableIterator *iter, void **elemptr);
+size_t hashtableNextBatch(hashtableIterator *iter, void **entries, size_t max);
 
 /* Random entries */
 bool hashtableRandomEntry(hashtable *ht, void **found);
