@@ -1568,7 +1568,7 @@ typedef struct {
 /* Store value retrieved from the iterator. */
 typedef struct {
     int flags;
-    unsigned char _buf[32]; /* Private buffer. */
+    unsigned char _buf[64]; /* Holds ele when it fits, see zuiSdsFromValue. */
     sds ele;
     unsigned char *estr;
     unsigned int elen;
@@ -1751,14 +1751,25 @@ static int zuiNext(zsetopsrc *op, zsetopval *val) {
     return 1;
 }
 
+/* Returns the value as an sds owned by val, valid until the next zuiNext.
+ * Short values are written into val's private buffer, so there is no
+ * allocation. */
 static sds zuiSdsFromValue(zsetopval *val) {
     if (val->ele == NULL) {
-        if (val->estr != NULL) {
-            val->ele = sdsnewlen((char *)val->estr, val->elen);
-        } else {
-            val->ele = sdsfromlonglong(val->ell);
+        char llbuf[LONG_STR_SIZE];
+        const char *str = (char *)val->estr;
+        size_t len = val->elen;
+        if (str == NULL) {
+            len = ll2string(llbuf, sizeof(llbuf), val->ell);
+            str = llbuf;
         }
-        val->flags |= OPVAL_DIRTY_SDS;
+        char type = sdsReqType(len);
+        if (sdsReqSize(len, type) <= sizeof(val->_buf)) {
+            val->ele = sdswrite((char *)val->_buf, sizeof(val->_buf), type, str, len);
+        } else {
+            val->ele = sdsnewlen(str, len);
+            val->flags |= OPVAL_DIRTY_SDS;
+        }
     }
     return val->ele;
 }
@@ -1964,12 +1975,11 @@ static void zdiffAlgorithm1(zsetopsrc *src, long setnum, zset *dstzset, size_t *
         }
 
         if (!exists) {
-            tmp = zuiNewSdsFromValue(&zval);
+            tmp = zuiSdsFromValue(&zval);
             znode = orderedIndexInsert(dstzset->oi, zval.score, tmp, sdslen(tmp));
             hashtableAdd(dstzset->ht, znode);
             if (sdslen(tmp) > *maxelelen) *maxelelen = sdslen(tmp);
             (*totelelen) += sdslen(tmp);
-            sdsfree(tmp);
         }
     }
     zuiClearIterator(&src[0]);
@@ -2006,9 +2016,8 @@ static void zdiffAlgorithm2(zsetopsrc *src, long setnum, zset *dstzset, size_t *
         zuiInitIterator(&src[j]);
         while (zuiNext(&src[j], &zval)) {
             if (j == 0) {
-                tmp = zuiNewSdsFromValue(&zval);
+                tmp = zuiSdsFromValue(&zval);
                 znode = orderedIndexInsert(dstzset->oi, zval.score, tmp, sdslen(tmp));
-                sdsfree(tmp);
                 hashtableAdd(dstzset->ht, znode);
                 cardinality++;
             } else {
@@ -2276,12 +2285,11 @@ static void zunionInterDiffGenericCommand(client *c, robj *dstkey, int numkeysIn
                             break;
                         }
                     } else {
-                        tmp = zuiNewSdsFromValue(&vals[i]);
+                        tmp = zuiSdsFromValue(&vals[i]);
                         OrderedIndexItem *znode = orderedIndexInsert(dstzset->oi, scores[i], tmp, sdslen(tmp));
                         hashtableAdd(dstzset->ht, znode);
                         totelelen += sdslen(tmp);
                         if (sdslen(tmp) > maxelelen) maxelelen = sdslen(tmp);
-                        sdsfree(tmp);
                     }
                 }
             } while (!done && count == ZINTER_FIND_BATCH_SIZE);
@@ -2315,9 +2323,7 @@ static void zunionInterDiffGenericCommand(client *c, robj *dstkey, int numkeysIn
                 int is_new = hashtableFindPositionForInsert(dstzset->ht, sdsval, &position, &existing);
                 zsetUnmarkLookupKey(sdsval);
                 if (is_new) {
-                    sds tmp_ele = zuiNewSdsFromValue(&zval);
-                    OrderedIndexItem *new_node = orderedIndexItemCreate(score, tmp_ele, sdslen(tmp_ele));
-                    sdsfree(tmp_ele);
+                    OrderedIndexItem *new_node = orderedIndexItemCreate(score, sdsval, sdslen(sdsval));
                     hashtableInsertAtPosition(dstzset->ht, new_node, &position);
                     /* Remember the longest single element encountered,
                      * to understand if it's possible to convert to listpack
