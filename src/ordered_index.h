@@ -110,6 +110,9 @@ void orderedIndexItemSetScore(OrderedIndexItem *item, double score);
  * orderedIndexInsert so callers can use either path uniformly). */
 OrderedIndexItem *orderedIndexInsertItem(OrderedIndex *oi, OrderedIndexItem *item);
 
+/* Compare two items in index order: <0, 0 or >0 like strcmp. */
+int orderedIndexItemCompare(const OrderedIndexItem *a, const OrderedIndexItem *b);
+
 /* Sort detached items into index order: by score, then by element. */
 void orderedIndexSortItems(OrderedIndexItem **items, size_t count);
 

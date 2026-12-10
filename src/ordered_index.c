@@ -141,6 +141,10 @@ OrderedIndexItem *orderedIndexInsertItem(OrderedIndex *oi, OrderedIndexItem *ite
     return (OrderedIndexItem *)fbtreeInsert((fbtreeIndex *)oi, (sds)item);
 }
 
+int orderedIndexItemCompare(const OrderedIndexItem *a, const OrderedIndexItem *b) {
+    return sdscmp((const_sds)a, (const_sds)b);
+}
+
 /* An item with its score prefix as an integer that sorts the same way, so most
  * comparisons don't touch the item. */
 typedef struct {

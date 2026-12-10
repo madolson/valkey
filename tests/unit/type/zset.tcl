@@ -3526,6 +3526,89 @@ start_server {config "minimal.conf" tags {"zset" "external:skip"} overrides {io-
 }
 
 start_server [list overrides [list save ""] tags {"zset needs:debug external:skip"}] {
+    proc zset_state {key} {
+        set state [r zrange $key 0 -1 withscores]
+        foreach {m s} $state {
+            lappend state [r zrank $key $m] [r zscore $key $m]
+        }
+        return $state
+    }
+
+    test {ZSET btree load: DEBUG RELOAD keeps order with ties and infinities} {
+        r del ref
+        r config set zset-max-listpack-entries 128
+        set args {}
+        for {set i 0} {$i < 1000} {incr i} {
+            set s [lindex {-inf +inf 0 1 1.5 -2} [expr {int(rand()*6)}]]
+            if {rand() < 0.5} {set s [expr {int(rand()*50) - 25}]}
+            lappend args $s [randstring 1 20 alpha]
+        }
+        r zadd ref {*}$args
+        assert_encoding btree ref
+        set before [zset_state ref]
+        r debug reload
+        assert_encoding btree ref
+        assert_equal $before [zset_state ref]
+        # The bulk-loaded index takes inserts and deletes.
+        for {set i 0} {$i < 300} {incr i} {r zadd ref [expr {rand()}] new$i}
+        r zremrangebyrank ref 0 99
+        assert_equal [r zcard ref] [llength [r zrange ref 0 -1]]
+        set after [zset_state ref]
+        r debug reload
+        assert_equal $after [zset_state ref]
+    }
+
+    test {ZSET btree load: RESTORE of items not in saved order} {
+        # Build a ZSET_2 payload by hand, items ascending and then shuffled:
+        # valkey saves descending, so both take the sort fallback.
+        r config set zset-max-listpack-entries 128
+        r del ref
+        set items {}
+        for {set i 0} {$i < 200} {incr i} {
+            lappend items [list [expr {$i % 7 == 0 ? 5 : $i}] m[format %03d $i]]
+        }
+        lappend items {-inf ninf} {+inf pinf}
+        foreach it $items {r zadd ref [lindex $it 0] [lindex $it 1]}
+        set expected [zset_state ref]
+        set trailer [string range [r dump ref] end-9 end]
+        set sorted [lsort -command {apply {{a b} {
+            set sa [lindex $a 0]; set sb [lindex $b 0]
+            if {$sa != $sb} {return [expr {$sa < $sb ? -1 : 1}]}
+            string compare [lindex $a 1] [lindex $b 1]
+        }}} $items]
+        r debug set-skip-checksum-validation 1
+        foreach order [list $sorted [lshuffle $items]] {
+            set n [llength $order]
+            set payload [binary format ccc 5 [expr {0x40 | ($n >> 8)}] [expr {$n & 0xff}]]
+            foreach it $order {
+                set m [lindex $it 1]
+                append payload [binary format c [string length $m]] $m [binary format q [lindex $it 0]]
+            }
+            append payload $trailer
+            r del restored
+            r restore restored 0 $payload
+            assert_encoding btree restored
+            assert_equal $expected [zset_state restored]
+            r zadd restored 3.5 extra
+            r zrem restored m100
+            assert_equal [r zcard restored] [llength [r zrange restored 0 -1]]
+        }
+        r debug set-skip-checksum-validation 0
+    }
+
+    test {ZSET btree load: listpack zset in the RDB converts on load} {
+        r config set zset-max-listpack-entries 128
+        r del lp
+        for {set i 0} {$i < 100} {incr i} {r zadd lp [expr {$i % 10}] e$i}
+        assert_encoding listpack lp
+        set before [zset_state lp]
+        r config set zset-max-listpack-entries 16
+        r debug reload
+        assert_encoding btree lp
+        assert_equal $before [zset_state lp]
+        r config set zset-max-listpack-entries 128
+    }
+
     test {ZSET resize test - rehash more empty buckets in shrinking case} {
         if {[s arch_bits] != 64} {
             skip "This is only for 64-bit platforms"
