@@ -1599,6 +1599,44 @@ hashtable *hashtableDefragTables(hashtable *ht, void *(*defragfn)(void *)) {
     return ht1;
 }
 
+/* Returns a copy of the hashtable with each entry duplicated by 'dupfn'. The
+ * buckets, including the stored hash bits, are copied as they are, so no entry
+ * is hashed or probed. A rehashing table is copied with its rehashing state.
+ * Metadata is not copied. */
+hashtable *hashtableDuplicate(hashtable *ht, void *(*dupfn)(const void *entry)) {
+    hashtable *copy = hashtableCreate(ht->type);
+    for (int table = 0; table <= 1; table++) {
+        if (ht->bucket_exp[table] < 0) continue;
+        size_t num_buckets = numBuckets(ht->bucket_exp[table]);
+        copy->tables[table] = zmalloc(num_buckets * sizeof(bucket));
+        memcpy(copy->tables[table], ht->tables[table], num_buckets * sizeof(bucket));
+        copy->bucket_exp[table] = ht->bucket_exp[table];
+        copy->used[table] = ht->used[table];
+        copy->child_buckets[table] = ht->child_buckets[table];
+        if (ht->type->trackMemUsage) {
+            ht->type->trackMemUsage(copy, sizeof(bucket) * (num_buckets + copy->child_buckets[table]));
+        }
+        for (size_t idx = 0; idx < num_buckets; idx++) {
+            bucket *b = &copy->tables[table][idx];
+            while (1) {
+                if (b->presence) {
+                    for (int pos = 0; pos < numBucketPositions(b); pos++) {
+                        if (isPositionFilled(b, pos)) b->entries[pos] = dupfn(b->entries[pos]);
+                    }
+                }
+                if (!b->chained) break;
+                bucket *child = zmalloc(sizeof(bucket));
+                memcpy(child, getChildBucket(b), sizeof(bucket));
+                b->entries[ENTRIES_PER_BUCKET - 1] = child;
+                b = child;
+            }
+        }
+    }
+    copy->rehash_idx = ht->rehash_idx;
+    if (hashtableIsRehashing(copy) && copy->type->rehashingStarted) copy->type->rehashingStarted(copy);
+    return copy;
+}
+
 /* Used for releasing memory to OS to avoid unnecessary CoW. Called when we've
  * forked and memory won't be used again. See zmadvise_dontneed() */
 void dismissHashtable(hashtable *ht) {
