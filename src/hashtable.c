@@ -95,6 +95,9 @@ static bool hashtable_can_abort_shrink = true;
 #define MIN_FILL_PERCENT_SOFT 13
 #define MIN_FILL_PERCENT_HARD 3
 
+/* Bucket arrays up to this size are zeroed with memset instead of calloc. */
+#define ZERO_BY_MEMSET_MAX (1024 * 1024)
+
 /* --- Rehash policy --- */
 
 /* We reduce memory access time during rehashing (in the scenario of expansion)
@@ -787,17 +790,22 @@ static bool resize(hashtable *ht, size_t min_capacity, int *malloc_failed) {
         }
     }
 
-    /* Allocate the new hash table. */
+    /* Allocate the new hash table. Up to ZERO_BY_MEMSET_MAX bytes, zero it with
+     * memset: calloc of a reused dirty extent makes jemalloc zero it with
+     * MADV_DONTNEED, and the next writes fault every page back in. Larger tables
+     * keep calloc, which gets fresh pages zeroed for free. */
     bucket *new_table;
+    bool zero_by_memset = alloc_size <= ZERO_BY_MEMSET_MAX;
     if (malloc_failed) {
-        new_table = ztrycalloc(alloc_size);
+        new_table = zero_by_memset ? ztrymalloc(alloc_size) : ztrycalloc(alloc_size);
         if (new_table == NULL) {
             *malloc_failed = 1;
             return false;
         }
     } else {
-        new_table = zcalloc(alloc_size);
+        new_table = zero_by_memset ? zmalloc(alloc_size) : zcalloc(alloc_size);
     }
+    if (zero_by_memset) memset(new_table, 0, alloc_size);
     if (ht->type->trackMemUsage) ht->type->trackMemUsage(ht, alloc_size);
     ht->bucket_exp[1] = exp;
     ht->tables[1] = new_table;
