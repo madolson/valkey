@@ -1,0 +1,39 @@
+# lazyfree-tlb-ipi gate profile (base only). Realistic large frees:
+# set64k: SET 64 KB values over 20000 keys (overwrite after the first second).
+# hdel1m / hunlink1m: Lua builds a 4000-field x 256 B hash (~1 MB, hashtable) then DEL / UNLINK it.
+name: pv-lti-gate
+topology:
+  ttl_hours: 2
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+    loadgen: {type: c7i.8xlarge}
+build:
+  variants:
+    base: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: e0f56bca209b86899bb434ba7bdc18821fd050eb}}
+  packages:
+    server: [perf]
+benchmark:
+  name: gate
+  tool: valkey-benchmark
+  warmup_s: 5
+  duration_s: 60
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  workloads:
+    - name: set64k
+      args: [-c, 50, --threads, 4, -P, 1, -r, 20000, -d, 65536, SET, "k:__rand_int__", "__data__"]
+    - name: hdel1m
+      args: [-c, 50, --threads, 4, -P, 1, -r, 20000, EVAL, "local v=string.rep('x',256) for c=0,19 do local t={} for i=1,200 do t[2*i-1]=c*200+i t[2*i]=v end redis.call('HSET',KEYS[1],unpack(t)) end return redis.call('DEL',KEYS[1])", "1", "h:__rand_int__"]
+    - name: hunlink1m
+      args: [-c, 50, --threads, 4, -P, 1, -r, 20000, EVAL, "local v=string.rep('x',256) for c=0,19 do local t={} for i=1,200 do t[2*i-1]=c*200+i t[2*i]=v end redis.call('HSET',KEYS[1],unpack(t)) end return redis.call('UNLINK',KEYS[1])", "1", "h:__rand_int__"]
