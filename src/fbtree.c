@@ -1542,6 +1542,27 @@ const_sds fbtreePeekPrev(fbtreeIterator *iterator) {
     return NULL;
 }
 
+/* Prefetch the line holding the slot 'pos' items past the start of 'leaf' (in the
+ * direction of iteration), without loading the slot, so that a later
+ * valkey_prefetch() of the item it points to does not miss on the slot. Within
+ * the last 8 slots of a leaf, also prefetch the next leaf's header, so its
+ * num_items is cached by the time this or the item-stage walk crosses into it. */
+static inline void prefetchSlotLine(leafNode *leaf, unsigned long pos, bool reverse) {
+    unsigned long n = leaf->header.num_items;
+    if (pos >= n) {
+        pos -= n;
+        leaf = reverse ? leaf->prev : leaf->next;
+        if (!leaf) return;
+        n = leaf->header.num_items;
+        if (pos >= n) return;
+    }
+    valkey_prefetch(&leaf->values[reverse ? n - 1 - pos : pos]);
+    if (pos + 8 >= n) {
+        leafNode *adjacent = reverse ? leaf->prev : leaf->next;
+        if (adjacent) valkey_prefetch(adjacent);
+    }
+}
+
 void fbtreePrefetchAhead(fbtreeIterator *iterator, unsigned long skip, unsigned long count, bool reverse) {
     iter *it = iteratorFromOpaque(iterator);
     if (!it->fbt || it->state == (reverse ? ITER_BEFORE_START : ITER_PAST_END)) return;
@@ -1556,6 +1577,10 @@ void fbtreePrefetchAhead(fbtreeIterator *iterator, unsigned long skip, unsigned 
     else
         pos = it->current_leaf ? (unsigned long)(leaf->header.num_items - it->current_index) : 0;
     pos += skip;
+    /* Two stages: the item 'dist' ahead of each prefetched one gets its slot
+     * line (and its leaf's header) prefetched now, so the slot load above hits
+     * when that item's turn comes. */
+    unsigned long dist = skip ? skip : count;
     while (leaf && count) {
         unsigned long n = leaf->header.num_items;
         if (pos >= n) {
@@ -1564,6 +1589,7 @@ void fbtreePrefetchAhead(fbtreeIterator *iterator, unsigned long skip, unsigned 
             continue;
         }
         valkey_prefetch(leaf->values[reverse ? n - 1 - pos : pos]);
+        prefetchSlotLine(leaf, pos + dist, reverse);
         pos++;
         count--;
     }
