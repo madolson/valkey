@@ -1623,6 +1623,68 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
         zfree(sets);
         return;
     }
+    /* SUNION whose largest input is a hashtable set but some other input is
+     * not: reply the largest set's members directly as above. Members of the
+     * other sets are looked up in it, through a scratch sds when they come
+     * from a listpack or intset, and deduped by copy in a temporary set. */
+    if (op == SET_OP_UNION && !dstkey) {
+        int largest = -1, last = -1;
+        size_t insert_size = 0;
+        for (j = 0; j < setnum; j++) {
+            if (sets[j] && (largest == -1 || setTypeSize(sets[j]) > setTypeSize(sets[largest]))) largest = j;
+        }
+        if (largest != -1 && sets[largest]->encoding == OBJ_ENCODING_HASHTABLE) {
+            for (j = 0; j < setnum; j++) {
+                if (!sets[j] || j == largest || sets[j] == sets[largest]) continue;
+                if (last != -1) insert_size += setTypeSize(sets[last]);
+                last = j;
+            }
+            void *replylen = addReplyDeferredLen(c);
+            long count = 0;
+            si = setTypeInitIterator(sets[largest]);
+            while (setTypeNext(si, &str, &len, &llval) != -1) {
+                addReplyBulkCBuffer(c, str, sdslen(str));
+                count++;
+            }
+            setTypeReleaseIterator(si);
+            hashtable *largest_ht = objectGetVal(sets[largest]);
+            hashtable *ht = hashtableCreate(&setHashtableType);
+            if (insert_size) hashtableExpand(ht, insert_size);
+            sds scratch = sdsempty();
+            for (j = 0; j <= last; j++) {
+                if (!sets[j] || j == largest || sets[j] == sets[largest]) continue;
+                si = setTypeInitIterator(sets[j]);
+                while ((encoding = setTypeNext(si, &str, &len, &llval)) != -1) {
+                    sds key = str;
+                    if (encoding != OBJ_ENCODING_HASHTABLE) {
+                        if (str) {
+                            scratch = sdscpylen(scratch, str, len);
+                        } else {
+                            char buf[LONG_STR_SIZE];
+                            scratch = sdscpylen(scratch, buf, ll2string(buf, sizeof(buf), llval));
+                        }
+                        key = scratch;
+                    }
+                    if (hashtableFind(largest_ht, key, NULL)) continue;
+                    if (j == last) {
+                        if (hashtableFind(ht, key, NULL)) continue;
+                    } else {
+                        hashtablePosition pos;
+                        if (!hashtableFindPositionForInsert(ht, key, &pos, NULL)) continue;
+                        hashtableInsertAtPosition(ht, sdsdup(key), &pos);
+                    }
+                    addReplyBulkCBuffer(c, key, sdslen(key));
+                    count++;
+                }
+                setTypeReleaseIterator(si);
+            }
+            sdsfree(scratch);
+            hashtableRelease(ht);
+            setDeferredSetLen(c, replylen, count);
+            zfree(sets);
+            return;
+        }
+    }
 
     /* Select what DIFF algorithm to use.
      *
