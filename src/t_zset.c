@@ -1674,6 +1674,9 @@ static unsigned long zuiLength(zsetopsrc *op) {
     }
 }
 
+/* How many items ahead the BTREE iterations prefetch. */
+#define ZSET_RANGE_PREFETCH_DISTANCE 16
+
 /* Check if the current value is valid. If so, store it in the passed structure
  * and move to the next element. If not valid, this means we have reached the
  * end of the structure and can abort. */
@@ -1727,6 +1730,10 @@ static int zuiNext(zsetopsrc *op, zsetopval *val) {
             /* Move to next element (going backwards, see zuiInitIterator). */
             zzlPrev(it->zl.zl, &it->zl.eptr, &it->zl.sptr);
         } else if (op->encoding == OBJ_ENCODING_BTREE) {
+            /* Each item is its own allocation: keep ZSET_RANGE_PREFETCH_DISTANCE
+             * items in flight ahead of the one returned. */
+            if (it->sl.node == NULL) orderedIndexPrefetchAhead(&it->sl.iter, 0, ZSET_RANGE_PREFETCH_DISTANCE, true);
+            orderedIndexPrefetchAhead(&it->sl.iter, ZSET_RANGE_PREFETCH_DISTANCE, 1, true);
             it->sl.node = orderedIndexPrev(&it->sl.iter);
             if (it->sl.node == NULL) return 0;
             const char *val_ele_ptr;
@@ -2335,7 +2342,13 @@ static void zunionInterDiffGenericCommand(client *c, robj *dstkey, int numkeysIn
             addReplyArrayLen(c, length);
 
         OrderedIndexItem *zn;
-        while ((zn = orderedIndexNext(&iter)) != NULL) {
+        unsigned long left = length;
+        orderedIndexPrefetchAhead(&iter, 0, min(length, ZSET_RANGE_PREFETCH_DISTANCE), false);
+        while (left--) {
+            if (left >= ZSET_RANGE_PREFETCH_DISTANCE)
+                orderedIndexPrefetchAhead(&iter, ZSET_RANGE_PREFETCH_DISTANCE, 1, false);
+            zn = orderedIndexNext(&iter);
+            serverAssert(zn != NULL);
             if (withscores && c->resp > 2) addReplyArrayLen(c, 2);
             const char *ele_ptr;
             size_t ele_len;
@@ -2557,9 +2570,6 @@ static void zrangeResultHandlerScoreEmissionEnable(zrange_result_handler *handle
 static void zrangeResultHandlerDestinationKeySet(zrange_result_handler *handler, robj *dstkey) {
     handler->dstkey = dstkey;
 }
-
-/* How many items ahead the BTREE range replies prefetch. */
-#define ZSET_RANGE_PREFETCH_DISTANCE 16
 
 /* This command implements ZRANGE, ZREVRANGE. */
 void genericZrangebyrankCommand(zrange_result_handler *handler,
