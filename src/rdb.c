@@ -2340,6 +2340,13 @@ robj *rdbLoadObject(int rdbtype, rio *rdb, sds key, int dbid, int *error, int rd
         /* Collect the items and bulk-load the ordered index after the last
          * one. Valkey saves from the greatest item to the smallest, so fill the
          * array from the end and sort only if the input was in another order. */
+        /* hashtableTryExpand above also succeeds when the length overflows
+         * its size math, so check the array size here. */
+        if (zsetlen > SIZE_MAX / sizeof(OrderedIndexItem *)) {
+            rdbReportCorruptRDB("Zset length %llu is too large", (unsigned long long)zsetlen);
+            decrRefCount(o);
+            return NULL;
+        }
         OrderedIndexItem **items = ztrymalloc(zsetlen * sizeof(*items));
         if (items == NULL) {
             rdbReportCorruptRDB("OOM allocating %llu zset items", (unsigned long long)zsetlen);
