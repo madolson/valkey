@@ -1868,6 +1868,52 @@ static uint32_t zuiFindBatch(zsetopsrc *op, zsetopval *vals, uint32_t mask, doub
     return found;
 }
 
+/* Start a batched lookup of vals[0..count) in the BTREE zset 'zs': hash each
+ * member and prefetch its bucket, so the bucket loads overlap with other work
+ * until zuiFindBatchFinish completes the lookup. The members stay marked as
+ * lookup keys until then. */
+static void zuiFindBatchStart(zset *zs, zsetopval *vals, int count, hashtableIncrementalFindState *states) {
+    for (int i = 0; i < count; i++) {
+        sds ele = zuiSdsFromValue(&vals[i]);
+        zsetMarkLookupKey(ele);
+        hashtableIncrementalFindInit(&states[i], zs->ht, ele);
+        hashtableIncrementalFindStep(&states[i]);
+    }
+}
+
+/* Complete a lookup started by zuiFindBatchStart. Returns the mask of the
+ * values found and stores their scores in scores[]. */
+static uint32_t zuiFindBatchFinish(zsetopval *vals, int count, hashtableIncrementalFindState *states, double *scores) {
+    size_t incomplete;
+    do {
+        incomplete = 0;
+        for (int i = 0; i < count; i++) incomplete += hashtableIncrementalFindStep(&states[i]);
+    } while (incomplete != 0);
+
+    uint32_t found = 0;
+    for (int i = 0; i < count; i++) {
+        void *entry;
+        zsetUnmarkLookupKey(vals[i].ele);
+        if (hashtableIncrementalFindGetResult(&states[i], &entry)) {
+            scores[i] = orderedIndexItemGetScore(entry);
+            found |= (uint32_t)1 << i;
+        }
+    }
+    return found;
+}
+
+/* Take up to ZINTER_FIND_BATCH_SIZE members of the first ZINTER input into
+ * vals[] and their weighted scores into scores[]. Returns how many. */
+static int zinterNextBatch(zsetopsrc *op, zsetopval *vals, double *scores) {
+    int count;
+    for (count = 0; count < ZINTER_FIND_BATCH_SIZE; count++) {
+        if (!zuiNext(op, &vals[count])) break;
+        scores[count] = op->weight * vals[count].score;
+        if (isnan(scores[count])) scores[count] = 0;
+    }
+    return count;
+}
+
 static int zuiCompareByCardinality(const void *s1, const void *s2) {
     unsigned long first = zuiLength((zsetopsrc *)s1);
     unsigned long second = zuiLength((zsetopsrc *)s2);
@@ -2233,23 +2279,42 @@ static void zunionInterDiffGenericCommand(client *c, robj *dstkey, int numkeysIn
              * by size, all src[i > 0] are non-empty too. */
             /* Take the members of src[0] in batches so the lookups into
              * each other input can be batched too. */
-            zsetopval vals[ZINTER_FIND_BATCH_SIZE];
-            double scores[ZINTER_FIND_BATCH_SIZE], values[ZINTER_FIND_BATCH_SIZE];
-            int count, done = 0;
-            memset(vals, 0, sizeof(vals));
+            /* The lookups into a BTREE src[1] are pipelined: the next batch's
+             * buckets are prefetched before the current batch is resolved.
+             * Rehashing is paused so the prefetched buckets stay valid. */
+            zsetopval vals_buf[2][ZINTER_FIND_BATCH_SIZE];
+            double scores_buf[2][ZINTER_FIND_BATCH_SIZE], values[ZINTER_FIND_BATCH_SIZE];
+            hashtableIncrementalFindState states[2][ZINTER_FIND_BATCH_SIZE];
+            int counts[2], cur = 0, done = 0;
+            zset *pipe = NULL;
+            if (setnum > 1 && src[1].type == OBJ_ZSET && src[1].encoding == OBJ_ENCODING_BTREE &&
+                src[1].subject != src[0].subject) {
+                pipe = objectGetVal(src[1].subject);
+                hashtablePauseRehashing(pipe->ht);
+            }
+            memset(vals_buf, 0, sizeof(vals_buf));
             zuiInitIterator(&src[0]);
-            do {
-                for (count = 0; count < ZINTER_FIND_BATCH_SIZE; count++) {
-                    if (!zuiNext(&src[0], &vals[count])) break;
-                    scores[count] = src[0].weight * vals[count].score;
-                    if (isnan(scores[count])) scores[count] = 0;
+            counts[cur] = zinterNextBatch(&src[0], vals_buf[cur], scores_buf[cur]);
+            if (pipe) zuiFindBatchStart(pipe, vals_buf[cur], counts[cur], states[cur]);
+            while (counts[cur] && !done) {
+                int next = cur ^ 1;
+                counts[next] = 0;
+                if (counts[cur] == ZINTER_FIND_BATCH_SIZE) {
+                    counts[next] = zinterNextBatch(&src[0], vals_buf[next], scores_buf[next]);
+                    if (pipe) zuiFindBatchStart(pipe, vals_buf[next], counts[next], states[next]);
                 }
-                uint32_t mask = count ? ((uint32_t)1 << (count - 1) << 1) - 1 : 0;
+                int count = counts[cur];
+                zsetopval *vals = vals_buf[cur];
+                double *scores = scores_buf[cur];
+                uint32_t mask = ((uint32_t)1 << (count - 1) << 1) - 1;
+                cur = next;
 
                 for (j = 1; j < setnum && mask; j++) {
                     /* It is not safe to access the zset we are
                      * iterating, so explicitly check for equal object. */
-                    if (src[j].subject == src[0].subject) {
+                    if (j == 1 && pipe) {
+                        mask = zuiFindBatchFinish(vals, count, states[cur ^ 1], values);
+                    } else if (src[j].subject == src[0].subject) {
                         for (i = 0; i < count; i++) values[i] = vals[i].score;
                     } else {
                         mask = zuiFindBatch(&src[j], vals, mask, values);
@@ -2284,8 +2349,16 @@ static void zunionInterDiffGenericCommand(client *c, robj *dstkey, int numkeysIn
                         sdsfree(tmp);
                     }
                 }
-            } while (!done && count == ZINTER_FIND_BATCH_SIZE);
-            for (i = 0; i < ZINTER_FIND_BATCH_SIZE; i++) zuiDiscardDirtyValue(&vals[i]);
+            }
+            if (pipe) {
+                /* After an early stop, the batch already started is still marked. */
+                for (i = 0; i < counts[cur]; i++) zsetUnmarkLookupKey(vals_buf[cur][i].ele);
+                hashtableResumeRehashing(pipe->ht);
+            }
+            for (i = 0; i < ZINTER_FIND_BATCH_SIZE; i++) {
+                zuiDiscardDirtyValue(&vals_buf[0][i]);
+                zuiDiscardDirtyValue(&vals_buf[1][i]);
+            }
             zuiClearIterator(&src[0]);
         }
     } else if (op == SET_OP_UNION) {
