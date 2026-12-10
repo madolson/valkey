@@ -2183,6 +2183,12 @@ int lpValidateIntegrityAndDups(unsigned char *lp, size_t size, int pairs, int al
     return ret;
 }
 
+/* Free items[from..to) of a zset load that failed before they reached its index. */
+static void rdbFreeZsetItems(OrderedIndexItem **items, size_t from, size_t to) {
+    for (size_t i = from; i < to; i++) orderedIndexItemFree(items[i]);
+    zfree(items);
+}
+
 /* Load an Object of the specified type from the specified file.
  * On success a newly allocated object is returned; otherwise, NULL.
  * When the function returns NULL and if 'error' is not NULL, the
@@ -2331,25 +2337,47 @@ robj *rdbLoadObject(int rdbtype, rio *rdb, sds key, int dbid, int *error, int rd
             return NULL;
         }
 
+        /* Collect the items and bulk-load the ordered index after the last
+         * one. Valkey saves from the greatest item to the smallest, so fill the
+         * array from the end and sort only if the input was in another order. */
+        /* hashtableTryExpand above also succeeds when the length overflows
+         * its size math, so check the array size here. */
+        if (zsetlen > SIZE_MAX / sizeof(OrderedIndexItem *)) {
+            rdbReportCorruptRDB("Zset length %llu is too large", (unsigned long long)zsetlen);
+            decrRefCount(o);
+            return NULL;
+        }
+        OrderedIndexItem **items = ztrymalloc(zsetlen * sizeof(*items));
+        if (items == NULL) {
+            rdbReportCorruptRDB("OOM allocating %llu zset items", (unsigned long long)zsetlen);
+            decrRefCount(o);
+            return NULL;
+        }
+        size_t pos = zsetlen;
+        int sorted = 1;
+
         /* Load every single element of the sorted set. */
-        while (zsetlen--) {
+        while (pos) {
             sds sdsele;
             double score;
-            OrderedIndexItem *znode;
+            OrderedIndexItem *item;
 
             if ((sdsele = rdbGenericLoadStringObject(rdb, RDB_LOAD_SDS, NULL)) == NULL) {
+                rdbFreeZsetItems(items, pos, zsetlen);
                 decrRefCount(o);
                 return NULL;
             }
 
             if (rdbtype == RDB_TYPE_ZSET_2) {
                 if (rdbLoadBinaryDoubleValue(rdb, &score) == -1) {
+                    rdbFreeZsetItems(items, pos, zsetlen);
                     decrRefCount(o);
                     sdsfree(sdsele);
                     return NULL;
                 }
             } else {
                 if (rdbLoadDoubleValue(rdb, &score) == -1) {
+                    rdbFreeZsetItems(items, pos, zsetlen);
                     decrRefCount(o);
                     sdsfree(sdsele);
                     return NULL;
@@ -2358,6 +2386,7 @@ robj *rdbLoadObject(int rdbtype, rio *rdb, sds key, int dbid, int *error, int rd
 
             if (isnan(score)) {
                 rdbReportCorruptRDB("Zset with NAN score detected");
+                rdbFreeZsetItems(items, pos, zsetlen);
                 decrRefCount(o);
                 sdsfree(sdsele);
                 return NULL;
@@ -2367,15 +2396,20 @@ robj *rdbLoadObject(int rdbtype, rio *rdb, sds key, int dbid, int *error, int rd
             if (sdslen(sdsele) > maxelelen) maxelelen = sdslen(sdsele);
             totelelen += sdslen(sdsele);
 
-            znode = orderedIndexInsert(zs->oi, score, sdsele, sdslen(sdsele));
+            item = orderedIndexItemCreate(score, sdsele, sdslen(sdsele));
             sdsfree(sdsele);
-            if (!hashtableAdd(zs->ht, znode)) {
+            if (sorted && pos < zsetlen && orderedIndexItemCompare(item, items[pos]) > 0) sorted = 0;
+            items[--pos] = item;
+            if (!hashtableAdd(zs->ht, item)) {
                 rdbReportCorruptRDB("Duplicate zset fields detected");
+                rdbFreeZsetItems(items, pos, zsetlen);
                 decrRefCount(o);
-                /* no need to free 'sdsele', will be released with 'o' */
                 return NULL;
             }
         }
+        if (!sorted) orderedIndexSortItems(items, zsetlen);
+        orderedIndexBulkLoad(zs->oi, items, zsetlen);
+        zfree(items);
 
         /* Convert *after* loading, since sorted sets are not stored ordered. */
         if (zsetLength(o) <= server.zset_max_listpack_entries && maxelelen <= server.zset_max_listpack_value &&

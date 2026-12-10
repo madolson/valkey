@@ -716,6 +716,17 @@ test {corrupt payload: fuzzer findings - invalid access in ziplist tail prevlen 
     }
 }
 
+test {corrupt payload: zset length that overflows the item array size} {
+    start_server [list overrides [list loglevel verbose use-exit-on-panic yes crash-memcheck-enabled no] ] {
+        r debug set-skip-checksum-validation 1
+        # ZSET_2 with a declared length of 2^61, then two members.
+        catch {r restore _zset_huge 0 "\x05\x81\x20\x00\x00\x00\x00\x00\x00\x00\x02\x5F\x31\x00\x00\x00\x00\x00\x00\xF0\x3F\x02\x5F\x32\x00\x00\x00\x00\x00\x00\x00\x40\x0A\x00\x00\x00\x00\x00\x00\x00\x00\x00"} err
+        assert_match "*Bad data format*" $err
+        verify_log_message 0 "*Zset length 2305843009213693952 is too large*" 0
+        r ping
+    }
+}
+
 test {corrupt payload: fuzzer findings - zset zslInsert with a NAN score} {
     start_server [list overrides [list loglevel verbose use-exit-on-panic yes crash-memcheck-enabled no] ] {
         r debug set-skip-checksum-validation 1

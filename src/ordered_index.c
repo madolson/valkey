@@ -141,6 +141,63 @@ OrderedIndexItem *orderedIndexInsertItem(OrderedIndex *oi, OrderedIndexItem *ite
     return (OrderedIndexItem *)fbtreeInsert((fbtreeIndex *)oi, (sds)item);
 }
 
+int orderedIndexItemCompare(const OrderedIndexItem *a, const OrderedIndexItem *b) {
+    return sdscmp((const_sds)a, (const_sds)b);
+}
+
+/* An item with its score prefix as an integer that sorts the same way, so most
+ * comparisons don't touch the item. */
+typedef struct {
+    uint64_t score;
+    sds item;
+} sortEntry;
+
+static int sortEntryCompare(const void *a, const void *b) {
+    const sortEntry *x = a, *y = b;
+    if (x->score != y->score) return x->score < y->score ? -1 : 1;
+    return sdscmp(x->item, y->item);
+}
+
+void orderedIndexSortItems(OrderedIndexItem **items, size_t count) {
+    if (count < 2) return;
+    sortEntry *buf = zmalloc(2 * count * sizeof(*buf));
+    sortEntry *src = buf, *dst = buf + count;
+    size_t hist[SCORE_SIZE][256] = {{0}};
+    for (size_t i = 0; i < count; i++) {
+        uint64_t be;
+        memcpy(&be, items[i], SCORE_SIZE);
+        src[i] = (sortEntry){ntohu64(be), (sds)items[i]};
+        for (int b = 0; b < SCORE_SIZE; b++) hist[b][(src[i].score >> (8 * b)) & 0xff]++;
+    }
+
+    /* LSD radix sort on the score, skipping bytes every item shares. */
+    for (int b = 0; b < SCORE_SIZE; b++) {
+        if (hist[b][(src[0].score >> (8 * b)) & 0xff] == count) continue;
+        size_t pos = 0;
+        for (int v = 0; v < 256; v++) {
+            size_t n = hist[b][v];
+            hist[b][v] = pos;
+            pos += n;
+        }
+        for (size_t i = 0; i < count; i++) dst[hist[b][(src[i].score >> (8 * b)) & 0xff]++] = src[i];
+        sortEntry *tmp = src;
+        src = dst;
+        dst = tmp;
+    }
+
+    /* Order runs of equal scores by element. */
+    for (size_t i = 0, j; i < count; i = j) {
+        for (j = i + 1; j < count && src[j].score == src[i].score; j++);
+        if (j - i > 1) qsort(src + i, j - i, sizeof(*src), sortEntryCompare);
+    }
+    for (size_t i = 0; i < count; i++) items[i] = (OrderedIndexItem *)src[i].item;
+    zfree(buf);
+}
+
+void orderedIndexBulkLoad(OrderedIndex *oi, OrderedIndexItem **items, size_t count) {
+    fbtreeBulkLoad((fbtreeIndex *)oi, (sds *)items, count);
+}
+
 /* ==========================================================================
  * Range Deletes
  * ========================================================================== */
@@ -497,6 +554,10 @@ OrderedIndexItem *orderedIndexNext(OrderedIndexIterator *iter) {
 
 OrderedIndexItem *orderedIndexPrev(OrderedIndexIterator *iter) {
     return (OrderedIndexItem *)fbtreePrev((fbtreeIterator *)iter);
+}
+
+void orderedIndexPrefetchAhead(OrderedIndexIterator *iter, unsigned long skip, unsigned long count, bool reverse) {
+    fbtreePrefetchAhead((fbtreeIterator *)iter, skip, count, reverse);
 }
 
 void orderedIndexSeekToIndex(OrderedIndexIterator *iter, unsigned long index) {
