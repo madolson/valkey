@@ -1,0 +1,41 @@
+# zset-sort-short-runs profile spec: zunion2, zunionstore2 only, fill fill_zs.py.
+name: pv-zs-prof
+topology:
+  ttl_hours: 3
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+    loadgen: {type: c7i.8xlarge}
+build:
+  variants:
+    base: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+    cand: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+  packages:
+    server: [perf]
+benchmark:
+  name: zs
+  tool: valkey-benchmark
+  warmup_s: 5
+  duration_s: 30
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  prepare:
+    - name: fill-zr
+      tool: custom
+      script: fill_zs.py
+      timeout_s: 1800
+  workloads:
+    - name: zunion2
+      args: [-c, 50, --threads, 4, -P, 1, -r, 10000, ZUNION, "2", "z:__rand_int__", "z:__rand_int__"]
+    - name: zunionstore2
+      args: [-c, 50, --threads, 4, -P, 1, -r, 10000, ZUNIONSTORE, zdst, "2", "z:__rand_int__", "z:__rand_int__"]
