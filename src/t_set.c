@@ -1536,7 +1536,6 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
     int diff_algo = 1;
     int sameset = 0;
     int all_hashtable = 1;
-    size_t max_setsize = 0;
 
     for (j = 0; j < setnum; j++) {
         robj *setobj = lookupKeyRead(c->db, setkeys[j]);
@@ -1570,28 +1569,57 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
             sameset = 1;
         }
         if (setobj->encoding != OBJ_ENCODING_HASHTABLE) all_hashtable = 0;
-        if (setTypeSize(setobj) > max_setsize) max_setsize = setTypeSize(setobj);
     }
 
     /* SUNION of hashtable sets: every member is an sds owned by a source set,
-     * and the sources cannot change before we reply. Dedup the borrowed
-     * pointers in a temporary table instead of copying each member. */
+     * and the sources cannot change before we reply. Reply the largest set's
+     * members directly, then the members of the other sets that are in
+     * neither the largest set nor an earlier set, deduped by borrowed pointer
+     * in a temporary table. The last set only needs lookups. */
     if (op == SET_OP_UNION && !dstkey && all_hashtable) {
-        hashtable *ht = hashtableCreate(&sdsReplyHashtableType);
-        hashtableExpand(ht, max_setsize);
+        int largest = -1, last = -1;
+        size_t insert_size = 0;
         for (j = 0; j < setnum; j++) {
-            if (!sets[j]) continue;
+            if (sets[j] && (largest == -1 || setTypeSize(sets[j]) > setTypeSize(sets[largest]))) largest = j;
+        }
+        for (j = 0; j < setnum; j++) {
+            if (!sets[j] || j == largest || sets[j] == sets[largest]) continue;
+            if (last != -1) insert_size += setTypeSize(sets[last]);
+            last = j;
+        }
+        if (largest == -1) {
+            addReplySetLen(c, 0);
+            zfree(sets);
+            return;
+        }
+        void *replylen = addReplyDeferredLen(c);
+        long count = 0;
+        si = setTypeInitIterator(sets[largest]);
+        while (setTypeNext(si, &str, &len, &llval) != -1) {
+            addReplyBulkCBuffer(c, str, sdslen(str));
+            count++;
+        }
+        setTypeReleaseIterator(si);
+        hashtable *largest_ht = objectGetVal(sets[largest]);
+        hashtable *ht = hashtableCreate(&sdsReplyHashtableType);
+        if (insert_size) hashtableExpand(ht, insert_size);
+        for (j = 0; j <= last; j++) {
+            if (!sets[j] || j == largest || sets[j] == sets[largest]) continue;
             si = setTypeInitIterator(sets[j]);
-            while (setTypeNext(si, &str, &len, &llval) != -1) hashtableAdd(ht, str);
+            while (setTypeNext(si, &str, &len, &llval) != -1) {
+                if (hashtableFind(largest_ht, str, NULL)) continue;
+                if (j == last) {
+                    if (hashtableFind(ht, str, NULL)) continue;
+                } else if (!hashtableAdd(ht, str)) {
+                    continue;
+                }
+                addReplyBulkCBuffer(c, str, sdslen(str));
+                count++;
+            }
             setTypeReleaseIterator(si);
         }
-        addReplySetLen(c, hashtableSize(ht));
-        hashtableIterator iter;
-        void *next;
-        hashtableInitIterator(&iter, ht, 0);
-        while (hashtableNext(&iter, &next)) addReplyBulkCBuffer(c, next, sdslen(next));
-        hashtableCleanupIterator(&iter);
         hashtableRelease(ht);
+        setDeferredSetLen(c, replylen, count);
         zfree(sets);
         return;
     }
