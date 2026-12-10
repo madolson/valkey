@@ -2193,7 +2193,7 @@ void hgetexCommand(client *c) {
 }
 
 /* Number of hash entries prefetched at a time by the HGETALL fast path. */
-#define HGETALL_PREFETCH_BATCH 16
+#define HGETALL_PREFETCH_BATCH 32
 
 /* Iterate a hashtable-encoded hash with no volatile fields, emitting fields
  * and/or values as requested by 'flags'. Returns the number of bulk strings
