@@ -1827,7 +1827,7 @@ static int zuiFind(zsetopsrc *op, zsetopval *val, double *score) {
     }
 }
 
-#define ZINTER_FIND_BATCH_SIZE 16
+#define ZINTER_FIND_BATCH_SIZE 32
 static_assert(ZINTER_FIND_BATCH_SIZE <= HASHTABLE_FIND_BATCH_MAX_SIZE,
               "ZINTER batch size exceeds hashtable batch lookup limit");
 
