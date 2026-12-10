@@ -145,6 +145,7 @@ bool hashtableExpandIfNeeded(hashtable *ht);
 bool hashtableShrinkIfNeeded(hashtable *ht);
 bool hashtableRightsizeIfNeeded(hashtable *ht);
 hashtable *hashtableDefragTables(hashtable *ht, void *(*defragfn)(void *));
+hashtable *hashtableDuplicate(hashtable *ht, void *(*dupfn)(const void *entry));
 void dismissHashtable(hashtable *ht);
 void hashtableSetCanAbortShrink(bool can_abort);
 

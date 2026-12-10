@@ -1503,6 +1503,10 @@ void sinterstoreCommand(client *c) {
 
 /* Build a union or difference, storing it at dstkey or replying with its members.
  * The largest union input is a cardinality lower bound used to pre-size the result. */
+static void *setSdsDup(const void *entry) {
+    return sdsdup((sds)entry);
+}
+
 void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstkey, int op) {
     robj **sets = zmalloc(sizeof(robj *) * setnum);
     setTypeIterator *si;
@@ -1652,8 +1656,23 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
     /* We need a temp set object to store our union/diff. If the dstkey
      * is not NULL (that is, we are inside an SUNIONSTORE/SDIFFSTORE operation) then
      * this set object will be the resulting object to set into the target key*/
+    int largest = -1;
+    if (op == SET_OP_UNION && dstkey && dstset_encoding == OBJ_ENCODING_HASHTABLE) {
+        for (j = 0; j < setnum; j++) {
+            if (sets[j] && (largest == -1 || setTypeSize(sets[j]) > setTypeSize(sets[largest]))) largest = j;
+        }
+        if (largest != -1 && sets[largest]->encoding != OBJ_ENCODING_HASHTABLE) largest = -1;
+    }
     if (dstset_encoding == OBJ_ENCODING_INTSET) {
         dstset = createIntsetObject();
+    } else if (largest != -1) {
+        /* SUNIONSTORE whose result is a hashtable: start from a copy of the
+         * largest input's table, which skips hashing its members, then add
+         * the other sets. */
+        hashtable *copy = hashtableDuplicate(objectGetVal(sets[largest]), setSdsDup);
+        dstset = createObject(OBJ_SET, copy);
+        dstset->encoding = OBJ_ENCODING_HASHTABLE;
+        cardinality = hashtableSize(copy);
     } else {
         dstset = createSetObject();
         /* The union has at least as many elements as its largest input set. */
@@ -1665,6 +1684,7 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
          * temporary set. */
         for (j = 0; j < setnum; j++) {
             if (!sets[j]) continue; /* nonexistent keys are like empty sets */
+            if (largest != -1 && sets[j] == sets[largest]) continue;
 
             si = setTypeInitIterator(sets[j]);
             while ((encoding = setTypeNext(si, &str, &len, &llval)) != -1) {
