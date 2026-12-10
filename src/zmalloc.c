@@ -173,6 +173,24 @@ void *extend_to_usable(void *ptr, size_t size) {
     UNUSED(size);
     return ptr;
 }
+
+/* Usable size of 'ptr', just returned by malloc or calloc for 'size' bytes.
+ * jemalloc rounds every request up to its size class, so nallocx gives the
+ * same answer as malloc_usable_size without the allocator's metadata lookup
+ * on 'ptr'. Build with -DDEBUG_ZMALLOC_USABLE to check that they agree. */
+static inline size_t zmalloc_new_size(void *ptr, size_t size) {
+#ifdef USE_JEMALLOC
+    size_t usable = je_nallocx(size, 0);
+#ifdef DEBUG_ZMALLOC_USABLE
+    assert(usable == zmalloc_size(ptr));
+#endif
+    UNUSED(ptr);
+    return usable;
+#else
+    UNUSED(size);
+    return zmalloc_size(ptr);
+#endif
+}
 #endif
 
 /* Try allocating memory, and return NULL if failed.
@@ -184,7 +202,7 @@ static inline void *ztrymalloc_usable_internal(size_t size, size_t *usable) {
 
     if (!ptr) return NULL;
 #ifdef HAVE_MALLOC_SIZE
-    size = zmalloc_size(ptr);
+    size = zmalloc_new_size(ptr, MALLOC_MIN_SIZE(size));
     update_zmalloc_stat_alloc(size);
     if (usable) *usable = size;
     return ptr;
@@ -294,7 +312,7 @@ static inline void *ztrycalloc_usable_internal(size_t size, size_t *usable) {
     if (ptr == NULL) return NULL;
 
 #ifdef HAVE_MALLOC_SIZE
-    size = zmalloc_size(ptr);
+    size = zmalloc_new_size(ptr, MALLOC_MIN_SIZE(size));
     update_zmalloc_stat_alloc(size);
     if (usable) *usable = size;
     return ptr;

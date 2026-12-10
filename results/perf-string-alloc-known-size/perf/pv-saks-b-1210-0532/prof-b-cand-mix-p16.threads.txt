@@ -1,0 +1,727 @@
+   100.00%  valkey-server
+            |          
+            |--8.35%--hashtableIncrementalFindStep (inlined)
+            |          prefetchCommandQueueKeys (inlined)
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--5.10%--__rdtsc (inlined)
+            |          getMonotonicUs_x86
+            |          |          
+            |          |--3.46%--call (inlined)
+            |          |          processCommand
+            |          |          processCommandAndResetClient
+            |          |          processInputBuffer
+            |          |          readQueryFromClient
+            |          |          callHandler (inlined)
+            |          |          connSocketEventHandler (inlined)
+            |          |          aeFireFileEvent (inlined)
+            |          |          aeProcessEvents (inlined)
+            |          |          aeMain
+            |          |          main
+            |          |          __libc_start_call_main
+            |          |          __libc_start_main_alias_2 (inlined)
+            |          |          _start
+            |          |          
+            |           --1.58%--ustime
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--4.63%--__memcmp_evex_movbe
+            |          dictSdsKeyCompare
+            |          compareKeys (inlined)
+            |          |          
+            |           --4.25%--hashtableIncrementalFindStep (inlined)
+            |                     prefetchCommandQueueKeys (inlined)
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--3.72%--sz_index2size_lookup_impl (inlined)
+            |          sz_index2size_lookup (inlined)
+            |          |          
+            |           --3.54%--sz_index2size (inlined)
+            |                     |          
+            |                      --3.50%--arena_salloc (inlined)
+            |                                isalloc (inlined)
+            |                                je_malloc_usable_size_impl (inlined)
+            |                                je_malloc_usable_size
+            |                                valkey_free
+            |                                valkey_free
+            |                                |          
+            |                                 --3.16%--dbSetValue (inlined)
+            |                                           setKey
+            |                                           setGenericCommand
+            |                                           setCommand
+            |                                           call (inlined)
+            |                                           processCommand
+            |                                           processCommandAndResetClient
+            |                                           processInputBuffer
+            |                                           readQueryFromClient
+            |                                           callHandler (inlined)
+            |                                           connSocketEventHandler (inlined)
+            |                                           aeFireFileEvent (inlined)
+            |                                           aeProcessEvents (inlined)
+            |                                           aeMain
+            |                                           main
+            |                                           __libc_start_call_main
+            |                                           __libc_start_main_alias_2 (inlined)
+            |                                           _start
+            |          
+            |--3.04%--_raw_spin_lock
+            |          |          
+            |           --2.81%--sch_direct_xmit
+            |                     __dev_xmit_skb
+            |                     __dev_queue_xmit
+            |                     ip_finish_output2
+            |                     ip_output
+            |                     __ip_queue_xmit
+            |                     __tcp_transmit_skb
+            |                     tcp_write_xmit
+            |                     __tcp_push_pending_frames
+            |                     tcp_sendmsg_locked
+            |                     tcp_sendmsg
+            |                     sock_write_iter
+            |                     vfs_write
+            |                     ksys_write
+            |                     do_syscall_64
+            |                     entry_SYSCALL_64_after_hwframe
+            |                     __GI___write (inlined)
+            |                     connSocketWrite.lto_priv.0
+            |                     connWrite (inlined)
+            |                     _writeToClient
+            |                     writeToClient (inlined)
+            |                     writeToClient (inlined)
+            |                     handleClientsWithPendingWrites
+            |                     beforeSleep
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--2.64%--parseMultibulk
+            |          parseMultibulkBuffer
+            |          parseInputBuffer
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--2.32%--sdslen (inlined)
+            |          |          
+            |           --0.50%--dictSdsKeyCompare
+            |                     compareKeys (inlined)
+            |          
+            |--1.94%--call (inlined)
+            |          processCommand
+            |          |          
+            |           --1.90%--processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.94%--ena_start_xmit
+            |          dev_hard_start_xmit
+            |          sch_direct_xmit
+            |          __dev_xmit_skb
+            |          __dev_queue_xmit
+            |          ip_finish_output2
+            |          ip_output
+            |          __ip_queue_xmit
+            |          __tcp_transmit_skb
+            |          tcp_write_xmit
+            |          __tcp_push_pending_frames
+            |          tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          vfs_write
+            |          ksys_write
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.68%--siphash
+            |          hashKey (inlined)
+            |          |          
+            |          |--0.82%--hashtableIncrementalFindInit (inlined)
+            |          |          hashtableIncrementalFindInit (inlined)
+            |          |          addKeysToIncrFindBatch
+            |          |          prefetchCommandQueueKeys (inlined)
+            |          |          processInputBuffer
+            |          |          readQueryFromClient
+            |          |          callHandler (inlined)
+            |          |          connSocketEventHandler (inlined)
+            |          |          aeFireFileEvent (inlined)
+            |          |          aeProcessEvents (inlined)
+            |          |          aeMain
+            |          |          main
+            |          |          __libc_start_call_main
+            |          |          __libc_start_main_alias_2 (inlined)
+            |          |          _start
+            |          |          
+            |           --0.80%--hashtableFind (inlined)
+            |                     hashtableFind (inlined)
+            |                     kvstoreHashtableFind (inlined)
+            |                     dbFindWithDictIndex (inlined)
+            |                     lookupKey
+            |                     |          
+            |                      --0.59%--lookupKeyReadWithFlags (inlined)
+            |                                lookupKeyRead (inlined)
+            |                                lookupKeyReadOrReply (inlined)
+            |                                getGenericCommand (inlined)
+            |                                getCommand
+            |                                call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processInputBuffer
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.63%--__strcasecmp_l_evex
+            |          dictCStrKeyCaseCompare
+            |          compareKeys (inlined)
+            |          checkCandidateInBucket (inlined)
+            |          findKeyInBucketSSE2 (inlined)
+            |          findBucket (inlined)
+            |          hashtableFind (inlined)
+            |          hashtableFind (inlined)
+            |          lookupCommandLogic
+            |          lookupCommand (inlined)
+            |          prepareCommandGeneric (inlined)
+            |          prepareCommandGeneric (inlined)
+            |          |          
+            |           --1.43%--prepareCommandQueue
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.57%--rep_movs_alternative
+            |          |          
+            |           --1.08%--_copy_to_iter
+            |                     __skb_datagram_iter
+            |                     skb_copy_datagram_iter
+            |                     tcp_recvmsg_locked
+            |                     tcp_recvmsg
+            |                     sock_recvmsg
+            |                     sock_read_iter
+            |                     vfs_read
+            |                     ksys_read
+            |                     do_syscall_64
+            |                     entry_SYSCALL_64_after_hwframe
+            |                     __libc_read (inlined)
+            |                     connSocketRead (inlined)
+            |                     connRead (inlined)
+            |                     readToQueryBuf.part.0.lto_priv.0
+            |                     readToQueryBuf (inlined)
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.38%--processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.32%--free_fastpath (inlined)
+            |          je_sdallocx
+            |          |          
+            |           --0.95%--decrRefCount (inlined)
+            |                     freeClientArgv
+            |                     resetClient
+            |                     commandProcessed (inlined)
+            |                     commandProcessed (inlined)
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.05%--createEmbeddedStringObjectWithKeyAndExpire (inlined)
+            |          |          
+            |           --0.93%--parseMultibulk
+            |                     |          
+            |                      --0.87%--parseMultibulkBuffer
+            |                                parseInputBuffer
+            |                                processInputBuffer
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.01%--updateCachedTimeWithUs (inlined)
+            |          enterExecutionUnit (inlined)
+            |          enterExecutionUnit (inlined)
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.00%--objectGetVal
+            |          
+            |--0.97%--findKeyInBucketSSE2 (inlined)
+            |          findBucket (inlined)
+            |          |          
+            |           --0.89%--hashtableFind (inlined)
+            |                     hashtableFind (inlined)
+            |                     |          
+            |                      --0.65%--kvstoreHashtableFind (inlined)
+            |                                dbFindWithDictIndex (inlined)
+            |                                lookupKey
+            |                                |          
+            |                                 --0.52%--lookupKeyReadWithFlags (inlined)
+            |                                           lookupKeyRead (inlined)
+            |                                           lookupKeyReadOrReply (inlined)
+            |                                           getGenericCommand (inlined)
+            |                                           getCommand
+            |                                           call (inlined)
+            |                                           processCommand
+            |                                           processCommandAndResetClient
+            |                                           processInputBuffer
+            |                                           readQueryFromClient
+            |                                           callHandler (inlined)
+            |                                           connSocketEventHandler (inlined)
+            |                                           aeFireFileEvent (inlined)
+            |                                           aeProcessEvents (inlined)
+            |                                           aeMain
+            |                                           main
+            |                                           __libc_start_call_main
+            |                                           __libc_start_main_alias_2 (inlined)
+            |                                           _start
+            |          
+            |--0.96%--cache_bin_alloc_impl (inlined)
+            |          |          
+            |           --0.95%--cache_bin_alloc_easy (inlined)
+            |                     imalloc_fastpath (inlined)
+            |                     je_malloc
+            |                     ztrymalloc_usable_internal (inlined)
+            |                     |          
+            |                      --0.67%--zmalloc_usable
+            |                                createEmbeddedStringObjectWithKeyAndExpire (inlined)
+            |                                |          
+            |                                 --0.63%--parseMultibulk
+            |                                           parseMultibulkBuffer
+            |                                           parseInputBuffer
+            |                                           processInputBuffer
+            |                                           readQueryFromClient
+            |                                           callHandler (inlined)
+            |                                           connSocketEventHandler (inlined)
+            |                                           aeFireFileEvent (inlined)
+            |                                           aeProcessEvents (inlined)
+            |                                           aeMain
+            |                                           main
+            |                                           __libc_start_call_main
+            |                                           __libc_start_main_alias_2 (inlined)
+            |                                           _start
+            |          
+            |--0.95%--getMonotonicUs_x86
+            |          |          
+            |           --0.64%--call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--0.95%--string2llAVX512 (inlined)
+            |          parseMultibulk
+            |          parseMultibulkBuffer
+            |          parseInputBuffer
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.91%--__memmove_avx512_unaligned_erms
+            |          |          
+            |           --0.67%--_addReplyPayloadToBuffer (inlined)
+            |                     _addReplyPayloadToBuffer (inlined)
+            |                     _addReplyToBuffer (inlined)
+            |                     _addReplyToBufferOrList
+            |                     _addReplyToBufferOrList
+            |                     |          
+            |                      --0.65%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+            |                                call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processInputBuffer
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--0.84%--objectEmbeddedData (inlined)
+            |          |          
+            |           --0.72%--objectGetKey (inlined)
+            |                     hashtableObjectGetKey
+            |                     entryGetKey (inlined)
+            |          
+            |--0.84%--_mm256_maskz_sub_epi8 (inlined)
+            |          string2llAVX512 (inlined)
+            |          parseMultibulk
+            |          parseMultibulkBuffer
+            |          parseInputBuffer
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.81%--tcp_poll
+            |          sock_poll
+            |          ep_item_poll.isra.0
+            |          ep_send_events
+            |          ep_poll
+            |          do_epoll_wait
+            |          __x64_sys_epoll_wait
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          epoll_wait
+            |          aeApiPoll.constprop.0
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.77%--tcp_recvmsg_locked
+            |          tcp_recvmsg
+            |          sock_recvmsg
+            |          sock_read_iter
+            |          vfs_read
+            |          ksys_read
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __libc_read (inlined)
+            |          connSocketRead (inlined)
+            |          connRead (inlined)
+            |          readToQueryBuf.part.0.lto_priv.0
+            |          readToQueryBuf (inlined)
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.76%--commandlogPushEntryIfNeeded (inlined)
+            |          |          
+            |           --0.53%--commandlogPushCurrentCommand (inlined)
+            |                     commandlogPushCurrentCommand (inlined)
+            |                     call (inlined)
+            |          
+            |--0.76%--sock_poll
+            |          ep_item_poll.isra.0
+            |          ep_send_events
+            |          ep_poll
+            |          do_epoll_wait
+            |          __x64_sys_epoll_wait
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          epoll_wait
+            |          aeApiPoll.constprop.0
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.76%--sdsType (inlined)
+            |          |          
+            |           --0.75%--sdslen (inlined)
+            |          
+            |--0.75%--tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          vfs_write
+            |          ksys_write
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.73%--string2ll (inlined)
+            |          
+            |--0.72%--siphash_nocase
+            |          hashKey (inlined)
+            |          hashtableFind (inlined)
+            |          hashtableFind (inlined)
+            |          lookupCommandLogic
+            |          
+            |--0.72%--imalloc_fastpath (inlined)
+            |          je_malloc
+            |          ztrymalloc_usable_internal (inlined)
+            |          |          
+            |           --0.52%--zmalloc_usable
+            |                     createEmbeddedStringObjectWithKeyAndExpire (inlined)
+            |          
+            |--0.64%--update_min_max (inlined)
+            |          hdr_record_values
+            |          updateCommandLatencyHistogram (inlined)
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.63%--sdswrite
+            |          createEmbeddedStringObjectWithKeyAndExpire (inlined)
+            |          |          
+            |           --0.53%--parseMultibulk
+            |                     parseMultibulkBuffer
+            |                     parseInputBuffer
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--0.62%--fdget_pos
+            |          
+            |--0.58%--prefetchCommandQueueKeys (inlined)
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.57%--addKeysToIncrFindBatch
+            |          prefetchCommandQueueKeys (inlined)
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.57%--check_heap_object
+            |          __check_object_size.part.0
+            |          |          
+            |           --0.50%--simple_copy_to_iter
+            |                     __skb_datagram_iter
+            |                     skb_copy_datagram_iter
+            |                     tcp_recvmsg_locked
+            |                     tcp_recvmsg
+            |                     sock_recvmsg
+            |                     sock_read_iter
+            |                     vfs_read
+            |                     ksys_read
+            |                     do_syscall_64
+            |                     entry_SYSCALL_64_after_hwframe
+            |                     __libc_read (inlined)
+            |                     connSocketRead (inlined)
+            |                     connRead (inlined)
+            |                     readToQueryBuf.part.0.lto_priv.0
+            |                     readToQueryBuf (inlined)
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--0.53%--__memchr_evex
+            |          parseMultibulk
+            |          parseMultibulkBuffer
+            |          parseInputBuffer
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+             --0.51%--findBucket (inlined)

@@ -1,0 +1,57 @@
+# embstr-value-prefetch copy: 80 B values (EMBSTR with a 16 B key), 12,500,000 keys (~1.5 GB inferred), prefill_timeout 900s. big-4k unchanged.
+# perf-valkey string profiles with cachecannon (vph default tool since 2026-12-09 02:53; no auth).
+# Same shapes as pv-str.yaml (memtier): 128 B values, SET:GET 1:5, uniform over 7,812,500 keys of
+# 16 B, prefilled by cachecannon before each workload (not measured). Numbers never compare with
+# memtier's. One `vph run` = one round (kit/bin/ab.sh). io-threads 4: pv-cc-iot.yaml.
+name: pv-cc-80
+topology:
+  ttl_hours: 3
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+    loadgen: {type: c7i.8xlarge}
+build:
+  variants:
+    base: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+    cand: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+  packages:
+    server: [perf]
+benchmark:
+  name: cc
+  tool: cachecannon
+  warmup_s: 5
+  duration_s: 30
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  workloads:
+    - name: mix-p1
+      config: &mix
+        general: {threads: 16}
+        connection: {connections: 96, pipeline_depth: 1}
+        workload: &wl
+          prefill: true
+          prefill_timeout: "900s"
+          keyspace: {length: 16, count: 12500000, distribution: uniform}
+          commands: {get: 83, set: 17}   # percentages: ~1:5 SET:GET ({get: 5, set: 1} ran 95% SET)
+          values: {length: 80}
+    - name: mix-p16
+      config:
+        <<: *mix
+        connection: {connections: 96, pipeline_depth: 16}
+    - name: big-4k
+      config:
+        <<: *mix
+        workload:
+          <<: *wl
+          keyspace: {length: 16, count: 500000, distribution: uniform}
+          values: {length: 4096}

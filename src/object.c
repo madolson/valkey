@@ -784,7 +784,16 @@ void decrRefCount(robj *o) {
             default: serverPanic("Unknown object type"); break;
             }
         }
-        zfree(o);
+        if (o->hasembval) {
+            /* The embedded value's sds alloc field covers the allocation up
+             * to its end, so the size is known without asking the allocator. */
+            const_sds val = objectGetVal(o);
+            size_t size = (size_t)(val - (char *)o) + sdsalloc(val) + 1;
+            debugServerAssert(size == zmalloc_usable_size(o));
+            zfree_with_size(o, size);
+        } else {
+            zfree(o);
+        }
     } else {
         if (objectGetRefcount(o) <= 0) serverPanic("decrRefCount against refcount <= 0");
         if (objectGetRefcount(o) != OBJ_SHARED_REFCOUNT) o->refcount--;

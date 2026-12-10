@@ -1,0 +1,74 @@
+# Profiling copy of pv-cc-80-sfks.yaml: mix-p16 and mix50-p16 only (merge keys resolved).
+name: pv-cc-80-sfks-prof
+topology:
+  ttl_hours: 3
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:
+      type: c7i.4xlarge
+    loadgen:
+      type: c7i.8xlarge
+build:
+  variants:
+    base:
+      valkey:
+        repo: https://github.com/valkey-io/valkey.git
+        ref: unstable
+    cand:
+      valkey:
+        repo: https://github.com/valkey-io/valkey.git
+        ref: unstable
+  packages:
+    server:
+    - perf
+benchmark:
+  name: cc
+  tool: cachecannon
+  warmup_s: 5
+  duration_s: 30
+  repetitions: 1
+  server:
+    cpus: 0-7
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  workloads:
+  - name: mix-p16
+    config:
+      general: &id001
+        threads: 16
+      connection:
+        connections: 96
+        pipeline_depth: 16
+      workload:
+        prefill: true
+        prefill_timeout: 900s
+        keyspace: &id002
+          length: 16
+          count: 12500000
+          distribution: uniform
+        commands:
+          get: 83
+          set: 17
+        values: &id003
+          length: 80
+  - name: mix50-p16
+    config:
+      general: *id001
+      connection:
+        connections: 96
+        pipeline_depth: 16
+      workload:
+        prefill: true
+        prefill_timeout: 900s
+        keyspace: *id002
+        commands:
+          get: 50
+          set: 50
+        values: *id003
