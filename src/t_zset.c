@@ -1685,7 +1685,13 @@ static int zuiNext(zsetopsrc *op, zsetopval *val) {
 
     zuiDiscardDirtyValue(val);
 
-    memset(val, 0, sizeof(zsetopval));
+    /* Clear every field but _buf, which is only read through ele. */
+    val->flags = 0;
+    val->ele = NULL;
+    val->estr = NULL;
+    val->elen = 0;
+    val->ell = 0;
+    val->score = 0;
 
     if (op->type == OBJ_SET) {
         iterset *it = &op->iter.set;
