@@ -15,8 +15,11 @@ extern "C" {
 #undef min
 #undef max
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <string>
+#include <vector>
 
 
 /* ---- C-style test helpers ---- */
@@ -3020,6 +3023,46 @@ TEST_F(OrderedIndexTest, SortAndBulkLoadMatchesInsert) {
         }
         ASSERT_EQ(orderedIndexNext(&a), nullptr);
         orderedIndexFree(ref);
+        orderedIndexFree(oi);
+        oi = orderedIndexCreate();
+    }
+}
+
+/* Runs of equal scores of every length around the insertion sort cutoff (16),
+ * in random order, so both the short-run and the qsort path are checked. */
+TEST_F(OrderedIndexTest, SortShortAndLongTiedRuns) {
+    const size_t lens[] = {1, 2, 3, 7, 15, 16, 17, 40, 200};
+    unsigned int seed = 63;
+    for (int round = 0; round < 20; round++) {
+        std::vector<std::pair<double, std::string>> ref;
+        for (int r = 0; r < 50; r++) {
+            size_t len = lens[rand_r(&seed) % (sizeof(lens) / sizeof(lens[0]))];
+            double score = (double)(rand_r(&seed) % 1000) - 500;
+            for (size_t k = 0; k < len; k++) ref.emplace_back(score, "e" + std::to_string(ref.size()) + "x" + std::to_string(rand_r(&seed)));
+        }
+        std::sort(ref.begin(), ref.end());
+        ref.erase(std::unique(ref.begin(), ref.end()), ref.end());
+        size_t n = ref.size();
+        std::vector<size_t> order(n);
+        for (size_t i = 0; i < n; i++) order[i] = i;
+        for (size_t i = n; i > 1; i--) std::swap(order[i - 1], order[rand_r(&seed) % i]);
+        OrderedIndexItem **items = (OrderedIndexItem **)zmalloc(sizeof(*items) * n);
+        for (size_t i = 0; i < n; i++) {
+            const auto &p = ref[order[i]];
+            items[i] = orderedIndexItemCreate(p.first, p.second.data(), p.second.size());
+        }
+        orderedIndexSortItems(items, n);
+        for (size_t i = 0; i < n; i++) {
+            const char *e;
+            size_t l;
+            orderedIndexItemGetElement(items[i], &e, &l);
+            ASSERT_EQ(orderedIndexItemGetScore(items[i]), ref[i].first) << "round " << round << " i " << i;
+            ASSERT_EQ(std::string(e, l), ref[i].second) << "round " << round << " i " << i;
+        }
+        orderedIndexBulkLoad(oi, items, n);
+        zfree(items);
+        VERIFY_INTEGRITY(oi);
+        ASSERT_EQ(orderedIndexLength(oi), n);
         orderedIndexFree(oi);
         oi = orderedIndexCreate();
     }

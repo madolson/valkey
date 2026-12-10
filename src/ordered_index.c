@@ -181,10 +181,20 @@ void orderedIndexSortItems(OrderedIndexItem **items, size_t count) {
         dst = tmp;
     }
 
-    /* Order runs of equal scores by element. */
+    /* Order runs of equal scores by element. Most runs are short, where an
+     * insertion sort beats qsort's setup. */
     for (size_t i = 0, j; i < count; i = j) {
         for (j = i + 1; j < count && src[j].score == src[i].score; j++);
-        if (j - i > 1) qsort(src + i, j - i, sizeof(*src), sortEntryCompare);
+        if (j - i >= 16) {
+            qsort(src + i, j - i, sizeof(*src), sortEntryCompare);
+            continue;
+        }
+        for (size_t k = i + 1; k < j; k++) {
+            sortEntry e = src[k];
+            size_t m = k;
+            for (; m > i && sdscmp(src[m - 1].item, e.item) > 0; m--) src[m] = src[m - 1];
+            src[m] = e;
+        }
     }
     for (size_t i = 0; i < count; i++) items[i] = (OrderedIndexItem *)src[i].item;
     zfree(buf);
