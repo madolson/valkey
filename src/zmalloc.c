@@ -174,7 +174,7 @@ void *extend_to_usable(void *ptr, size_t size) {
     return ptr;
 }
 
-/* Usable size of 'ptr', just returned by malloc or calloc for 'size' bytes.
+/* Usable size of 'ptr', just returned by malloc, calloc or realloc for 'size' bytes.
  * jemalloc rounds every request up to its size class, so nallocx gives the
  * same answer as malloc_usable_size without the allocator's metadata lookup
  * on 'ptr'. Build with -DDEBUG_ZMALLOC_USABLE to check that they agree. */
@@ -409,7 +409,7 @@ static inline void *ztryrealloc_usable_internal(void *ptr, size_t size, size_t *
     }
 
     update_zmalloc_stat_free(oldsize);
-    size = zmalloc_size(newptr);
+    size = zmalloc_new_size(newptr, size);
     update_zmalloc_stat_alloc(size);
     if (usable) *usable = size;
     return newptr;
