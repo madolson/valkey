@@ -1,0 +1,56 @@
+# harness-layout-control (HYPOTHESES.md row 57). Four variants of #277 head (6b4cbd81), one run:
+#   a  = base, plain build
+#   ap = base + 71ba11b3 (200 B unused padding function in adlist.c), plain build
+#   b  = base, built with SERVER_CFLAGS/SERVER_LDFLAGS -falign-functions=64 -falign-loops=32
+#   bp = ap, same aligned flags
+# Fill fill_lc.py: fill_zr.py sets + zsets plus fill_dt.py hashes. Workloads copied from pv-dt
+# (smembers, hgetall), pv-dt-scc (sdiff) and pv-zs (zunion2). Topology, server config, durations
+# and client shape as pv-dt. ttl 4 h: 11 rounds x 4 variants (~15 min a round) does not fit 3 h.
+name: pv-lc
+topology:
+  ttl_hours: 4
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+    loadgen: {type: c7i.8xlarge}
+build:
+  variants:
+    a:  {valkey: {repo: https://github.com/madolson/valkey.git, ref: 6b4cbd814caf9edc6b5ec5c61160c270412ecda3}}
+    ap: {valkey: {repo: https://github.com/madolson/valkey.git, ref: 71ba11b32f8d2c8fe69fae9b3417ddd93e05340a}}
+    b:  {valkey: {repo: https://github.com/madolson/valkey.git, ref: 6b4cbd814caf9edc6b5ec5c61160c270412ecda3,
+                  make: "'SERVER_CFLAGS=-falign-functions=64 -falign-loops=32' 'SERVER_LDFLAGS=-falign-functions=64 -falign-loops=32'"}}
+    bp: {valkey: {repo: https://github.com/madolson/valkey.git, ref: 71ba11b32f8d2c8fe69fae9b3417ddd93e05340a,
+                  make: "'SERVER_CFLAGS=-falign-functions=64 -falign-loops=32' 'SERVER_LDFLAGS=-falign-functions=64 -falign-loops=32'"}}
+  packages:
+    server: [perf]
+benchmark:
+  name: lc
+  tool: valkey-benchmark
+  warmup_s: 5
+  duration_s: 30
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  prepare:
+    - name: fill-lc
+      tool: custom
+      script: fill_lc.py
+      timeout_s: 1200
+  workloads:
+    - name: smembers
+      args: [-c, 50, --threads, 4, -P, 1, -r, 4000, SMEMBERS, "s:__rand_int__"]
+    - name: sdiff
+      args: [-c, 50, --threads, 4, -P, 1, -r, 4000, SDIFF, "s:__rand_int__", "s:__rand_int__"]
+    - name: zunion2
+      args: [-c, 50, --threads, 4, -P, 1, -r, 10000, ZUNION, "2", "z:__rand_int__", "z:__rand_int__"]
+    - name: hgetall
+      args: [-c, 50, --threads, 4, -P, 1, -r, 10000, HGETALL, "h:__rand_int__"]
