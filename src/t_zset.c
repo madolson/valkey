@@ -2234,9 +2234,11 @@ static void zunionInterDiffGenericCommand(client *c, robj *dstkey, int numkeysIn
          * the other. We wait to create the ordered index until scores/ordering
          * are finalized. */
         if (setnum) {
-            /* Our union is at least as large as the largest set.
-             * Resize the dictionary ASAP to avoid useless rehashing. */
-            hashtableExpand(dstzset->ht, zuiLength(&src[setnum - 1]));
+            /* Our union is at most as large as the sum of the sets.
+             * Resize the dictionary ASAP to avoid rehashing while we insert. */
+            unsigned long total = 0;
+            for (i = 0; i < setnum; i++) total += zuiLength(&src[i]);
+            hashtableExpand(dstzset->ht, total);
         }
         for (i = 0; i < setnum; i++) {
             if (zuiLength(&src[i]) == 0) continue;
@@ -2282,16 +2284,20 @@ static void zunionInterDiffGenericCommand(client *c, robj *dstkey, int numkeysIn
             zuiClearIterator(&src[i]);
         }
 
-        /* Step 2: Insert all detached items into the ordered index */
-        hashtableIterator iter;
-        hashtableInitIterator(&iter, dstzset->ht, 0);
-
-        void *next;
-        while (hashtableNext(&iter, &next)) {
-            OrderedIndexItem *node = next;
-            orderedIndexInsertItem(dstzset->oi, node);
+        /* Step 2: Sort the detached items and bulk-load the ordered index */
+        size_t count = hashtableSize(dstzset->ht);
+        if (count) {
+            OrderedIndexItem **items = zmalloc(count * sizeof(*items));
+            hashtableIterator iter;
+            hashtableInitIterator(&iter, dstzset->ht, 0);
+            void *next;
+            size_t n = 0;
+            while (hashtableNext(&iter, &next)) items[n++] = next;
+            hashtableCleanupIterator(&iter);
+            orderedIndexSortItems(items, count);
+            orderedIndexBulkLoad(dstzset->oi, items, count);
+            zfree(items);
         }
-        hashtableCleanupIterator(&iter);
     } else if (op == SET_OP_DIFF) {
         zdiff(src, setnum, dstzset, &maxelelen, &totelelen);
     } else {
@@ -2554,6 +2560,9 @@ static void zrangeResultHandlerDestinationKeySet(zrange_result_handler *handler,
     handler->dstkey = dstkey;
 }
 
+/* How many items ahead the BTREE range replies prefetch. */
+#define ZSET_RANGE_PREFETCH_DISTANCE 16
+
 /* This command implements ZRANGE, ZREVRANGE. */
 void genericZrangebyrankCommand(zrange_result_handler *handler,
                                 robj *zobj,
@@ -2635,7 +2644,12 @@ void genericZrangebyrankCommand(zrange_result_handler *handler,
             if (start > 0) orderedIndexSeekToIndex(&iter, (unsigned long)start);
         }
 
+        /* Each item is its own allocation: keep ZSET_RANGE_PREFETCH_DISTANCE
+         * items in flight ahead of the reply. */
+        orderedIndexPrefetchAhead(&iter, 0, min(rangelen, ZSET_RANGE_PREFETCH_DISTANCE), reverse);
         while (rangelen--) {
+            if (rangelen >= ZSET_RANGE_PREFETCH_DISTANCE)
+                orderedIndexPrefetchAhead(&iter, ZSET_RANGE_PREFETCH_DISTANCE, 1, reverse);
             ln = reverse ? orderedIndexPrev(&iter) : orderedIndexNext(&iter);
             serverAssertWithInfo(c, zobj, ln != NULL);
             const char *ele_ptr;
@@ -2751,7 +2765,11 @@ void genericZrangebyscoreCommand(zrange_result_handler *handler,
         /* Seek to position within score range */
         orderedIndexSeekToScoreRange(&iter, range->min, range->max, range->minex, range->maxex, reverse ? -offset - 1 : offset);
 
+        /* See genericZrangebyrankCommand. A negative limit means no limit. */
+        orderedIndexPrefetchAhead(&iter, 0, (limit >= 0 && limit < ZSET_RANGE_PREFETCH_DISTANCE) ? limit : ZSET_RANGE_PREFETCH_DISTANCE, reverse);
         while (limit--) {
+            if (limit < 0 || limit >= ZSET_RANGE_PREFETCH_DISTANCE)
+                orderedIndexPrefetchAhead(&iter, ZSET_RANGE_PREFETCH_DISTANCE, 1, reverse);
             ln = reverse ? orderedIndexPrev(&iter) : orderedIndexNext(&iter);
             if (ln == NULL) break;
             /* Abort when the node is no longer in range. */
@@ -2986,7 +3004,11 @@ void genericZrangebylexCommand(zrange_result_handler *handler,
         /* Seek to position within lex range */
         orderedIndexSeekToLexRange(&iter, range->min, range->max, range->minex, range->maxex, reverse ? -offset - 1 : offset);
 
+        /* See genericZrangebyrankCommand. A negative limit means no limit. */
+        orderedIndexPrefetchAhead(&iter, 0, (limit >= 0 && limit < ZSET_RANGE_PREFETCH_DISTANCE) ? limit : ZSET_RANGE_PREFETCH_DISTANCE, reverse);
         while (limit--) {
+            if (limit < 0 || limit >= ZSET_RANGE_PREFETCH_DISTANCE)
+                orderedIndexPrefetchAhead(&iter, ZSET_RANGE_PREFETCH_DISTANCE, 1, reverse);
             ln = reverse ? orderedIndexPrev(&iter) : orderedIndexNext(&iter);
             if (ln == NULL) break;
             /* Abort when the node is no longer in range. */
