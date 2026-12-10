@@ -2234,9 +2234,11 @@ static void zunionInterDiffGenericCommand(client *c, robj *dstkey, int numkeysIn
          * the other. We wait to create the ordered index until scores/ordering
          * are finalized. */
         if (setnum) {
-            /* Our union is at least as large as the largest set.
-             * Resize the dictionary ASAP to avoid useless rehashing. */
-            hashtableExpand(dstzset->ht, zuiLength(&src[setnum - 1]));
+            /* Our union is at most as large as the sum of the sets.
+             * Resize the dictionary ASAP to avoid rehashing while we insert. */
+            unsigned long total = 0;
+            for (i = 0; i < setnum; i++) total += zuiLength(&src[i]);
+            hashtableExpand(dstzset->ht, total);
         }
         for (i = 0; i < setnum; i++) {
             if (zuiLength(&src[i]) == 0) continue;
