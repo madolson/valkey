@@ -35,6 +35,13 @@
 #include "serverassert.h"
 #include "zmalloc.h"
 
+/* perf-valkey layout control (pv-only, never a PR): 200 bytes of unused code so that every
+ * function placed after this one moves. Never called. */
+void perfLayoutPad(void);
+__attribute__((noinline, used)) void perfLayoutPad(void) {
+    __asm__ volatile(".skip 200, 0x90");
+}
+
 /* Create a new list. The created list can be freed with
  * listRelease(), but private value of every node need to be freed
  * by the user before to call listRelease(), or by setting a free method using
