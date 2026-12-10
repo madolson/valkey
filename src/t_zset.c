@@ -1568,7 +1568,7 @@ typedef struct {
 /* Store value retrieved from the iterator. */
 typedef struct {
     int flags;
-    unsigned char _buf[32]; /* Private buffer. */
+    unsigned char _buf[64]; /* Holds ele when it fits, see zuiSdsFromValue. */
     sds ele;
     unsigned char *estr;
     unsigned int elen;
@@ -1674,6 +1674,9 @@ static unsigned long zuiLength(zsetopsrc *op) {
     }
 }
 
+/* How many items ahead the BTREE iterations prefetch. */
+#define ZSET_RANGE_PREFETCH_DISTANCE 16
+
 /* Check if the current value is valid. If so, store it in the passed structure
  * and move to the next element. If not valid, this means we have reached the
  * end of the structure and can abort. */
@@ -1727,6 +1730,10 @@ static int zuiNext(zsetopsrc *op, zsetopval *val) {
             /* Move to next element (going backwards, see zuiInitIterator). */
             zzlPrev(it->zl.zl, &it->zl.eptr, &it->zl.sptr);
         } else if (op->encoding == OBJ_ENCODING_BTREE) {
+            /* Each item is its own allocation: keep ZSET_RANGE_PREFETCH_DISTANCE
+             * items in flight ahead of the one returned. */
+            if (it->sl.node == NULL) orderedIndexPrefetchAhead(&it->sl.iter, 0, ZSET_RANGE_PREFETCH_DISTANCE, true);
+            orderedIndexPrefetchAhead(&it->sl.iter, ZSET_RANGE_PREFETCH_DISTANCE, 1, true);
             it->sl.node = orderedIndexPrev(&it->sl.iter);
             if (it->sl.node == NULL) return 0;
             const char *val_ele_ptr;
@@ -1744,14 +1751,25 @@ static int zuiNext(zsetopsrc *op, zsetopval *val) {
     return 1;
 }
 
+/* Returns the value as an sds owned by val, valid until the next zuiNext.
+ * Short values are written into val's private buffer, so there is no
+ * allocation. */
 static sds zuiSdsFromValue(zsetopval *val) {
     if (val->ele == NULL) {
-        if (val->estr != NULL) {
-            val->ele = sdsnewlen((char *)val->estr, val->elen);
-        } else {
-            val->ele = sdsfromlonglong(val->ell);
+        char llbuf[LONG_STR_SIZE];
+        const char *str = (char *)val->estr;
+        size_t len = val->elen;
+        if (str == NULL) {
+            len = ll2string(llbuf, sizeof(llbuf), val->ell);
+            str = llbuf;
         }
-        val->flags |= OPVAL_DIRTY_SDS;
+        char type = sdsReqType(len);
+        if (sdsReqSize(len, type) <= sizeof(val->_buf)) {
+            val->ele = sdswrite((char *)val->_buf, sizeof(val->_buf), type, str, len);
+        } else {
+            val->ele = sdsnewlen(str, len);
+            val->flags |= OPVAL_DIRTY_SDS;
+        }
     }
     return val->ele;
 }
@@ -1818,6 +1836,47 @@ static int zuiFind(zsetopsrc *op, zsetopval *val, double *score) {
     } else {
         serverPanic("Unsupported type");
     }
+}
+
+#define ZINTER_FIND_BATCH_SIZE 16
+static_assert(ZINTER_FIND_BATCH_SIZE <= HASHTABLE_FIND_BATCH_MAX_SIZE,
+              "ZINTER batch size exceeds hashtable batch lookup limit");
+
+/* Like zuiFind, for the values in vals[] whose bit is set in 'mask'. Returns
+ * the mask of the values found and stores their scores in scores[]. Values of
+ * a BTREE zset are looked up with one batched hashtable lookup. */
+static uint32_t zuiFindBatch(zsetopsrc *op, zsetopval *vals, uint32_t mask, double *scores) {
+    if (op->subject == NULL) return 0;
+    if (op->type != OBJ_ZSET || op->encoding != OBJ_ENCODING_BTREE) {
+        uint32_t found = 0;
+        for (int i = 0; i < ZINTER_FIND_BATCH_SIZE; i++) {
+            if (((mask >> i) & 1) && zuiFind(op, &vals[i], &scores[i])) found |= (uint32_t)1 << i;
+        }
+        return found;
+    }
+
+    zset *zs = objectGetVal(op->subject);
+    const void *keys[ZINTER_FIND_BATCH_SIZE];
+    void *found_entries[ZINTER_FIND_BATCH_SIZE];
+    int idx[ZINTER_FIND_BATCH_SIZE];
+    int n = 0;
+    for (int i = 0; i < ZINTER_FIND_BATCH_SIZE; i++) {
+        if (!((mask >> i) & 1)) continue;
+        sds ele = zuiSdsFromValue(&vals[i]);
+        zsetMarkLookupKey(ele);
+        keys[n] = ele;
+        idx[n++] = i;
+    }
+    uint32_t result = hashtableFindBatch(zs->ht, n, keys, found_entries);
+    uint32_t found = 0;
+    for (int k = 0; k < n; k++) {
+        zsetUnmarkLookupKey((sds)keys[k]);
+        if ((result >> k) & 1) {
+            scores[idx[k]] = orderedIndexItemGetScore(found_entries[k]);
+            found |= (uint32_t)1 << idx[k];
+        }
+    }
+    return found;
 }
 
 static int zuiCompareByCardinality(const void *s1, const void *s2) {
@@ -1916,12 +1975,11 @@ static void zdiffAlgorithm1(zsetopsrc *src, long setnum, zset *dstzset, size_t *
         }
 
         if (!exists) {
-            tmp = zuiNewSdsFromValue(&zval);
+            tmp = zuiSdsFromValue(&zval);
             znode = orderedIndexInsert(dstzset->oi, zval.score, tmp, sdslen(tmp));
             hashtableAdd(dstzset->ht, znode);
             if (sdslen(tmp) > *maxelelen) *maxelelen = sdslen(tmp);
             (*totelelen) += sdslen(tmp);
-            sdsfree(tmp);
         }
     }
     zuiClearIterator(&src[0]);
@@ -1958,9 +2016,8 @@ static void zdiffAlgorithm2(zsetopsrc *src, long setnum, zset *dstzset, size_t *
         zuiInitIterator(&src[j]);
         while (zuiNext(&src[j], &zval)) {
             if (j == 0) {
-                tmp = zuiNewSdsFromValue(&zval);
+                tmp = zuiSdsFromValue(&zval);
                 znode = orderedIndexInsert(dstzset->oi, zval.score, tmp, sdslen(tmp));
-                sdsfree(tmp);
                 hashtableAdd(dstzset->ht, znode);
                 cardinality++;
             } else {
@@ -2183,50 +2240,60 @@ static void zunionInterDiffGenericCommand(client *c, robj *dstkey, int numkeysIn
         if (zuiLength(&src[0]) > 0) {
             /* Precondition: as src[0] is non-empty and the inputs are ordered
              * by size, all src[i > 0] are non-empty too. */
+            /* Take the members of src[0] in batches so the lookups into
+             * each other input can be batched too. */
+            zsetopval vals[ZINTER_FIND_BATCH_SIZE];
+            double scores[ZINTER_FIND_BATCH_SIZE], values[ZINTER_FIND_BATCH_SIZE];
+            int count, done = 0;
+            memset(vals, 0, sizeof(vals));
             zuiInitIterator(&src[0]);
-            while (zuiNext(&src[0], &zval)) {
-                double score, value;
+            do {
+                for (count = 0; count < ZINTER_FIND_BATCH_SIZE; count++) {
+                    if (!zuiNext(&src[0], &vals[count])) break;
+                    scores[count] = src[0].weight * vals[count].score;
+                    if (isnan(scores[count])) scores[count] = 0;
+                }
+                uint32_t mask = count ? ((uint32_t)1 << (count - 1) << 1) - 1 : 0;
 
-                score = src[0].weight * zval.score;
-                if (isnan(score)) score = 0;
-
-                for (j = 1; j < setnum; j++) {
+                for (j = 1; j < setnum && mask; j++) {
                     /* It is not safe to access the zset we are
                      * iterating, so explicitly check for equal object. */
                     if (src[j].subject == src[0].subject) {
-                        value = zval.score * src[j].weight;
+                        for (i = 0; i < count; i++) values[i] = vals[i].score;
+                    } else {
+                        mask = zuiFindBatch(&src[j], vals, mask, values);
+                    }
+                    for (i = 0; i < count; i++) {
+                        if (!((mask >> i) & 1)) continue;
+                        double value = values[i] * src[j].weight;
                         /* As for the first input and in the union case, a NaN
                          * weighted score (0*inf) counts as 0. */
                         if (isnan(value)) value = 0;
-                        zunionInterAggregate(&score, value, aggregate);
-                    } else if (zuiFind(&src[j], &zval, &value)) {
-                        value *= src[j].weight;
-                        if (isnan(value)) value = 0;
-                        zunionInterAggregate(&score, value, aggregate);
-                    } else {
-                        break;
+                        zunionInterAggregate(&scores[i], value, aggregate);
                     }
                 }
 
                 /* Only continue when present in every input. */
-                if (j == setnum && cardinality_only) {
-                    cardinality++;
+                for (i = 0; i < count && mask; i++) {
+                    if (!((mask >> i) & 1)) continue;
+                    if (cardinality_only) {
+                        cardinality++;
 
-                    /* We stop the searching after reaching the limit. */
-                    if (limit && cardinality >= (unsigned long)limit) {
-                        /* Cleanup before we break the zuiNext loop. */
-                        zuiDiscardDirtyValue(&zval);
-                        break;
+                        /* We stop the searching after reaching the limit. */
+                        if (limit && cardinality >= (unsigned long)limit) {
+                            done = 1;
+                            break;
+                        }
+                    } else {
+                        tmp = zuiSdsFromValue(&vals[i]);
+                        OrderedIndexItem *znode = orderedIndexInsert(dstzset->oi, scores[i], tmp, sdslen(tmp));
+                        hashtableAdd(dstzset->ht, znode);
+                        totelelen += sdslen(tmp);
+                        if (sdslen(tmp) > maxelelen) maxelelen = sdslen(tmp);
                     }
-                } else if (j == setnum) {
-                    tmp = zuiNewSdsFromValue(&zval);
-                    OrderedIndexItem *znode = orderedIndexInsert(dstzset->oi, score, tmp, sdslen(tmp));
-                    hashtableAdd(dstzset->ht, znode);
-                    totelelen += sdslen(tmp);
-                    if (sdslen(tmp) > maxelelen) maxelelen = sdslen(tmp);
-                    sdsfree(tmp);
                 }
-            }
+            } while (!done && count == ZINTER_FIND_BATCH_SIZE);
+            for (i = 0; i < ZINTER_FIND_BATCH_SIZE; i++) zuiDiscardDirtyValue(&vals[i]);
             zuiClearIterator(&src[0]);
         }
     } else if (op == SET_OP_UNION) {
@@ -2256,9 +2323,7 @@ static void zunionInterDiffGenericCommand(client *c, robj *dstkey, int numkeysIn
                 int is_new = hashtableFindPositionForInsert(dstzset->ht, sdsval, &position, &existing);
                 zsetUnmarkLookupKey(sdsval);
                 if (is_new) {
-                    sds tmp_ele = zuiNewSdsFromValue(&zval);
-                    OrderedIndexItem *new_node = orderedIndexItemCreate(score, tmp_ele, sdslen(tmp_ele));
-                    sdsfree(tmp_ele);
+                    OrderedIndexItem *new_node = orderedIndexItemCreate(score, sdsval, sdslen(sdsval));
                     hashtableInsertAtPosition(dstzset->ht, new_node, &position);
                     /* Remember the longest single element encountered,
                      * to understand if it's possible to convert to listpack
@@ -2282,16 +2347,20 @@ static void zunionInterDiffGenericCommand(client *c, robj *dstkey, int numkeysIn
             zuiClearIterator(&src[i]);
         }
 
-        /* Step 2: Insert all detached items into the ordered index */
-        hashtableIterator iter;
-        hashtableInitIterator(&iter, dstzset->ht, 0);
-
-        void *next;
-        while (hashtableNext(&iter, &next)) {
-            OrderedIndexItem *node = next;
-            orderedIndexInsertItem(dstzset->oi, node);
+        /* Step 2: Sort the detached items and bulk-load the ordered index */
+        size_t count = hashtableSize(dstzset->ht);
+        if (count) {
+            OrderedIndexItem **items = zmalloc(count * sizeof(*items));
+            hashtableIterator iter;
+            hashtableInitIterator(&iter, dstzset->ht, 0);
+            void *next;
+            size_t n = 0;
+            while (hashtableNext(&iter, &next)) items[n++] = next;
+            hashtableCleanupIterator(&iter);
+            orderedIndexSortItems(items, count);
+            orderedIndexBulkLoad(dstzset->oi, items, count);
+            zfree(items);
         }
-        hashtableCleanupIterator(&iter);
     } else if (op == SET_OP_DIFF) {
         zdiff(src, setnum, dstzset, &maxelelen, &totelelen);
     } else {
@@ -2331,7 +2400,13 @@ static void zunionInterDiffGenericCommand(client *c, robj *dstkey, int numkeysIn
             addReplyArrayLen(c, length);
 
         OrderedIndexItem *zn;
-        while ((zn = orderedIndexNext(&iter)) != NULL) {
+        unsigned long left = length;
+        orderedIndexPrefetchAhead(&iter, 0, min(length, ZSET_RANGE_PREFETCH_DISTANCE), false);
+        while (left--) {
+            if (left >= ZSET_RANGE_PREFETCH_DISTANCE)
+                orderedIndexPrefetchAhead(&iter, ZSET_RANGE_PREFETCH_DISTANCE, 1, false);
+            zn = orderedIndexNext(&iter);
+            serverAssert(zn != NULL);
             if (withscores && c->resp > 2) addReplyArrayLen(c, 2);
             const char *ele_ptr;
             size_t ele_len;
@@ -2635,7 +2710,12 @@ void genericZrangebyrankCommand(zrange_result_handler *handler,
             if (start > 0) orderedIndexSeekToIndex(&iter, (unsigned long)start);
         }
 
+        /* Each item is its own allocation: keep ZSET_RANGE_PREFETCH_DISTANCE
+         * items in flight ahead of the reply. */
+        orderedIndexPrefetchAhead(&iter, 0, min(rangelen, ZSET_RANGE_PREFETCH_DISTANCE), reverse);
         while (rangelen--) {
+            if (rangelen >= ZSET_RANGE_PREFETCH_DISTANCE)
+                orderedIndexPrefetchAhead(&iter, ZSET_RANGE_PREFETCH_DISTANCE, 1, reverse);
             ln = reverse ? orderedIndexPrev(&iter) : orderedIndexNext(&iter);
             serverAssertWithInfo(c, zobj, ln != NULL);
             const char *ele_ptr;
@@ -2751,7 +2831,11 @@ void genericZrangebyscoreCommand(zrange_result_handler *handler,
         /* Seek to position within score range */
         orderedIndexSeekToScoreRange(&iter, range->min, range->max, range->minex, range->maxex, reverse ? -offset - 1 : offset);
 
+        /* See genericZrangebyrankCommand. A negative limit means no limit. */
+        orderedIndexPrefetchAhead(&iter, 0, (limit >= 0 && limit < ZSET_RANGE_PREFETCH_DISTANCE) ? limit : ZSET_RANGE_PREFETCH_DISTANCE, reverse);
         while (limit--) {
+            if (limit < 0 || limit >= ZSET_RANGE_PREFETCH_DISTANCE)
+                orderedIndexPrefetchAhead(&iter, ZSET_RANGE_PREFETCH_DISTANCE, 1, reverse);
             ln = reverse ? orderedIndexPrev(&iter) : orderedIndexNext(&iter);
             if (ln == NULL) break;
             /* Abort when the node is no longer in range. */
@@ -2986,7 +3070,11 @@ void genericZrangebylexCommand(zrange_result_handler *handler,
         /* Seek to position within lex range */
         orderedIndexSeekToLexRange(&iter, range->min, range->max, range->minex, range->maxex, reverse ? -offset - 1 : offset);
 
+        /* See genericZrangebyrankCommand. A negative limit means no limit. */
+        orderedIndexPrefetchAhead(&iter, 0, (limit >= 0 && limit < ZSET_RANGE_PREFETCH_DISTANCE) ? limit : ZSET_RANGE_PREFETCH_DISTANCE, reverse);
         while (limit--) {
+            if (limit < 0 || limit >= ZSET_RANGE_PREFETCH_DISTANCE)
+                orderedIndexPrefetchAhead(&iter, ZSET_RANGE_PREFETCH_DISTANCE, 1, reverse);
             ln = reverse ? orderedIndexPrev(&iter) : orderedIndexNext(&iter);
             if (ln == NULL) break;
             /* Abort when the node is no longer in range. */
