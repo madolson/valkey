@@ -610,7 +610,6 @@ start_server {tags {"tls"}} {
             try {
                 r CONFIG SET tls-ca-cert-file $temp_ca
                 r CONFIG SET tls-auto-reload-interval 1
-                after 1100
 
                 # Keep the first certificate and append another one, as a CA bundle
                 # gets a new root ahead of a rotation.
