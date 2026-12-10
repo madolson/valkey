@@ -1,0 +1,400 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 14K of event 'cycles'
+# Event count (approx.): 107566753447
+#
+# Overhead  Command          Shared Object      Symbol                                                   
+# ........  ...............  .................  .........................................................
+#
+    30.83%  valkey-server    valkey-server      [.] hashtableFindBatch
+            |          
+            |--24.05%--hashtableIncrementalFindStep (inlined)
+            |          hashtableFindBatch
+            |          zuiFindBatch (inlined)
+            |          zunionInterDiffGenericCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--2.32%--hashtableFindBatch
+            |          zuiFindBatch (inlined)
+            |          zunionInterDiffGenericCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.82%--isPositionFilled (inlined)
+            |          hashtableIncrementalFindStep (inlined)
+            |          hashtableFindBatch
+            |          zuiFindBatch (inlined)
+            |          zunionInterDiffGenericCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.59%--getChildBucket (inlined)
+            |          hashtableIncrementalFindStep (inlined)
+            |          hashtableFindBatch
+            |          zuiFindBatch (inlined)
+            |          zunionInterDiffGenericCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.55%--hashtableIncrementalFindGetResult (inlined)
+            |          hashtableFindBatch
+            |          zuiFindBatch (inlined)
+            |          zunionInterDiffGenericCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+             --0.53%--hashKey (inlined)
+                       hashtableIncrementalFindInit (inlined)
+                       hashtableIncrementalFindInit (inlined)
+                       hashtableFindBatch
+                       zuiFindBatch (inlined)
+                       zunionInterDiffGenericCommand
+                       call (inlined)
+                       processCommand
+                       processCommandAndResetClient
+                       processInputBuffer
+                       readQueryFromClient
+                       callHandler (inlined)
+                       connSocketEventHandler (inlined)
+                       aeFireFileEvent (inlined)
+                       aeProcessEvents (inlined)
+                       aeMain
+                       main
+                       __libc_start_call_main
+                       __libc_start_main_alias_2 (inlined)
+                       _start
+     8.76%  valkey-server    valkey-server      [.] fbtreePrefetchAhead
+            |
+            ---fbtreePrefetchAhead
+               orderedIndexPrefetchAhead (inlined)
+               zuiNext (inlined)
+               zunionInterDiffGenericCommand
+               call (inlined)
+               processCommand
+               processCommandAndResetClient
+               processInputBuffer
+               readQueryFromClient
+               callHandler (inlined)
+               connSocketEventHandler (inlined)
+               aeFireFileEvent (inlined)
+               aeProcessEvents (inlined)
+               aeMain
+               main
+               __libc_start_call_main
+               __libc_start_main_alias_2 (inlined)
+               _start
+     8.62%  valkey-server    valkey-server      [.] siphash
+            |
+            ---siphash
+               hashKey (inlined)
+               |          
+                --8.61%--hashtableIncrementalFindInit (inlined)
+                          hashtableIncrementalFindInit (inlined)
+                          |          
+                           --8.60%--hashtableFindBatch
+                                     zuiFindBatch (inlined)
+                                     zunionInterDiffGenericCommand
+                                     call (inlined)
+                                     processCommand
+                                     processCommandAndResetClient
+                                     processInputBuffer
+                                     readQueryFromClient
+                                     callHandler (inlined)
+                                     connSocketEventHandler (inlined)
+                                     aeFireFileEvent (inlined)
+                                     aeProcessEvents (inlined)
+                                     aeMain
+                                     main
+                                     __libc_start_call_main
+                                     __libc_start_main_alias_2 (inlined)
+                                     _start
+     7.02%  valkey-server    libc.so.6          [.] __memmove_avx512_unaligned_erms
+            |
+            ---__memmove_avx512_unaligned_erms
+               |          
+                --7.00%--sdswrite
+                          _sdsnewlen.constprop.0
+                          sdsnewlen (inlined)
+                          zuiSdsFromValue (inlined)
+                          zuiFindBatch (inlined)
+                          zunionInterDiffGenericCommand
+                          call (inlined)
+                          processCommand
+                          processCommandAndResetClient
+                          processInputBuffer
+                          readQueryFromClient
+                          callHandler (inlined)
+                          connSocketEventHandler (inlined)
+                          aeFireFileEvent (inlined)
+                          aeProcessEvents (inlined)
+                          aeMain
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     5.51%  valkey-server    valkey-server      [.] je_malloc_usable_size
+            |          
+            |--1.89%--je_malloc_usable_size
+            |          |          
+            |          |--1.28%--ztrymalloc_usable_internal (inlined)
+            |          |          |          
+            |          |           --1.26%--zmalloc_usable
+            |          |                     |          
+            |          |                      --1.24%--_sdsnewlen.constprop.0
+            |          |                                sdsnewlen (inlined)
+            |          |                                zuiSdsFromValue (inlined)
+            |          |                                zuiFindBatch (inlined)
+            |          |                                zunionInterDiffGenericCommand
+            |          |                                call (inlined)
+            |          |                                processCommand
+            |          |                                processCommandAndResetClient
+            |          |                                processInputBuffer
+            |          |                                readQueryFromClient
+            |          |                                callHandler (inlined)
+            |          |                                connSocketEventHandler (inlined)
+            |          |                                aeFireFileEvent (inlined)
+            |          |                                aeProcessEvents (inlined)
+            |          |                                aeMain
+            |          |                                main
+            |          |                                __libc_start_call_main
+            |          |                                __libc_start_main_alias_2 (inlined)
+            |          |                                _start
+            |          |          
+            |           --0.57%--sdsAllocSize (inlined)
+            |                     sdsAllocSize (inlined)
+            |                     sdsfree (inlined)
+            |                     zuiDiscardDirtyValue (inlined)
+            |                     zuiDiscardDirtyValue (inlined)
+            |                     |          
+            |                      --0.55%--zuiNext (inlined)
+            |                                zunionInterDiffGenericCommand
+            |                                call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processInputBuffer
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.14%--sz_index2size_lookup_impl (inlined)
+            |          sz_index2size_lookup (inlined)
+            |          sz_index2size (inlined)
+            |          arena_salloc (inlined)
+            |          isalloc (inlined)
+            |          je_malloc_usable_size_impl (inlined)
+            |          je_malloc_usable_size
+            |          |          
+            |           --0.96%--ztrymalloc_usable_internal (inlined)
+            |                     zmalloc_usable
+            |                     |          
+            |                      --0.94%--_sdsnewlen.constprop.0
+            |                                sdsnewlen (inlined)
+            |                                zuiSdsFromValue (inlined)
+            |                                zuiFindBatch (inlined)
+            |                                zunionInterDiffGenericCommand
+            |                                call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processInputBuffer
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--0.91%--rtree_leaf_elm_lookup (inlined)
+            |          rtree_metadata_read (inlined)
+            |          emap_alloc_ctx_lookup (inlined)
+            |          arena_salloc (inlined)
+            |          isalloc (inlined)
+            |          je_malloc_usable_size_impl (inlined)
+            |          je_malloc_usable_size
+            |          |          
+            |           --0.55%--ztrymalloc_usable_internal (inlined)
+            |                     zmalloc_usable
+            |                     _sdsnewlen.constprop.0
+            |                     sdsnewlen (inlined)
+            |                     zuiSdsFromValue (inlined)
+            |                     zuiFindBatch (inlined)
+            |                     zunionInterDiffGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--0.75%--tsd_fetch_impl (inlined)
+            |          tsdn_fetch (inlined)
+            |          je_malloc_usable_size_impl (inlined)
+            |          je_malloc_usable_size
+            |          
+             --0.68%--atomic_load_p (inlined)
+                       rtree_leaf_elm_bits_read (inlined)
+                       rtree_leaf_elm_read (inlined)
+                       rtree_metadata_read (inlined)
+                       emap_alloc_ctx_lookup (inlined)
+                       arena_salloc (inlined)
+                       isalloc (inlined)
+                       je_malloc_usable_size_impl (inlined)
+                       je_malloc_usable_size
+     4.50%  valkey-server    valkey-server      [.] je_sdallocx
+            |          
+            |--2.43%--free_fastpath (inlined)
+            |          je_sdallocx
+            |          |          
+            |           --2.39%--zuiDiscardDirtyValue (inlined)
+            |                     zuiDiscardDirtyValue (inlined)
+            |                     |          
+            |                      --2.33%--zuiNext (inlined)
+            |                                zunionInterDiffGenericCommand
+            |                                call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processInputBuffer
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+             --1.54%--cache_bin_dalloc_easy (inlined)
+                       free_fastpath (inlined)
+                       je_sdallocx
+                       |          
+                        --1.52%--zuiDiscardDirtyValue (inlined)
+                                  zuiDiscardDirtyValue (inlined)
+                                  |          
+                                   --1.45%--zuiNext (inlined)
+                                             zunionInterDiffGenericCommand
+                                             call (inlined)
+                                             processCommand
+                                             processCommandAndResetClient
+                                             processInputBuffer
+                                             readQueryFromClient
+                                             callHandler (inlined)
+                                             connSocketEventHandler (inlined)
+                                             aeFireFileEvent (inlined)
+                                             aeProcessEvents (inlined)
+                                             aeMain
+                                             main
+                                             __libc_start_call_main
+                                             __libc_start_main_alias_2 (inlined)
+                                             _start
+     3.91%  valkey-server    valkey-server      [.] orderedIndexItemGetScore
+            |          
+             --3.53%--unpackScore (inlined)
+                       orderedIndexItemGetScore
+                       zuiNext (inlined)
+                       zunionInterDiffGenericCommand
+                       call (inlined)
+                       processCommand
+                       processCommandAndResetClient
+                       processInputBuffer
+                       readQueryFromClient
+                       callHandler (inlined)
+                       connSocketEventHandler (inlined)
+                       aeFireFileEvent (inlined)
+                       aeProcessEvents (inlined)
+                       aeMain
+                       main
+                       __libc_start_call_main
+                       __libc_start_main_alias_2 (inlined)
+                       _start
+     3.42%  valkey-server    valkey-server      [.] zunionInterDiffGenericCommand
+            |          
+            |--1.39%--zunionInterDiffGenericCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
