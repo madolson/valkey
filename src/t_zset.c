@@ -2554,6 +2554,9 @@ static void zrangeResultHandlerDestinationKeySet(zrange_result_handler *handler,
     handler->dstkey = dstkey;
 }
 
+/* How many items ahead the BTREE range replies prefetch. */
+#define ZSET_RANGE_PREFETCH_DISTANCE 16
+
 /* This command implements ZRANGE, ZREVRANGE. */
 void genericZrangebyrankCommand(zrange_result_handler *handler,
                                 robj *zobj,
@@ -2635,7 +2638,12 @@ void genericZrangebyrankCommand(zrange_result_handler *handler,
             if (start > 0) orderedIndexSeekToIndex(&iter, (unsigned long)start);
         }
 
+        /* Each item is its own allocation: keep ZSET_RANGE_PREFETCH_DISTANCE
+         * items in flight ahead of the reply. */
+        orderedIndexPrefetchAhead(&iter, 0, min(rangelen, ZSET_RANGE_PREFETCH_DISTANCE), reverse);
         while (rangelen--) {
+            if (rangelen >= ZSET_RANGE_PREFETCH_DISTANCE)
+                orderedIndexPrefetchAhead(&iter, ZSET_RANGE_PREFETCH_DISTANCE, 1, reverse);
             ln = reverse ? orderedIndexPrev(&iter) : orderedIndexNext(&iter);
             serverAssertWithInfo(c, zobj, ln != NULL);
             const char *ele_ptr;
@@ -2751,7 +2759,11 @@ void genericZrangebyscoreCommand(zrange_result_handler *handler,
         /* Seek to position within score range */
         orderedIndexSeekToScoreRange(&iter, range->min, range->max, range->minex, range->maxex, reverse ? -offset - 1 : offset);
 
+        /* See genericZrangebyrankCommand. A negative limit means no limit. */
+        orderedIndexPrefetchAhead(&iter, 0, (limit >= 0 && limit < ZSET_RANGE_PREFETCH_DISTANCE) ? limit : ZSET_RANGE_PREFETCH_DISTANCE, reverse);
         while (limit--) {
+            if (limit < 0 || limit >= ZSET_RANGE_PREFETCH_DISTANCE)
+                orderedIndexPrefetchAhead(&iter, ZSET_RANGE_PREFETCH_DISTANCE, 1, reverse);
             ln = reverse ? orderedIndexPrev(&iter) : orderedIndexNext(&iter);
             if (ln == NULL) break;
             /* Abort when the node is no longer in range. */
@@ -2986,7 +2998,11 @@ void genericZrangebylexCommand(zrange_result_handler *handler,
         /* Seek to position within lex range */
         orderedIndexSeekToLexRange(&iter, range->min, range->max, range->minex, range->maxex, reverse ? -offset - 1 : offset);
 
+        /* See genericZrangebyrankCommand. A negative limit means no limit. */
+        orderedIndexPrefetchAhead(&iter, 0, (limit >= 0 && limit < ZSET_RANGE_PREFETCH_DISTANCE) ? limit : ZSET_RANGE_PREFETCH_DISTANCE, reverse);
         while (limit--) {
+            if (limit < 0 || limit >= ZSET_RANGE_PREFETCH_DISTANCE)
+                orderedIndexPrefetchAhead(&iter, ZSET_RANGE_PREFETCH_DISTANCE, 1, reverse);
             ln = reverse ? orderedIndexPrev(&iter) : orderedIndexNext(&iter);
             if (ln == NULL) break;
             /* Abort when the node is no longer in range. */

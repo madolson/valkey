@@ -188,6 +188,11 @@ OrderedIndexItem *orderedIndexNext(OrderedIndexIterator *iter);
 /* Advance iterator backward. Returns the previous item, or NULL at start. */
 OrderedIndexItem *orderedIndexPrev(OrderedIndexIterator *iter);
 
+/* Prefetch up to 'count' items, starting 'skip' positions past the one the
+ * next orderedIndexNext (orderedIndexPrev if 'reverse') call returns, without
+ * moving the iterator. */
+void orderedIndexPrefetchAhead(OrderedIndexIterator *iter, unsigned long skip, unsigned long count, bool reverse);
+
 /* Position the cursor before rank N (Java ListIterator semantics). After
  * seeking:
  * - next() returns the item at rank N (or NULL if N >= length).
