@@ -1,0 +1,956 @@
+    76.78%  valkey-server  
+            |          
+            |--15.06%--__memcmp_evex_movbe
+            |          |          
+            |           --14.99%--sdscmp
+            |                     rdbLoadObject
+            |                     restoreCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--3.64%--sz_index2size_lookup_impl (inlined)
+            |          |          
+            |           --3.51%--sz_index2size_lookup (inlined)
+            |                     sz_index2size (inlined)
+            |                     |          
+            |                      --3.45%--arena_salloc (inlined)
+            |                                isalloc (inlined)
+            |                                je_malloc_usable_size_impl (inlined)
+            |                                je_malloc_usable_size
+            |                                |          
+            |                                 --2.96%--ztrymalloc_usable_internal (inlined)
+            |                                           |          
+            |                                           |--2.30%--zmalloc_usable
+            |                                           |          |          
+            |                                           |           --2.27%--_sdsnewlen.constprop.0
+            |                                           |                     sdsnewlen (inlined)
+            |                                           |                     |          
+            |                                           |                      --2.27%--packScoreElement (inlined)
+            |                                           |                                orderedIndexItemCreate (inlined)
+            |                                           |                                rdbLoadObject
+            |                                           |                                restoreCommand
+            |                                           |                                call (inlined)
+            |                                           |                                processCommand
+            |                                           |                                processCommandAndResetClient
+            |                                           |                                processInputBuffer
+            |                                           |                                readQueryFromClient
+            |                                           |                                callHandler (inlined)
+            |                                           |                                connSocketEventHandler (inlined)
+            |                                           |                                aeFireFileEvent (inlined)
+            |                                           |                                aeProcessEvents (inlined)
+            |                                           |                                aeMain
+            |                                           |                                main
+            |                                           |                                __libc_start_call_main
+            |                                           |                                __libc_start_main_alias_2 (inlined)
+            |                                           |                                _start
+            |                                           |          
+            |                                            --0.64%--ztrymalloc_usable
+            |                                                      _sdsnewlen
+            |                                                      sdstrynewlen (inlined)
+            |                                                      rdbGenericLoadStringObject
+            |                                                      rdbLoadObject
+            |                                                      restoreCommand
+            |                                                      call (inlined)
+            |                                                      processCommand
+            |                                                      processCommandAndResetClient
+            |                                                      processInputBuffer
+            |                                                      readQueryFromClient
+            |                                                      callHandler (inlined)
+            |                                                      connSocketEventHandler (inlined)
+            |                                                      aeFireFileEvent (inlined)
+            |                                                      aeProcessEvents (inlined)
+            |                                                      aeMain
+            |                                                      main
+            |                                                      __libc_start_call_main
+            |                                                      __libc_start_main_alias_2 (inlined)
+            |                                                      _start
+            |          
+            |--3.51%--phn_link_get (inlined)
+            |          |          
+            |           --3.49%--phn_next_get (inlined)
+            |                     |          
+            |                      --3.47%--phn_merge_siblings (inlined)
+            |                                |          
+            |                                 --3.17%--ph_merge_children (inlined)
+            |                                           |          
+            |                                            --3.14%--ph_remove_first (inlined)
+            |                                                      je_edata_heap_remove_first
+            |                                                      arena_bin_slabs_nonfull_tryget (inlined)
+            |                                                      arena_bin_refill_slabcur_no_fresh_slab (inlined)
+            |                                                      je_arena_cache_bin_fill_small
+            |                                                      je_tcache_alloc_small_hard
+            |                                                      tcache_alloc_small (inlined)
+            |                                                      arena_malloc (inlined)
+            |                                                      iallocztm (inlined)
+            |                                                      imalloc_no_sample (inlined)
+            |                                                      imalloc_body (inlined)
+            |                                                      imalloc (inlined)
+            |                                                      |          
+            |                                                       --2.69%--je_malloc_default
+            |                                                                 ztrymalloc_usable_internal (inlined)
+            |                                                                 |          
+            |                                                                  --2.65%--zmalloc_usable
+            |                                                                            |          
+            |                                                                             --2.63%--_sdsnewlen.constprop.0
+            |                                                                                       sdsnewlen (inlined)
+            |                                                                                       packScoreElement (inlined)
+            |                                                                                       orderedIndexItemCreate (inlined)
+            |                                                                                       rdbLoadObject
+            |                                                                                       restoreCommand
+            |                                                                                       call (inlined)
+            |                                                                                       processCommand
+            |                                                                                       processCommandAndResetClient
+            |                                                                                       processInputBuffer
+            |                                                                                       readQueryFromClient
+            |                                                                                       callHandler (inlined)
+            |                                                                                       connSocketEventHandler (inlined)
+            |                                                                                       aeFireFileEvent (inlined)
+            |                                                                                       aeProcessEvents (inlined)
+            |                                                                                       aeMain
+            |                                                                                       main
+            |                                                                                       __libc_start_call_main
+            |                                                                                       __libc_start_main_alias_2 (inlined)
+            |                                                                                       _start
+            |          
+            |--2.83%--crcspeed64little
+            |          crcspeed64native (inlined)
+            |          crc64 (inlined)
+            |          verifyDumpPayload
+            |          restoreCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--2.59%--findBucketForInsert (inlined)
+            |          insert (inlined)
+            |          hashtableAddOrFind (inlined)
+            |          hashtableAdd
+            |          |          
+            |           --2.56%--rdbLoadObject
+            |                     restoreCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--2.20%--siphash
+            |          hashKey (inlined)
+            |          |          
+            |           --2.19%--hashtableAddOrFind (inlined)
+            |                     hashtableAdd
+            |                     |          
+            |                      --2.18%--rdbLoadObject
+            |                                restoreCommand
+            |                                call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processInputBuffer
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--2.14%--sdswrite
+            |          |          
+            |          |--1.41%--_sdsnewlen.constprop.0
+            |          |          |          
+            |          |           --1.40%--sdsnewlen (inlined)
+            |          |                     packScoreElement (inlined)
+            |          |                     orderedIndexItemCreate (inlined)
+            |          |                     rdbLoadObject
+            |          |                     restoreCommand
+            |          |                     call (inlined)
+            |          |                     processCommand
+            |          |                     processCommandAndResetClient
+            |          |                     processInputBuffer
+            |          |                     readQueryFromClient
+            |          |                     callHandler (inlined)
+            |          |                     connSocketEventHandler (inlined)
+            |          |                     aeFireFileEvent (inlined)
+            |          |                     aeProcessEvents (inlined)
+            |          |                     aeMain
+            |          |                     main
+            |          |                     __libc_start_call_main
+            |          |                     __libc_start_main_alias_2 (inlined)
+            |          |                     _start
+            |          |          
+            |           --0.72%--_sdsnewlen
+            |                     |          
+            |                      --0.70%--sdstrynewlen (inlined)
+            |                                rdbGenericLoadStringObject
+            |                                rdbLoadObject
+            |                                restoreCommand
+            |                                call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processInputBuffer
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.98%--cache_bin_alloc_impl (inlined)
+            |          |          
+            |           --1.87%--cache_bin_alloc_easy (inlined)
+            |                     imalloc_fastpath (inlined)
+            |                     je_malloc
+            |                     ztrymalloc_usable_internal (inlined)
+            |                     |          
+            |                     |--1.08%--ztrymalloc_usable
+            |                     |          _sdsnewlen
+            |                     |          sdstrynewlen (inlined)
+            |                     |          rdbGenericLoadStringObject
+            |                     |          rdbLoadObject
+            |                     |          restoreCommand
+            |                     |          call (inlined)
+            |                     |          processCommand
+            |                     |          processCommandAndResetClient
+            |                     |          processInputBuffer
+            |                     |          readQueryFromClient
+            |                     |          callHandler (inlined)
+            |                     |          connSocketEventHandler (inlined)
+            |                     |          aeFireFileEvent (inlined)
+            |                     |          aeProcessEvents (inlined)
+            |                     |          aeMain
+            |                     |          main
+            |                     |          __libc_start_call_main
+            |                     |          __libc_start_main_alias_2 (inlined)
+            |                     |          _start
+            |                     |          
+            |                      --0.77%--zmalloc_usable
+            |                                |          
+            |                                 --0.75%--_sdsnewlen.constprop.0
+            |                                           sdsnewlen (inlined)
+            |                                           packScoreElement (inlined)
+            |                                           orderedIndexItemCreate (inlined)
+            |                                           rdbLoadObject
+            |                                           restoreCommand
+            |                                           call (inlined)
+            |                                           processCommand
+            |                                           processCommandAndResetClient
+            |                                           processInputBuffer
+            |                                           readQueryFromClient
+            |                                           callHandler (inlined)
+            |                                           connSocketEventHandler (inlined)
+            |                                           aeFireFileEvent (inlined)
+            |                                           aeProcessEvents (inlined)
+            |                                           aeMain
+            |                                           main
+            |                                           __libc_start_call_main
+            |                                           __libc_start_main_alias_2 (inlined)
+            |                                           _start
+            |          
+            |--1.89%--je_malloc_usable_size
+            |          |          
+            |          |--1.37%--ztrymalloc_usable_internal (inlined)
+            |          |          |          
+            |          |          |--0.71%--ztrymalloc_usable
+            |          |          |          _sdsnewlen
+            |          |          |          sdstrynewlen (inlined)
+            |          |          |          rdbGenericLoadStringObject
+            |          |          |          rdbLoadObject
+            |          |          |          restoreCommand
+            |          |          |          call (inlined)
+            |          |          |          processCommand
+            |          |          |          processCommandAndResetClient
+            |          |          |          processInputBuffer
+            |          |          |          readQueryFromClient
+            |          |          |          callHandler (inlined)
+            |          |          |          connSocketEventHandler (inlined)
+            |          |          |          aeFireFileEvent (inlined)
+            |          |          |          aeProcessEvents (inlined)
+            |          |          |          aeMain
+            |          |          |          main
+            |          |          |          __libc_start_call_main
+            |          |          |          __libc_start_main_alias_2 (inlined)
+            |          |          |          _start
+            |          |          |          
+            |          |           --0.64%--zmalloc_usable
+            |          |                     |          
+            |          |                      --0.63%--_sdsnewlen.constprop.0
+            |          |                                sdsnewlen (inlined)
+            |          |                                packScoreElement (inlined)
+            |          |                                orderedIndexItemCreate (inlined)
+            |          |                                rdbLoadObject
+            |          |                                restoreCommand
+            |          |                                call (inlined)
+            |          |                                processCommand
+            |          |                                processCommandAndResetClient
+            |          |                                processInputBuffer
+            |          |                                readQueryFromClient
+            |          |                                callHandler (inlined)
+            |          |                                connSocketEventHandler (inlined)
+            |          |                                aeFireFileEvent (inlined)
+            |          |                                aeProcessEvents (inlined)
+            |          |                                aeMain
+            |          |                                main
+            |          |                                __libc_start_call_main
+            |          |                                __libc_start_main_alias_2 (inlined)
+            |          |                                _start
+            |          |          
+            |           --0.50%--sdsAllocSize (inlined)
+            |                     sdsAllocSize (inlined)
+            |                     sdsfree (inlined)
+            |                     rdbLoadObject
+            |                     restoreCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.76%--je_arena_cache_bin_fill_small
+            |          je_tcache_alloc_small_hard
+            |          tcache_alloc_small (inlined)
+            |          arena_malloc (inlined)
+            |          iallocztm (inlined)
+            |          imalloc_no_sample (inlined)
+            |          imalloc_body (inlined)
+            |          imalloc (inlined)
+            |          |          
+            |           --1.56%--je_malloc_default
+            |                     ztrymalloc_usable_internal (inlined)
+            |                     |          
+            |                      --1.55%--zmalloc_usable
+            |                                |          
+            |                                 --1.53%--_sdsnewlen.constprop.0
+            |                                           sdsnewlen (inlined)
+            |                                           packScoreElement (inlined)
+            |                                           orderedIndexItemCreate (inlined)
+            |                                           rdbLoadObject
+            |                                           restoreCommand
+            |                                           call (inlined)
+            |                                           processCommand
+            |                                           processCommandAndResetClient
+            |                                           processInputBuffer
+            |                                           readQueryFromClient
+            |                                           callHandler (inlined)
+            |                                           connSocketEventHandler (inlined)
+            |                                           aeFireFileEvent (inlined)
+            |                                           aeProcessEvents (inlined)
+            |                                           aeMain
+            |                                           main
+            |                                           __libc_start_call_main
+            |                                           __libc_start_main_alias_2 (inlined)
+            |                                           _start
+            |          
+            |--1.75%--sdslen (inlined)
+            |          |          
+            |           --0.81%--rioBufferRead (inlined)
+            |                     |          
+            |                      --0.69%--rioRead (inlined)
+            |                                rioRead (inlined)
+            |                                |          
+            |                                 --0.58%--rdbLoadLenByRef
+            |                                           rdbLoadLen (inlined)
+            |                                           rdbGenericLoadStringObject
+            |                                           rdbLoadObject
+            |                                           restoreCommand
+            |                                           call (inlined)
+            |                                           processCommand
+            |                                           processCommandAndResetClient
+            |                                           processInputBuffer
+            |                                           readQueryFromClient
+            |                                           callHandler (inlined)
+            |                                           connSocketEventHandler (inlined)
+            |                                           aeFireFileEvent (inlined)
+            |                                           aeProcessEvents (inlined)
+            |                                           aeMain
+            |                                           main
+            |                                           __libc_start_call_main
+            |                                           __libc_start_main_alias_2 (inlined)
+            |                                           _start
+            |          
+            |--1.40%--arena_slab_reg_alloc_batch (inlined)
+            |          je_arena_cache_bin_fill_small
+            |          je_tcache_alloc_small_hard
+            |          tcache_alloc_small (inlined)
+            |          arena_malloc (inlined)
+            |          iallocztm (inlined)
+            |          imalloc_no_sample (inlined)
+            |          imalloc_body (inlined)
+            |          imalloc (inlined)
+            |          |          
+            |           --1.36%--je_malloc_default
+            |                     ztrymalloc_usable_internal (inlined)
+            |                     |          
+            |                      --1.35%--zmalloc_usable
+            |                                _sdsnewlen.constprop.0
+            |                                sdsnewlen (inlined)
+            |                                packScoreElement (inlined)
+            |                                orderedIndexItemCreate (inlined)
+            |                                rdbLoadObject
+            |                                restoreCommand
+            |                                call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processInputBuffer
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.31%--imalloc_fastpath (inlined)
+            |          je_malloc
+            |          ztrymalloc_usable_internal (inlined)
+            |          |          
+            |           --1.07%--ztrymalloc_usable
+            |                     |          
+            |                      --1.07%--_sdsnewlen
+            |                                sdstrynewlen (inlined)
+            |                                rdbGenericLoadStringObject
+            |                                rdbLoadObject
+            |                                restoreCommand
+            |                                call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processInputBuffer
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.25%--rtree_leaf_elm_lookup (inlined)
+            |          rtree_metadata_read (inlined)
+            |          emap_alloc_ctx_lookup (inlined)
+            |          arena_salloc (inlined)
+            |          isalloc (inlined)
+            |          je_malloc_usable_size_impl (inlined)
+            |          je_malloc_usable_size
+            |          |          
+            |           --1.13%--ztrymalloc_usable_internal (inlined)
+            |                     |          
+            |                      --0.71%--ztrymalloc_usable
+            |                                _sdsnewlen
+            |                                sdstrynewlen (inlined)
+            |                                rdbGenericLoadStringObject
+            |                                rdbLoadObject
+            |                                restoreCommand
+            |                                call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processInputBuffer
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.16%--rioBufferRead (inlined)
+            |          |          
+            |           --0.66%--rioRead (inlined)
+            |                     rioRead (inlined)
+            |          
+            |--1.13%--__memset_avx512_unaligned_erms
+            |          |          
+            |           --0.78%--tcache_alloc_large (inlined)
+            |                     arena_malloc (inlined)
+            |                     iallocztm (inlined)
+            |                     imalloc_no_sample (inlined)
+            |                     imalloc_body (inlined)
+            |                     imalloc (inlined)
+            |                     je_calloc
+            |                     ztrycalloc_usable_internal (inlined)
+            |                     |          
+            |                      --0.63%--valkey_calloc
+            |          
+            |--1.04%--free_fastpath (inlined)
+            |          je_sdallocx
+            |          |          
+            |           --1.02%--rdbLoadObject
+            |                     restoreCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.04%--rep_movs_alternative
+            |          |          
+            |           --1.03%--_copy_to_iter
+            |                     __skb_datagram_iter
+            |                     |          
+            |                      --0.93%--skb_copy_datagram_iter
+            |                                tcp_recvmsg_locked
+            |                                tcp_recvmsg
+            |                                sock_recvmsg
+            |                                sock_read_iter
+            |                                vfs_read
+            |                                ksys_read
+            |                                do_syscall_64
+            |                                entry_SYSCALL_64_after_hwframe
+            |                                __libc_read (inlined)
+            |                                connSocketRead (inlined)
+            |                                connRead (inlined)
+            |                                readToQueryBuf.part.0.lto_priv.0
+            |                                readToQueryBuf (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--0.97%--gf2_matrix_times_switch
+            |          crc64_combine (inlined)
+            |          crc64_combine (inlined)
+            |          crcspeed64little
+            |          crcspeed64native (inlined)
+            |          crc64 (inlined)
+            |          verifyDumpPayload
+            |          restoreCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.96%--ztrymalloc_usable_internal (inlined)
+            |          
+            |--0.93%--__memmove_avx512_unaligned_erms
+            |          
+            |--0.91%--rdbLoadObject
+            |          restoreCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.91%--findKeyInBucketSSE2 (inlined)
+            |          findBucket (inlined)
+            |          |          
+            |           --0.90%--hashtableAddOrFind (inlined)
+            |                     hashtableAdd
+            |                     rdbLoadObject
+            |                     restoreCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--0.82%--rioRead (inlined)
+            |          |          
+            |           --0.69%--rioRead (inlined)
+            |          
+            |--0.81%--orderedIndexItemCompare
+            |          rdbLoadObject
+            |          restoreCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.81%--insert (inlined)
+            |          hashtableAddOrFind (inlined)
+            |          hashtableAdd
+            |          |          
+            |           --0.81%--rdbLoadObject
+            |                     restoreCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--0.78%--findBucket (inlined)
+            |          hashtableAddOrFind (inlined)
+            |          hashtableAdd
+            |          |          
+            |           --0.78%--rdbLoadObject
+            |                     restoreCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--0.75%--_sdsnewlen
+            |          sdstrynewlen (inlined)
+            |          rdbGenericLoadStringObject
+            |          rdbLoadObject
+            |          restoreCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.74%--phn_prev_set (inlined)
+            |          
+            |--0.70%--rdbGenericLoadStringObject
+            |          rdbLoadObject
+            |          restoreCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.68%--edata_cmp_summary_comp (inlined)
+            |          edata_snad_comp (inlined)
+            |          edata_heap_ph_cmp (inlined)
+            |          phn_merge (inlined)
+            |          |          
+            |           --0.67%--phn_merge_siblings (inlined)
+            |                     |          
+            |                      --0.66%--ph_merge_children (inlined)
+            |                                |          
+            |                                 --0.65%--ph_remove_first (inlined)
+            |                                           je_edata_heap_remove_first
+            |                                           arena_bin_slabs_nonfull_tryget (inlined)
+            |                                           arena_bin_refill_slabcur_no_fresh_slab (inlined)
+            |                                           je_arena_cache_bin_fill_small
+            |                                           je_tcache_alloc_small_hard
+            |                                           tcache_alloc_small (inlined)
+            |                                           arena_malloc (inlined)
+            |                                           iallocztm (inlined)
+            |                                           imalloc_no_sample (inlined)
+            |                                           imalloc_body (inlined)
+            |                                           imalloc (inlined)
+            |                                           |          
+            |                                            --0.56%--je_malloc_default
+            |                                                      ztrymalloc_usable_internal (inlined)
+            |                                                      zmalloc_usable
+            |                                                      _sdsnewlen.constprop.0
+            |                                                      sdsnewlen (inlined)
+            |                                                      packScoreElement (inlined)
+            |                                                      orderedIndexItemCreate (inlined)
+            |                                                      rdbLoadObject
+            |                                                      restoreCommand
+            |                                                      call (inlined)
+            |                                                      processCommand
+            |                                                      processCommandAndResetClient
+            |                                                      processInputBuffer
+            |                                                      readQueryFromClient
+            |                                                      callHandler (inlined)
+            |                                                      connSocketEventHandler (inlined)
+            |                                                      aeFireFileEvent (inlined)
+            |                                                      aeProcessEvents (inlined)
+            |                                                      aeMain
+            |                                                      main
+            |                                                      __libc_start_call_main
+            |                                                      __libc_start_main_alias_2 (inlined)
+            |                                                      _start
+            |          
+            |--0.62%--string2ll (inlined)
+            |          
+            |--0.62%--rioRead.part.0.lto_priv.0
+            |          rioRead (inlined)
+            |          |          
+            |           --0.60%--rdbLoadBinaryDoubleValue (inlined)
+            |                     rdbLoadObject
+            |                     restoreCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--0.58%--_sdsnewlen.constprop.0
+            |          sdsnewlen (inlined)
+            |          packScoreElement (inlined)
+            |          orderedIndexItemCreate (inlined)
+            |          rdbLoadObject
+            |          |          
+            |           --0.56%--restoreCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--0.53%--rdbLoadLenByRef
+            |          rdbLoadLen (inlined)
+            |          rdbGenericLoadStringObject
+            |          rdbLoadObject
+            |          restoreCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+             --0.50%--ffs_lu (inlined)
+                       cfs_lu (inlined)
+                       arena_slab_reg_alloc_batch (inlined)
+                       je_arena_cache_bin_fill_small
+                       je_tcache_alloc_small_hard
+                       tcache_alloc_small (inlined)
+                       arena_malloc (inlined)
+                       iallocztm (inlined)
+                       imalloc_no_sample (inlined)
+                       imalloc_body (inlined)
+                       imalloc (inlined)
+    23.22%  bio_lazy_free  
+            |          
+            |--9.35%--sdsAllocSize (inlined)
+            |          sdsfree (inlined)
+            |          sdsfree (inlined)
+            |          freeNodeRecursive (inlined)
+            |          freeNodeRecursive (inlined)
+            |          freeNodeRecursive (inlined)
+            |          fbtreeDeleteAll (inlined)
+            |          fbtreeEmpty (inlined)
+            |          fbtreeFree (inlined)
+            |          orderedIndexFree (inlined)
+            |          freeZsetObject
+            |          decrRefCount (inlined)
+            |          decrRefCount (inlined)
+            |          lazyfreeFreeObject
+            |          bioProcessBackgroundJobs
+            |          start_thread
+            |          __clone3 (inlined)
+            |          
+            |--1.50%--hashtableEmpty.constprop.0
+            |          hashtableRelease
+            |          freeZsetObject
+            |          decrRefCount (inlined)
+            |          decrRefCount (inlined)
+            |          lazyfreeFreeObject
+            |          bioProcessBackgroundJobs
+            |          start_thread
+            |          __clone3 (inlined)
+            |          
+            |--0.96%--freeNodeRecursive (inlined)
+            |          |          
+            |           --0.85%--freeNodeRecursive (inlined)
+            |                     |          
+            |                      --0.82%--freeNodeRecursive (inlined)
+            |                                fbtreeDeleteAll (inlined)
+            |                                fbtreeEmpty (inlined)
+            |                                fbtreeFree (inlined)
+            |                                orderedIndexFree (inlined)
+            |                                freeZsetObject
+            |                                decrRefCount (inlined)
+            |                                decrRefCount (inlined)
+            |                                lazyfreeFreeObject
+            |                                bioProcessBackgroundJobs
+            |                                start_thread
+            |                                __clone3 (inlined)
+            |          
+            |--0.69%--__GI___pthread_mutex_trylock (inlined)
+            |          malloc_mutex_trylock_final (inlined)
+            |          
+            |--0.65%--edata_cmp_summary_comp (inlined)
+            |          edata_snad_comp (inlined)
+            |          
+            |--0.58%--free_fastpath (inlined)
+            |          je_sdallocx
+            |          |          
+            |           --0.54%--sdsfree (inlined)
+            |                     freeNodeRecursive (inlined)
+            |                     freeNodeRecursive (inlined)
+            |                     freeNodeRecursive (inlined)
+            |                     fbtreeDeleteAll (inlined)
+            |                     fbtreeEmpty (inlined)
+            |                     fbtreeFree (inlined)
+            |                     orderedIndexFree (inlined)
+            |                     freeZsetObject
+            |                     decrRefCount (inlined)
+            |                     decrRefCount (inlined)
+            |                     lazyfreeFreeObject
+            |                     bioProcessBackgroundJobs
+            |                     start_thread
+            |                     __clone3 (inlined)
+            |          
+             --0.52%--util_prefetch_write (inlined)
+                       util_prefetch_write_range (inlined)
+                       tcache_bin_flush_metadata_visitor (inlined)
+                       emap_edata_lookup_batch (inlined)
+                       tcache_bin_flush_edatas_lookup (inlined)
+                       tcache_bin_flush_impl (inlined)
+                       tcache_bin_flush_bottom (inlined)
+                       je_tcache_bin_flush_small
+                       |          
+                        --0.50%--tcache_dalloc_small (inlined)
+                                  arena_sdalloc (inlined)
+                                  isdalloct (inlined)
+                                  isfree (inlined)
+                                  je_sdallocx_default
+     0.00%  jemalloc_bg_thd

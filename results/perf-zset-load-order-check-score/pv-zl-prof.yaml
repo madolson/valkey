@@ -1,0 +1,54 @@
+# Profile copy of pv-zl.yaml: restore only (run with duration_s 60 for a 30 s perf capture).
+# zset-load-order-check-score (row 76), copied from results/perf-zset-bulk-load-other-paths/: adds
+# restore-ties (t:<12d>, 5000 zsets x 600 members all with score 0, the sdscmp path) and drops zadd.
+# Original header:
+# zset-bulk-load-other-paths: RDB load of BTREE zsets. Topology, server config and client shape
+# from results/perf-zset-bulk-load/pv-zs.yaml (pv-dt), DEBUG is off on vph servers
+# (vph owns enable-debug-command), so RDB load is timed through RESTORE (same rdbLoadObject zset
+# branch). Fill fill_zr.py (unchanged): 4000 sets x 1000 and 10000 BTREE zsets x 600 members.
+# Target: restore (restore.py, RESTORE REPLACE/s of DUMPed zsets). Checks, in order after it:
+# zrange100 (reads the bulk-loaded index), zadd (inserts new members into it: cand's leaves start
+# full, so the first insert into each splits). Unrelated control: smembers.
+name: pv-zl-prof
+topology:
+  ttl_hours: 3
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+    loadgen: {type: c7i.8xlarge}
+build:
+  variants:
+    base: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+    cand: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+  packages:
+    server: [perf]
+benchmark:
+  name: zl
+  tool: valkey-benchmark
+  warmup_s: 5
+  duration_s: 30
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  prepare:
+    - name: fill-zr
+      tool: custom
+      script: fill_zr.py
+      timeout_s: 1200
+  workloads:
+    - name: restore
+      tool: custom
+      script: restore.py
+    - name: restore-ties
+      tool: custom
+      script: restore.py
+      env: {PREFIX: "t:", ZSETS: "5000"}
