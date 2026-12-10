@@ -142,6 +142,12 @@ OrderedIndexItem *orderedIndexInsertItem(OrderedIndex *oi, OrderedIndexItem *ite
 }
 
 int orderedIndexItemCompare(const OrderedIndexItem *a, const OrderedIndexItem *b) {
+    /* The big-endian score prefix as an integer orders like sdscmp on its
+     * bytes, so only equal scores need to compare the elements. */
+    uint64_t x, y;
+    memcpy(&x, a, SCORE_SIZE);
+    memcpy(&y, b, SCORE_SIZE);
+    if (x != y) return ntohu64(x) < ntohu64(y) ? -1 : 1;
     return sdscmp((const_sds)a, (const_sds)b);
 }
 

@@ -3024,3 +3024,31 @@ TEST_F(OrderedIndexTest, SortAndBulkLoadMatchesInsert) {
         oi = orderedIndexCreate();
     }
 }
+
+/* orderedIndexItemCompare has the sign of sdscmp on the packed items, which is
+ * the index's order: ties, -0.0, infinities and elements that prefix others. */
+TEST_F(OrderedIndexTest, ItemCompareMatchesSdscmp) {
+    const double scores[] = {-INFINITY, -1e300, -2.5, -1, -1e-300, -0.0, 0, 1e-300, 1, 1.5, 3, 1e300, INFINITY};
+    const size_t nscores = sizeof(scores) / sizeof(scores[0]);
+    const char *elems[] = {"", "a", "ab", "b", "member:00000001", "member:0000000", "\xff", "\x00"};
+    const size_t nelems = sizeof(elems) / sizeof(elems[0]);
+    auto sign = [](int v) {
+        return (v > 0) - (v < 0);
+    };
+    unsigned int seed = 76;
+    for (int i = 0; i < 200000; i++) {
+        double sa = scores[rand_r(&seed) % nscores], sb = scores[rand_r(&seed) % nscores];
+        if (rand_r(&seed) % 4 == 0) sa = ((double)rand_r(&seed) - RAND_MAX / 2) / 7;
+        if (rand_r(&seed) % 4 == 0) sb = (rand_r(&seed) % 2) ? sa : ((double)rand_r(&seed) - RAND_MAX / 2) / 7;
+        const char *ea = elems[rand_r(&seed) % nelems], *eb = elems[rand_r(&seed) % nelems];
+        size_t la = strlen(ea) + (ea[0] == '\0' && rand_r(&seed) % 2);
+        size_t lb = strlen(eb) + (eb[0] == '\0' && rand_r(&seed) % 2);
+        OrderedIndexItem *a = orderedIndexItemCreate(sa, ea, la);
+        OrderedIndexItem *b = orderedIndexItemCreate(sb, eb, lb);
+        ASSERT_EQ(sign(orderedIndexItemCompare(a, b)), sign(sdscmp((sds)a, (sds)b)))
+            << "scores " << sa << " " << sb << " elements '" << ea << "' '" << eb << "'";
+        ASSERT_EQ(sign(orderedIndexItemCompare(a, b)), -sign(orderedIndexItemCompare(b, a)));
+        orderedIndexItemFree(a);
+        orderedIndexItemFree(b);
+    }
+}
