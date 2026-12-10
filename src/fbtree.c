@@ -919,6 +919,53 @@ sds fbtreeInsert(fbtreeIndex *fbt, sds string) {
     return result.inserted_item;
 }
 
+void fbtreeBulkLoad(fbtreeIndex *fbt, sds *items, size_t count) {
+    assert(fbt->root == NULL);
+    if (count == 0) return;
+
+    /* Spread the items evenly over the fewest leaves that hold them, so every
+     * leaf is full or one short of the fullest. */
+    size_t num_nodes = (count + NODE_SIZE - 1) / NODE_SIZE;
+    node **level = zmalloc(num_nodes * sizeof(node *));
+    leafNode *prev = NULL;
+    for (size_t i = 0, pos = 0; i < num_nodes; i++) {
+        size_t take = count / num_nodes + (i < count % num_nodes);
+        leafNode *leaf = leafNodeCreate(fbt);
+        memcpy(leaf->values, items + pos, take * sizeof(sds));
+        leaf->header.num_items = take;
+        pos += take;
+        leaf->prev = prev;
+        if (prev) prev->next = leaf;
+        prev = leaf;
+        level[i] = (node *)leaf;
+    }
+    fbt->leftmost_leaf = (leafNode *)level[0];
+    fbt->rightmost_leaf = prev;
+
+    /* Build each inner level from the one below, in place: parent i is
+     * written only after its children, which sit at index >= i, are read. */
+    while (num_nodes > 1) {
+        size_t num_parents = (num_nodes + NODE_SIZE - 1) / NODE_SIZE;
+        for (size_t i = 0, pos = 0; i < num_parents; i++) {
+            size_t take = num_nodes / num_parents + (i < num_nodes % num_parents);
+            innerNode *inner = innerNodeCreate();
+            for (size_t k = 0; k < take; k++) {
+                node *child = level[pos++];
+                inner->anchors[k] = nodeHighKey(child);
+                inner->children[k] = child;
+                inner->child_sizes[k] = getSubtreeSize(child);
+                inner->child_num_items[k] = child->num_items;
+            }
+            inner->header.num_items = take;
+            if (!updateCommonPrefix(inner)) recomputeFeatures(inner);
+            level[i] = (node *)inner;
+        }
+        num_nodes = num_parents;
+    }
+    fbt->root = level[0];
+    zfree(level);
+}
+
 /* Remove item from leaf without freeing it. Returns the removed item. */
 static sds leafNodeRemoveAt(leafNode *leaf, int delete_index) {
     assert(delete_index >= 0 && delete_index < leaf->header.num_items);

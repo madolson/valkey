@@ -2282,16 +2282,20 @@ static void zunionInterDiffGenericCommand(client *c, robj *dstkey, int numkeysIn
             zuiClearIterator(&src[i]);
         }
 
-        /* Step 2: Insert all detached items into the ordered index */
-        hashtableIterator iter;
-        hashtableInitIterator(&iter, dstzset->ht, 0);
-
-        void *next;
-        while (hashtableNext(&iter, &next)) {
-            OrderedIndexItem *node = next;
-            orderedIndexInsertItem(dstzset->oi, node);
+        /* Step 2: Sort the detached items and bulk-load the ordered index */
+        size_t count = hashtableSize(dstzset->ht);
+        if (count) {
+            OrderedIndexItem **items = zmalloc(count * sizeof(*items));
+            hashtableIterator iter;
+            hashtableInitIterator(&iter, dstzset->ht, 0);
+            void *next;
+            size_t n = 0;
+            while (hashtableNext(&iter, &next)) items[n++] = next;
+            hashtableCleanupIterator(&iter);
+            orderedIndexSortItems(items, count);
+            orderedIndexBulkLoad(dstzset->oi, items, count);
+            zfree(items);
         }
-        hashtableCleanupIterator(&iter);
     } else if (op == SET_OP_DIFF) {
         zdiff(src, setnum, dstzset, &maxelelen, &totelelen);
     } else {

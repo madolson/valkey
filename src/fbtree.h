@@ -17,6 +17,9 @@ typedef uint64_t fbtreeIterator[3];
 /* Internal API for testing */
 fbtreeIndex *fbtreeCreate(void);
 sds fbtreeInsert(fbtreeIndex *fbt, sds string);
+/* Build an empty tree from 'count' items already in sdscmp order, taking
+ * ownership of them. Faster than inserting them one by one. */
+void fbtreeBulkLoad(fbtreeIndex *fbt, sds *items, size_t count);
 bool fbtreeDelete(fbtreeIndex *fbt, const_sds key);
 sds fbtreePopMin(fbtreeIndex *fbt);
 sds fbtreePopMax(fbtreeIndex *fbt);

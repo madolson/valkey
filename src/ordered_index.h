@@ -110,6 +110,14 @@ void orderedIndexItemSetScore(OrderedIndexItem *item, double score);
  * orderedIndexInsert so callers can use either path uniformly). */
 OrderedIndexItem *orderedIndexInsertItem(OrderedIndex *oi, OrderedIndexItem *item);
 
+/* Sort detached items into index order: by score, then by element. */
+void orderedIndexSortItems(OrderedIndexItem **items, size_t count);
+
+/* Bulk alternative to orderedIndexInsertItem for an empty index: insert
+ * 'count' detached items already in index order (see orderedIndexSortItems).
+ * The index takes ownership of the items. */
+void orderedIndexBulkLoad(OrderedIndex *oi, OrderedIndexItem **items, size_t count);
+
 /* Delete all items with score in [min, max] (or exclusive if min_ex/max_ex).
  * For each removed item, on_delete is called (if non-NULL) with the item and
  * privdata before the item is freed. Returns count of items removed. */
