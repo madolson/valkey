@@ -1,0 +1,752 @@
+   100.00%  valkey-server
+            |          
+            |--21.63%--rep_movs_alternative
+            |          |          
+            |          |--17.54%--_copy_from_iter
+            |          |          skb_do_copy_data_nocache
+            |          |          tcp_sendmsg_locked
+            |          |          tcp_sendmsg
+            |          |          sock_write_iter
+            |          |          |          
+            |          |           --17.50%--do_iter_readv_writev
+            |          |                     vfs_writev
+            |          |                     do_writev
+            |          |                     do_syscall_64
+            |          |                     entry_SYSCALL_64_after_hwframe
+            |          |                     __GI___writev
+            |          |                     connSocketWritev.lto_priv.0
+            |          |                     connWritev (inlined)
+            |          |                     writevToClient (inlined)
+            |          |                     _writeToClient
+            |          |          
+            |           --4.09%--_copy_to_iter
+            |                     __skb_datagram_iter
+            |                     skb_copy_datagram_iter
+            |                     tcp_recvmsg_locked
+            |                     tcp_recvmsg
+            |                     sock_recvmsg
+            |                     sock_read_iter
+            |                     vfs_read
+            |                     ksys_read
+            |                     do_syscall_64
+            |                     entry_SYSCALL_64_after_hwframe
+            |                     __libc_read (inlined)
+            |                     connSocketRead (inlined)
+            |                     connRead (inlined)
+            |                     readToQueryBuf.part.0.lto_priv.0
+            |                     readToQueryBuf (inlined)
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--5.40%--_raw_spin_lock
+            |          |          
+            |           --5.09%--sch_direct_xmit
+            |                     __dev_xmit_skb
+            |                     __dev_queue_xmit
+            |                     ip_finish_output2
+            |                     ip_output
+            |                     __ip_queue_xmit
+            |                     __tcp_transmit_skb
+            |                     |          
+            |                     |--4.34%--tcp_write_xmit
+            |                     |          __tcp_push_pending_frames
+            |                     |          tcp_sendmsg_locked
+            |                     |          tcp_sendmsg
+            |                     |          sock_write_iter
+            |                     |          |          
+            |                     |          |--3.48%--do_iter_readv_writev
+            |                     |          |          vfs_writev
+            |                     |          |          do_writev
+            |                     |          |          do_syscall_64
+            |                     |          |          entry_SYSCALL_64_after_hwframe
+            |                     |          |          __GI___writev
+            |                     |          |          connSocketWritev.lto_priv.0
+            |                     |          |          connWritev (inlined)
+            |                     |          |          writevToClient (inlined)
+            |                     |          |          _writeToClient
+            |                     |          |          
+            |                     |           --0.86%--vfs_write
+            |                     |                     ksys_write
+            |                     |                     do_syscall_64
+            |                     |                     entry_SYSCALL_64_after_hwframe
+            |                     |                     __GI___write (inlined)
+            |                     |                     connSocketWrite (inlined)
+            |                     |                     connWrite (inlined)
+            |                     |                     _writeToClient
+            |                     |                     writeToClient (inlined)
+            |                     |                     writeToClient (inlined)
+            |                     |                     handleClientsWithPendingWrites
+            |                     |                     beforeSleep
+            |                     |                     aeProcessEvents (inlined)
+            |                     |                     aeMain
+            |                     |                     main
+            |                     |                     __libc_start_call_main
+            |                     |                     __libc_start_main_alias_2 (inlined)
+            |                     |                     _start
+            |                     |          
+            |                      --0.75%--tcp_recvmsg_locked
+            |                                tcp_recvmsg
+            |                                sock_recvmsg
+            |                                sock_read_iter
+            |                                vfs_read
+            |                                ksys_read
+            |                                do_syscall_64
+            |                                entry_SYSCALL_64_after_hwframe
+            |                                __libc_read (inlined)
+            |                                connSocketRead (inlined)
+            |                                connRead (inlined)
+            |                                readToQueryBuf.part.0.lto_priv.0
+            |                                readToQueryBuf (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--4.56%--ena_start_xmit
+            |          dev_hard_start_xmit
+            |          sch_direct_xmit
+            |          __dev_xmit_skb
+            |          __dev_queue_xmit
+            |          ip_finish_output2
+            |          ip_output
+            |          __ip_queue_xmit
+            |          __tcp_transmit_skb
+            |          |          
+            |          |--3.73%--tcp_write_xmit
+            |          |          __tcp_push_pending_frames
+            |          |          tcp_sendmsg_locked
+            |          |          tcp_sendmsg
+            |          |          sock_write_iter
+            |          |          |          
+            |          |           --3.25%--do_iter_readv_writev
+            |          |                     vfs_writev
+            |          |                     do_writev
+            |          |                     do_syscall_64
+            |          |                     entry_SYSCALL_64_after_hwframe
+            |          |                     __GI___writev
+            |          |                     connSocketWritev.lto_priv.0
+            |          |                     connWritev (inlined)
+            |          |                     writevToClient (inlined)
+            |          |                     _writeToClient
+            |          |          
+            |           --0.82%--tcp_recvmsg_locked
+            |                     tcp_recvmsg
+            |                     sock_recvmsg
+            |                     sock_read_iter
+            |                     vfs_read
+            |                     ksys_read
+            |                     do_syscall_64
+            |                     entry_SYSCALL_64_after_hwframe
+            |                     __libc_read (inlined)
+            |                     connSocketRead (inlined)
+            |                     connRead (inlined)
+            |                     readToQueryBuf.part.0.lto_priv.0
+            |                     readToQueryBuf (inlined)
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--3.24%--__memmove_avx512_unaligned_erms
+            |          |          
+            |           --3.23%--sdswrite
+            |                     |          
+            |                      --3.22%--_sdsnewlen.constprop.0
+            |                                sdsnewlen (inlined)
+            |                                createRawStringObject (inlined)
+            |                                createStringObject
+            |                                parseMultibulk
+            |                                parseMultibulkBuffer
+            |                                parseInputBuffer
+            |                                processInputBuffer
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--2.50%--sdsType (inlined)
+            |          sdslen (inlined)
+            |          |          
+            |           --1.71%--isCopyAvoidPreferred (inlined)
+            |                     isCopyAvoidPreferred (inlined)
+            |                     tryAvoidBulkStrCopyToReply (inlined)
+            |                     addReplyBulk
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.84%--sock_poll
+            |          ep_item_poll.isra.0
+            |          ep_send_events
+            |          ep_poll
+            |          do_epoll_wait
+            |          __x64_sys_epoll_wait
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          epoll_wait
+            |          aeApiPoll.constprop.0
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.74%--__alloc_skb
+            |          |          
+            |          |--0.87%--skb_segment
+            |          |          tcp_gso_segment
+            |          |          inet_gso_segment
+            |          |          skb_mac_gso_segment
+            |          |          __skb_gso_segment
+            |          |          validate_xmit_skb
+            |          |          validate_xmit_skb_list
+            |          |          sch_direct_xmit
+            |          |          __dev_xmit_skb
+            |          |          __dev_queue_xmit
+            |          |          ip_finish_output2
+            |          |          ip_output
+            |          |          __ip_queue_xmit
+            |          |          __tcp_transmit_skb
+            |          |          tcp_write_xmit
+            |          |          __tcp_push_pending_frames
+            |          |          tcp_sendmsg_locked
+            |          |          tcp_sendmsg
+            |          |          sock_write_iter
+            |          |          do_iter_readv_writev
+            |          |          vfs_writev
+            |          |          do_writev
+            |          |          do_syscall_64
+            |          |          entry_SYSCALL_64_after_hwframe
+            |          |          __GI___writev
+            |          |          connSocketWritev.lto_priv.0
+            |          |          connWritev (inlined)
+            |          |          writevToClient (inlined)
+            |          |          _writeToClient
+            |          |          
+            |           --0.79%--tcp_stream_alloc_skb
+            |                     tcp_sendmsg_locked
+            |                     tcp_sendmsg
+            |                     sock_write_iter
+            |                     |          
+            |                      --0.67%--do_iter_readv_writev
+            |                                vfs_writev
+            |                                do_writev
+            |                                do_syscall_64
+            |                                entry_SYSCALL_64_after_hwframe
+            |                                __GI___writev
+            |                                connSocketWritev.lto_priv.0
+            |                                connWritev (inlined)
+            |                                writevToClient (inlined)
+            |                                _writeToClient
+            |          
+            |--1.69%--check_heap_object
+            |          __check_object_size.part.0
+            |          |          
+            |           --1.59%--simple_copy_to_iter
+            |                     __skb_datagram_iter
+            |                     skb_copy_datagram_iter
+            |                     tcp_recvmsg_locked
+            |                     tcp_recvmsg
+            |                     sock_recvmsg
+            |                     sock_read_iter
+            |                     vfs_read
+            |                     ksys_read
+            |                     do_syscall_64
+            |                     entry_SYSCALL_64_after_hwframe
+            |                     __libc_read (inlined)
+            |                     connSocketRead (inlined)
+            |                     connRead (inlined)
+            |                     readToQueryBuf.part.0.lto_priv.0
+            |                     readToQueryBuf (inlined)
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.53%--tcp_recvmsg_locked
+            |          tcp_recvmsg
+            |          sock_recvmsg
+            |          sock_read_iter
+            |          vfs_read
+            |          ksys_read
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __libc_read (inlined)
+            |          connSocketRead (inlined)
+            |          connRead (inlined)
+            |          readToQueryBuf.part.0.lto_priv.0
+            |          readToQueryBuf (inlined)
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.43%--tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          |          
+            |           --1.34%--do_iter_readv_writev
+            |                     vfs_writev
+            |                     do_writev
+            |                     do_syscall_64
+            |                     entry_SYSCALL_64_after_hwframe
+            |                     __GI___writev
+            |                     connSocketWritev.lto_priv.0
+            |                     connWritev (inlined)
+            |                     writevToClient (inlined)
+            |                     _writeToClient
+            |          
+            |--1.32%--__list_del_entry_valid_or_report
+            |          |          
+            |           --0.57%--rmqueue_bulk
+            |                     __rmqueue_pcplist
+            |                     rmqueue.constprop.0
+            |                     get_page_from_freelist
+            |                     __alloc_frozen_pages_noprof
+            |                     alloc_pages_mpol
+            |                     |          
+            |                      --0.55%--alloc_pages_noprof
+            |                                skb_page_frag_refill
+            |                                sk_page_frag_refill
+            |                                tcp_sendmsg_locked
+            |                                tcp_sendmsg
+            |                                sock_write_iter
+            |                                do_iter_readv_writev
+            |                                vfs_writev
+            |                                do_writev
+            |                                do_syscall_64
+            |                                entry_SYSCALL_64_after_hwframe
+            |                                __GI___writev
+            |                                connSocketWritev.lto_priv.0
+            |                                connWritev (inlined)
+            |                                writevToClient (inlined)
+            |                                _writeToClient
+            |          
+            |--1.29%--tcp_poll
+            |          sock_poll
+            |          ep_item_poll.isra.0
+            |          ep_send_events
+            |          ep_poll
+            |          do_epoll_wait
+            |          __x64_sys_epoll_wait
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          epoll_wait
+            |          aeApiPoll.constprop.0
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.28%--___slab_alloc
+            |          __slab_alloc.constprop.0
+            |          kmem_cache_alloc_node_noprof
+            |          |          
+            |          |--0.73%--kmalloc_reserve
+            |          |          __alloc_skb
+            |          |          
+            |           --0.55%--__alloc_skb
+            |          
+            |--1.26%--findKeyInBucketSSE2 (inlined)
+            |          findBucket (inlined)
+            |          |          
+            |           --1.25%--hashtableFind (inlined)
+            |                     hashtableFind (inlined)
+            |                     |          
+            |                      --1.16%--kvstoreHashtableFind (inlined)
+            |                                dbFindWithDictIndex (inlined)
+            |                                lookupKey
+            |                                |          
+            |                                 --0.96%--lookupKeyReadWithFlags (inlined)
+            |                                           lookupKeyRead (inlined)
+            |                                           lookupKeyReadOrReply (inlined)
+            |                                           getGenericCommand (inlined)
+            |                                           getCommand
+            |                                           call (inlined)
+            |                                           processCommand
+            |                                           processCommandAndResetClient
+            |                                           processInputBuffer
+            |                                           readQueryFromClient
+            |                                           callHandler (inlined)
+            |                                           connSocketEventHandler (inlined)
+            |                                           aeFireFileEvent (inlined)
+            |                                           aeProcessEvents (inlined)
+            |                                           aeMain
+            |                                           main
+            |                                           __libc_start_call_main
+            |                                           __libc_start_main_alias_2 (inlined)
+            |                                           _start
+            |          
+            |--1.14%--_mm256_maskz_sub_epi8 (inlined)
+            |          string2llAVX512 (inlined)
+            |          parseMultibulk
+            |          parseMultibulkBuffer
+            |          parseInputBuffer
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.13%--objectEmbeddedData (inlined)
+            |          |          
+            |           --1.12%--objectGetKey (inlined)
+            |                     |          
+            |                      --1.11%--hashtableObjectGetKey
+            |                                entryGetKey (inlined)
+            |                                checkCandidateInBucket (inlined)
+            |                                findKeyInBucketSSE2 (inlined)
+            |                                findBucket (inlined)
+            |                                |          
+            |                                 --1.10%--hashtableFind (inlined)
+            |                                           hashtableFind (inlined)
+            |                                           kvstoreHashtableFind (inlined)
+            |                                           dbFindWithDictIndex (inlined)
+            |                                           lookupKey
+            |                                           |          
+            |                                            --0.89%--lookupKeyReadWithFlags (inlined)
+            |                                                      lookupKeyRead (inlined)
+            |                                                      lookupKeyReadOrReply (inlined)
+            |                                                      getGenericCommand (inlined)
+            |                                                      getCommand
+            |                                                      call (inlined)
+            |                                                      processCommand
+            |                                                      processCommandAndResetClient
+            |                                                      processInputBuffer
+            |                                                      readQueryFromClient
+            |                                                      callHandler (inlined)
+            |                                                      connSocketEventHandler (inlined)
+            |                                                      aeFireFileEvent (inlined)
+            |                                                      aeProcessEvents (inlined)
+            |                                                      aeMain
+            |                                                      main
+            |                                                      __libc_start_call_main
+            |                                                      __libc_start_main_alias_2 (inlined)
+            |                                                      _start
+            |          
+            |--1.11%--tcp_current_mss
+            |          tcp_send_mss
+            |          tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          |          
+            |           --0.93%--do_iter_readv_writev
+            |                     vfs_writev
+            |                     do_writev
+            |                     do_syscall_64
+            |                     entry_SYSCALL_64_after_hwframe
+            |                     __GI___writev
+            |                     connSocketWritev.lto_priv.0
+            |                     connWritev (inlined)
+            |                     writevToClient (inlined)
+            |                     _writeToClient
+            |          
+            |--1.10%--__iowrite64_copy
+            |          ena_com_write_bounce_buffer_to_dev
+            |          |          
+            |           --1.03%--ena_com_sq_update_tail
+            |                     ena_com_prepare_tx
+            |                     ena_xmit_common
+            |                     ena_start_xmit
+            |                     dev_hard_start_xmit
+            |                     sch_direct_xmit
+            |                     __dev_xmit_skb
+            |                     __dev_queue_xmit
+            |                     ip_finish_output2
+            |                     ip_output
+            |                     __ip_queue_xmit
+            |                     __tcp_transmit_skb
+            |                     |          
+            |                      --0.97%--tcp_write_xmit
+            |                                __tcp_push_pending_frames
+            |                                tcp_sendmsg_locked
+            |                                tcp_sendmsg
+            |                                sock_write_iter
+            |                                |          
+            |                                 --0.89%--do_iter_readv_writev
+            |                                           vfs_writev
+            |                                           do_writev
+            |                                           do_syscall_64
+            |                                           entry_SYSCALL_64_after_hwframe
+            |                                           __GI___writev
+            |                                           connSocketWritev.lto_priv.0
+            |                                           connWritev (inlined)
+            |                                           writevToClient (inlined)
+            |                                           _writeToClient
+            |          
+            |--0.96%--kmem_cache_alloc_node_noprof
+            |          |          
+            |           --0.61%--__alloc_skb
+            |          
+            |--0.95%--tcp_rcv_space_adjust
+            |          tcp_recvmsg_locked
+            |          tcp_recvmsg
+            |          sock_recvmsg
+            |          sock_read_iter
+            |          vfs_read
+            |          ksys_read
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __libc_read (inlined)
+            |          connSocketRead (inlined)
+            |          connRead (inlined)
+            |          readToQueryBuf.part.0.lto_priv.0
+            |          readToQueryBuf (inlined)
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.92%--selinux_file_permission
+            |          security_file_permission
+            |          rw_verify_area
+            |          |          
+            |           --0.56%--vfs_read
+            |                     ksys_read
+            |                     do_syscall_64
+            |                     entry_SYSCALL_64_after_hwframe
+            |                     __libc_read (inlined)
+            |                     connSocketRead (inlined)
+            |                     connRead (inlined)
+            |                     readToQueryBuf.part.0.lto_priv.0
+            |                     readToQueryBuf (inlined)
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--0.91%--entry_SYSCALL_64
+            |          
+            |--0.90%--fdget_pos
+            |          
+            |--0.84%--ena_xmit_common
+            |          ena_start_xmit
+            |          dev_hard_start_xmit
+            |          sch_direct_xmit
+            |          __dev_xmit_skb
+            |          __dev_queue_xmit
+            |          ip_finish_output2
+            |          ip_output
+            |          __ip_queue_xmit
+            |          __tcp_transmit_skb
+            |          |          
+            |           --0.81%--tcp_write_xmit
+            |                     __tcp_push_pending_frames
+            |                     tcp_sendmsg_locked
+            |                     tcp_sendmsg
+            |                     sock_write_iter
+            |                     |          
+            |                      --0.79%--do_iter_readv_writev
+            |                                vfs_writev
+            |                                do_writev
+            |                                do_syscall_64
+            |                                entry_SYSCALL_64_after_hwframe
+            |                                __GI___writev
+            |                                connSocketWritev.lto_priv.0
+            |                                connWritev (inlined)
+            |                                writevToClient (inlined)
+            |                                _writeToClient
+            |          
+            |--0.75%--_copy_from_iter
+            |          skb_do_copy_data_nocache
+            |          tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          |          
+            |           --0.70%--do_iter_readv_writev
+            |                     vfs_writev
+            |                     do_writev
+            |                     do_syscall_64
+            |                     entry_SYSCALL_64_after_hwframe
+            |                     __GI___writev
+            |                     connSocketWritev.lto_priv.0
+            |                     connWritev (inlined)
+            |                     writevToClient (inlined)
+            |                     _writeToClient
+            |          
+            |--0.72%--get_netmem
+            |          skb_segment
+            |          tcp_gso_segment
+            |          inet_gso_segment
+            |          skb_mac_gso_segment
+            |          __skb_gso_segment
+            |          validate_xmit_skb
+            |          validate_xmit_skb_list
+            |          sch_direct_xmit
+            |          __dev_xmit_skb
+            |          __dev_queue_xmit
+            |          ip_finish_output2
+            |          ip_output
+            |          __ip_queue_xmit
+            |          __tcp_transmit_skb
+            |          tcp_write_xmit
+            |          __tcp_push_pending_frames
+            |          tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          do_iter_readv_writev
+            |          vfs_writev
+            |          do_writev
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___writev
+            |          connSocketWritev.lto_priv.0
+            |          connWritev (inlined)
+            |          writevToClient (inlined)
+            |          _writeToClient
+            |          
+            |--0.69%--_raw_spin_lock_bh
+            |          
+            |--0.65%--ep_item_poll.isra.0
+            |          ep_send_events
+            |          ep_poll
+            |          do_epoll_wait
+            |          __x64_sys_epoll_wait
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          epoll_wait
+            |          aeApiPoll.constprop.0
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.65%--__tcp_transmit_skb
+            |          |          
+            |           --0.51%--tcp_write_xmit
+            |                     __tcp_push_pending_frames
+            |                     tcp_sendmsg_locked
+            |                     tcp_sendmsg
+            |                     sock_write_iter
+            |          
+            |--0.65%--sdsAllocSize (inlined)
+            |          sdsfree (inlined)
+            |          freeStringObject (inlined)
+            |          freeStringObject (inlined)
+            |          decrRefCount (inlined)
+            |          dbSetValue (inlined)
+            |          setKey
+            |          setGenericCommand
+            |          setCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.61%--__rdtsc (inlined)
+            |          getMonotonicUs_x86
+            |          
+            |--0.61%--avc_lookup
+            |          avc_has_perm_noaudit
+            |          avc_has_perm
+            |          
+            |--0.59%--read_tsc
+            |          |          
+            |           --0.57%--ktime_get
+            |          
+             --0.53%--skb_attempt_defer_free
+                       tcp_recvmsg_locked
+                       tcp_recvmsg
+                       sock_recvmsg
+                       sock_read_iter
+                       vfs_read
+                       ksys_read
+                       do_syscall_64
+                       entry_SYSCALL_64_after_hwframe
+                       __libc_read (inlined)
+                       connSocketRead (inlined)
+                       connRead (inlined)
+                       readToQueryBuf.part.0.lto_priv.0
+                       readToQueryBuf (inlined)
+                       readQueryFromClient
+                       callHandler (inlined)
+                       connSocketEventHandler (inlined)
+                       aeFireFileEvent (inlined)
+                       aeProcessEvents (inlined)
+                       aeMain
+                       main
+                       __libc_start_call_main
+                       __libc_start_main_alias_2 (inlined)
+                       _start

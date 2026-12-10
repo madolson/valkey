@@ -1,0 +1,400 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 15K of event 'cycles'
+# Event count (approx.): 94174740727
+#
+# Overhead  Command          Shared Object      Symbol                                                   
+# ........  ...............  .................  .........................................................
+#
+     7.98%  valkey-server    libc.so.6          [.] __memmove_avx512_unaligned_erms
+            |
+            ---__memmove_avx512_unaligned_erms
+               |          
+               |--4.71%--sdscatlen
+               |          appendCommand
+               |          call (inlined)
+               |          processCommand
+               |          processCommandAndResetClient
+               |          processInputBuffer
+               |          readQueryFromClient
+               |          callHandler (inlined)
+               |          connSocketEventHandler (inlined)
+               |          aeFireFileEvent (inlined)
+               |          aeProcessEvents (inlined)
+               |          aeMain
+               |          main
+               |          __libc_start_call_main
+               |          __libc_start_main_alias_2 (inlined)
+               |          _start
+               |          
+                --2.69%--_addReplyPayloadToBuffer (inlined)
+                          _addReplyPayloadToBuffer (inlined)
+                          _addReplyToBuffer (inlined)
+                          _addReplyToBufferOrList
+                          _addReplyToBufferOrList
+                          _addReplyLongLongWithPrefix (inlined)
+                          call (inlined)
+                          processCommand
+                          processCommandAndResetClient
+                          processInputBuffer
+                          readQueryFromClient
+                          callHandler (inlined)
+                          connSocketEventHandler (inlined)
+                          aeFireFileEvent (inlined)
+                          aeProcessEvents (inlined)
+                          aeMain
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     6.38%  valkey-server    valkey-server      [.] processInputBuffer
+            |          
+            |--2.60%--prefetchStringValue (inlined)
+            |          prefetchCommandQueueKeys (inlined)
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.70%--hashtableIncrementalFindStep (inlined)
+            |          prefetchCommandQueueKeys (inlined)
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+             --0.75%--prefetchCommandQueueKeys (inlined)
+                       processInputBuffer
+                       readQueryFromClient
+                       callHandler (inlined)
+                       connSocketEventHandler (inlined)
+                       aeFireFileEvent (inlined)
+                       aeProcessEvents (inlined)
+                       aeMain
+                       main
+                       __libc_start_call_main
+                       __libc_start_main_alias_2 (inlined)
+                       _start
+     6.31%  valkey-server    valkey-server      [.] getMonotonicUs_x86
+            |          
+            |--5.36%--__rdtsc (inlined)
+            |          getMonotonicUs_x86
+            |          |          
+            |          |--3.50%--call (inlined)
+            |          |          processCommand
+            |          |          processCommandAndResetClient
+            |          |          processInputBuffer
+            |          |          readQueryFromClient
+            |          |          callHandler (inlined)
+            |          |          connSocketEventHandler (inlined)
+            |          |          aeFireFileEvent (inlined)
+            |          |          aeProcessEvents (inlined)
+            |          |          aeMain
+            |          |          main
+            |          |          __libc_start_call_main
+            |          |          __libc_start_main_alias_2 (inlined)
+            |          |          _start
+            |          |          
+            |           --1.76%--ustime
+            |                     |          
+            |                      --1.76%--call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processInputBuffer
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+             --0.95%--getMonotonicUs_x86
+                       |          
+                        --0.60%--call (inlined)
+                                  processCommand
+                                  processCommandAndResetClient
+                                  processInputBuffer
+                                  readQueryFromClient
+                                  callHandler (inlined)
+                                  connSocketEventHandler (inlined)
+                                  aeFireFileEvent (inlined)
+                                  aeProcessEvents (inlined)
+                                  aeMain
+                                  main
+                                  __libc_start_call_main
+                                  __libc_start_main_alias_2 (inlined)
+                                  _start
+     4.41%  valkey-server    valkey-server      [.] call.part.0
+            |          
+            |--2.72%--call (inlined)
+            |          processCommand
+            |          |          
+            |           --2.71%--processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+             --1.11%--updateCachedTimeWithUs (inlined)
+                       enterExecutionUnit (inlined)
+                       enterExecutionUnit (inlined)
+                       call (inlined)
+                       processCommand
+                       processCommandAndResetClient
+                       processInputBuffer
+                       readQueryFromClient
+                       callHandler (inlined)
+                       connSocketEventHandler (inlined)
+                       aeFireFileEvent (inlined)
+                       aeProcessEvents (inlined)
+                       aeMain
+                       main
+                       __libc_start_call_main
+                       __libc_start_main_alias_2 (inlined)
+                       _start
+     3.50%  valkey-server    valkey-server      [.] parseMultibulk
+            |          
+             --2.82%--parseMultibulk
+                       parseMultibulkBuffer
+                       parseInputBuffer
+                       processInputBuffer
+                       readQueryFromClient
+                       callHandler (inlined)
+                       connSocketEventHandler (inlined)
+                       aeFireFileEvent (inlined)
+                       aeProcessEvents (inlined)
+                       aeMain
+                       main
+                       __libc_start_call_main
+                       __libc_start_main_alias_2 (inlined)
+                       _start
+     3.07%  valkey-server    valkey-server      [.] string2llAVX512.lto_priv.0
+            |          
+            |--1.22%--string2llAVX512 (inlined)
+            |          parseMultibulk
+            |          parseMultibulkBuffer
+            |          parseInputBuffer
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+             --0.83%--_mm256_maskz_sub_epi8 (inlined)
+                       string2llAVX512 (inlined)
+                       parseMultibulk
+                       parseMultibulkBuffer
+                       parseInputBuffer
+                       processInputBuffer
+                       readQueryFromClient
+                       callHandler (inlined)
+                       connSocketEventHandler (inlined)
+                       aeFireFileEvent (inlined)
+                       aeProcessEvents (inlined)
+                       aeMain
+                       main
+                       __libc_start_call_main
+                       __libc_start_main_alias_2 (inlined)
+                       _start
+     3.03%  valkey-server    [kernel.kallsyms]  [k] _raw_spin_lock
+            |
+            ---_raw_spin_lock
+               |          
+               |--2.27%--sch_direct_xmit
+               |          __dev_xmit_skb
+               |          __dev_queue_xmit
+               |          ip_finish_output2
+               |          ip_output
+               |          __ip_queue_xmit
+               |          __tcp_transmit_skb
+               |          tcp_write_xmit
+               |          __tcp_push_pending_frames
+               |          tcp_sendmsg_locked
+               |          tcp_sendmsg
+               |          sock_write_iter
+               |          vfs_write
+               |          ksys_write
+               |          do_syscall_64
+               |          entry_SYSCALL_64_after_hwframe
+               |          __GI___write (inlined)
+               |          connSocketWrite (inlined)
+               |          connWrite (inlined)
+               |          _writeToClient
+               |          writeToClient (inlined)
+               |          writeToClient (inlined)
+               |          handleClientsWithPendingWrites
+               |          beforeSleep
+               |          aeProcessEvents (inlined)
+               |          aeMain
+               |          main
+               |          __libc_start_call_main
+               |          __libc_start_main_alias_2 (inlined)
+               |          _start
+               |          
+                --0.53%--__pte_offset_map_lock
+                          do_anonymous_page
+                          __handle_mm_fault
+                          handle_mm_fault
+                          do_user_addr_fault
+                          exc_page_fault
+                          asm_exc_page_fault
+                          __memmove_avx512_unaligned_erms
+     2.19%  valkey-server    valkey-server      [.] je_malloc
+            |          
+            |--1.48%--cache_bin_alloc_impl (inlined)
+            |          cache_bin_alloc_easy (inlined)
+            |          imalloc_fastpath (inlined)
+            |          je_malloc
+            |          ztrymalloc_usable_internal (inlined)
+            |          |          
+            |           --1.27%--zmalloc_usable
+            |                     createEmbeddedStringObjectWithKeyAndExpire (inlined)
+            |                     parseMultibulk
+            |                     parseMultibulkBuffer
+            |                     parseInputBuffer
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+             --0.70%--imalloc_fastpath (inlined)
+                       je_malloc
+                       ztrymalloc_usable_internal (inlined)
+                       |          
+                        --0.52%--zmalloc_usable
+                                  createEmbeddedStringObjectWithKeyAndExpire (inlined)
+                                  parseMultibulk
+                                  parseMultibulkBuffer
+                                  parseInputBuffer
+                                  processInputBuffer
+                                  readQueryFromClient
+                                  callHandler (inlined)
+                                  connSocketEventHandler (inlined)
+                                  aeFireFileEvent (inlined)
+                                  aeProcessEvents (inlined)
+                                  aeMain
+                                  main
+                                  __libc_start_call_main
+                                  __libc_start_main_alias_2 (inlined)
+                                  _start
+     2.18%  valkey-server    valkey-server      [.] je_sdallocx
+            |          
+            |--1.25%--free_fastpath (inlined)
+            |          je_sdallocx
+            |          |          
+            |           --0.91%--decrRefCount (inlined)
+            |                     freeClientArgv
+            |                     resetClient
+            |                     commandProcessed (inlined)
+            |                     commandProcessed (inlined)
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+             --0.69%--cache_bin_dalloc_easy (inlined)
+                       free_fastpath (inlined)
+                       je_sdallocx
+     2.00%  valkey-server    valkey-server      [.] findBucket.lto_priv.0
+            |          
+             --0.67%--findKeyInBucketSSE2 (inlined)
+                       findBucket (inlined)
+                       hashtableFind (inlined)
+                       hashtableFind (inlined)
+                       |          
+                        --0.56%--kvstoreHashtableFind (inlined)
+                                  dbFindWithDictIndex (inlined)
+                                  lookupKey
+                                  lookupKeyWriteWithFlags (inlined)
+                                  lookupKeyWrite (inlined)
+                                  appendCommand
+                                  call (inlined)
+                                  processCommand
+                                  processCommandAndResetClient
+                                  processInputBuffer
+                                  readQueryFromClient
+                                  callHandler (inlined)
+                                  connSocketEventHandler (inlined)
+                                  aeFireFileEvent (inlined)
+                                  aeProcessEvents (inlined)
+                                  aeMain
+                                  main
+                                  __libc_start_call_main
+                                  __libc_start_main_alias_2 (inlined)
+                                  _start
+     1.83%  valkey-server    valkey-server      [.] siphash
+            |
+            ---siphash
+               hashKey (inlined)
+               |          
+               |--1.14%--hashtableIncrementalFindInit (inlined)
+               |          hashtableIncrementalFindInit (inlined)
+               |          addKeysToIncrFindBatch
+               |          prefetchCommandQueueKeys (inlined)
+               |          processInputBuffer
+               |          readQueryFromClient
+               |          callHandler (inlined)
+               |          connSocketEventHandler (inlined)
+               |          aeFireFileEvent (inlined)
+               |          aeProcessEvents (inlined)
+               |          aeMain
+               |          main
+               |          __libc_start_call_main
+               |          __libc_start_main_alias_2 (inlined)
+               |          _start
+               |          
+                --0.69%--hashtableFind (inlined)
+                          hashtableFind (inlined)
+                          kvstoreHashtableFind (inlined)
+                          dbFindWithDictIndex (inlined)
+                          lookupKey
+                          lookupKeyWriteWithFlags (inlined)
