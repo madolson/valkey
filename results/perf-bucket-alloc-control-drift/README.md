@@ -37,3 +37,18 @@ when the change touches only hashtable.c bucket allocation?
 
 Verdict: RESULT: NEUTRAL if either explanation holds (explanation on line 2); INCONCLUSIVE otherwise.
 Never WIN: no new code.
+
+## Outcome: BLOCKED (desktop disk full, Midway credentials lost). No rounds ran.
+
+- `pv-bacd-1210-2100` launched 21:00 UTC (budget.sh: "OK: own(pv-*) $115.13 + $6.48 of $400; fleet
+  rolling 24h $221.11 + $6.48 of $1000"). `vph setup` died at 21:02 writing `~/.vph/runs/<run>/state.json`:
+  `OSError: [Errno 28] No space left on device` (`run.log`). The EXIT trap took it down: "run
+  pv-bacd-1210-2100 is down; it cost about $0.09", both instances terminated.
+- The desktop root filesystem (1.3 TB, shared) was at 100%, 2.9 GB free and falling (889 MB at 21:20)
+  from writers outside perf-valkey (perf-valkey uses 20 GB, `~/.vph` 0.9 GB).
+- The same minute, `~/.midway/cookie` was rewritten to 0 bytes (mtime 21:02). Every AWS call since
+  then fails: "Request to IDP URL https://midway-auth.amazon.com/SSO/redirect... did not redirect.
+  Status code: 401. You may need to authenticate by running mwinit." Restoring it needs
+  `mwinit --fido2` by a human. Polled for a restored cookie until the launch deadline (below).
+- Hypotheses are untested. To rerun: free desktop disk, `mwinit`, then
+  `run.sh pv-bacd-$(date +%m%d-%H%M)` unchanged (pre-registration above stands; new run id).
