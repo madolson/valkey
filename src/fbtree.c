@@ -1495,6 +1495,33 @@ const_sds fbtreePeekPrev(fbtreeIterator *iterator) {
     return NULL;
 }
 
+void fbtreePrefetchAhead(fbtreeIterator *iterator, unsigned long skip, unsigned long count, bool reverse) {
+    iter *it = iteratorFromOpaque(iterator);
+    if (!it->fbt || it->state == (reverse ? ITER_BEFORE_START : ITER_PAST_END)) return;
+
+    /* 'pos' counts from the next element in the direction of iteration.
+     * Only element addresses are loaded, so the misses overlap. */
+    leafNode *leaf = it->current_leaf ? it->current_leaf : (reverse ? it->fbt->rightmost_leaf : it->fbt->leftmost_leaf);
+    if (!leaf) return;
+    unsigned long pos;
+    if (!reverse)
+        pos = it->current_leaf ? it->current_index : 0;
+    else
+        pos = it->current_leaf ? (unsigned long)(leaf->header.num_items - it->current_index) : 0;
+    pos += skip;
+    while (leaf && count) {
+        unsigned long n = leaf->header.num_items;
+        if (pos >= n) {
+            pos -= n;
+            leaf = reverse ? leaf->prev : leaf->next;
+            continue;
+        }
+        valkey_prefetch(leaf->values[reverse ? n - 1 - pos : pos]);
+        pos++;
+        count--;
+    }
+}
+
 void fbtreeSeekToRank(fbtreeIterator *iterator, unsigned long rank) {
     iter *it = iteratorFromOpaque(iterator);
     if (!it->fbt || !it->fbt->root) {

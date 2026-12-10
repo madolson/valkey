@@ -44,6 +44,10 @@ const_sds fbtreePrev(fbtreeIterator *iterator);
 /* Same as fbtreeNext/fbtreePrev, without moving the iterator. */
 const_sds fbtreePeekNext(fbtreeIterator *iterator);
 const_sds fbtreePeekPrev(fbtreeIterator *iterator);
+/* Prefetch up to 'count' elements, starting 'skip' positions past the one the
+ * next fbtreeNext (fbtreePrev if 'reverse') call returns, without moving the
+ * iterator. */
+void fbtreePrefetchAhead(fbtreeIterator *iterator, unsigned long skip, unsigned long count, bool reverse);
 
 void fbtreeSeekToRank(fbtreeIterator *iterator, unsigned long rank);
 const_sds fbtreeGetAtRank(fbtreeIndex *fbt, unsigned long rank);
