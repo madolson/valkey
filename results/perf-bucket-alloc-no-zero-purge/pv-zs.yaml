@@ -1,0 +1,51 @@
+# bucket-alloc-no-zero-purge: copy of results/perf-zunion-hash-insert/pv-zs.yaml (same topology, server
+# config, durations, client shape, fill_zr.py unchanged). zinter2 removed (no expand of the result
+# table on that path), sunionstore2 added: no-harm workload that builds a new set table per command
+# (union of 2 x 1000 of a 20000 universe, ~1950 members, 32 KB bucket array) into fixed dst sdst.
+# Targets: zunion2, zunionstore2. Controls: smembers, zrange100. No-harm: sunionstore2.
+name: pv-zs
+topology:
+  ttl_hours: 3
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+    loadgen: {type: c7i.8xlarge}
+build:
+  variants:
+    base: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+    cand: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+  packages:
+    server: [perf]
+benchmark:
+  name: zs
+  tool: valkey-benchmark
+  warmup_s: 5
+  duration_s: 30
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  prepare:
+    - name: fill-zr
+      tool: custom
+      script: fill_zr.py
+      timeout_s: 1200
+  workloads:
+    - name: zunion2
+      args: [-c, 50, --threads, 4, -P, 1, -r, 10000, ZUNION, "2", "z:__rand_int__", "z:__rand_int__"]
+    - name: zunionstore2
+      args: [-c, 50, --threads, 4, -P, 1, -r, 10000, ZUNIONSTORE, zdst, "2", "z:__rand_int__", "z:__rand_int__"]
+    - name: sunionstore2
+      args: [-c, 50, --threads, 4, -P, 1, -r, 4000, SUNIONSTORE, sdst, "2", "s:__rand_int__", "s:__rand_int__"]
+    - name: smembers
+      args: [-c, 50, --threads, 4, -P, 1, -r, 4000, SMEMBERS, "s:__rand_int__"]
+    - name: zrange100
+      args: [-c, 50, --threads, 4, -P, 1, -r, 10000, ZRANGE, "z:__rand_int__", "0", "99"]
