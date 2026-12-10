@@ -1,0 +1,32 @@
+# zset-load-first-touch gate (row 80): server host only, base build (#285 head) with perf.
+# No vph benchmark is run; gate.sh starts its own valkey-server over SSM, fills zsets, SAVEs,
+# and profiles a startup load of that dump.rdb.
+name: pv-zg
+topology:
+  ttl_hours: 2
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+build:
+  variants:
+    base: {valkey: {repo: https://github.com/madolson/valkey.git, ref: c1c70c939d2eea9b99aa6416cacf3813bc3839f7}}
+  packages:
+    server: [perf]
+benchmark:
+  name: zg
+  tool: valkey-benchmark
+  warmup_s: 5
+  duration_s: 30
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  workloads:
+    - name: ping
+      args: [-c, 50, PING_INLINE]

@@ -1,0 +1,400 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles'
+# Event count (approx.): 6047425649
+#
+# Overhead  Command          Shared Object         Symbol                                               
+# ........  ...............  ....................  .....................................................
+#
+    23.40%  valkey-server    libc.so.6             [.] _IO_fread
+            |
+            ---__GI__IO_fread (inlined)
+               rioFileRead (inlined)
+               |          
+               |--15.00%--rioRead (inlined)
+               |          rioRead (inlined)
+               |          |          
+               |          |--8.67%--rdbLoadLenByRef
+               |          |          rdbLoadLen (inlined)
+               |          |          rdbGenericLoadStringObject
+               |          |          |          
+               |          |           --8.61%--rdbLoadObject
+               |          |                     rdbLoadRioInternal (inlined)
+               |          |                     rdbLoadRioWithLoadingCtx
+               |          |                     rdbLoadRio (inlined)
+               |          |                     rdbLoad
+               |          |                     loadDataFromDisk
+               |          |                     main
+               |          |                     __libc_start_call_main
+               |          |                     __libc_start_main_alias_2 (inlined)
+               |          |                     _start
+               |          |          
+               |           --6.33%--rdbGenericLoadStringObject
+               |                     rdbLoadObject
+               |                     rdbLoadRioInternal (inlined)
+               |                     rdbLoadRioWithLoadingCtx
+               |                     rdbLoadRio (inlined)
+               |                     rdbLoad
+               |                     loadDataFromDisk
+               |                     main
+               |                     __libc_start_call_main
+               |                     __libc_start_main_alias_2 (inlined)
+               |                     _start
+               |          
+                --7.45%--rioRead.part.0.lto_priv.0
+                          rioRead (inlined)
+                          |          
+                           --7.39%--rdbLoadBinaryDoubleValue (inlined)
+                                     rdbLoadObject
+                                     rdbLoadRioInternal (inlined)
+                                     rdbLoadRioWithLoadingCtx
+                                     rdbLoadRio (inlined)
+                                     rdbLoad
+                                     loadDataFromDisk
+                                     main
+                                     __libc_start_call_main
+                                     __libc_start_main_alias_2 (inlined)
+                                     _start
+    10.95%  valkey-server    valkey-server         [.] crcspeed64little
+            |
+            ---crcspeed64little
+               crcspeed64native (inlined)
+               crc64 (inlined)
+               rioGenericUpdateChecksum (inlined)
+               rioGenericUpdateChecksum (inlined)
+               rdbLoadProgressCallback
+               |          
+               |--9.63%--rioRead (inlined)
+               |          rioRead (inlined)
+               |          |          
+               |          |--8.91%--rdbGenericLoadStringObject
+               |          |          |          
+               |          |           --8.85%--rdbLoadObject
+               |          |                     rdbLoadRioInternal (inlined)
+               |          |                     rdbLoadRioWithLoadingCtx
+               |          |                     rdbLoadRio (inlined)
+               |          |                     rdbLoad
+               |          |                     loadDataFromDisk
+               |          |                     main
+               |          |                     __libc_start_call_main
+               |          |                     __libc_start_main_alias_2 (inlined)
+               |          |                     _start
+               |          |          
+               |           --0.72%--rdbLoadLenByRef
+               |                     rdbLoadLen (inlined)
+               |                     rdbGenericLoadStringObject
+               |                     rdbLoadObject
+               |                     rdbLoadRioInternal (inlined)
+               |                     rdbLoadRioWithLoadingCtx
+               |                     rdbLoadRio (inlined)
+               |                     rdbLoad
+               |                     loadDataFromDisk
+               |                     main
+               |                     __libc_start_call_main
+               |                     __libc_start_main_alias_2 (inlined)
+               |                     _start
+               |          
+                --1.26%--rioRead.part.0.lto_priv.0
+                          rioRead (inlined)
+                          rdbLoadBinaryDoubleValue (inlined)
+                          rdbLoadObject
+                          rdbLoadRioInternal (inlined)
+                          rdbLoadRioWithLoadingCtx
+                          rdbLoadRio (inlined)
+                          rdbLoad
+                          loadDataFromDisk
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     4.28%  valkey-server    valkey-server         [.] findBucketForInsert.lto_priv.0
+            |          
+             --3.74%--findBucketForInsert (inlined)
+                       insert (inlined)
+                       hashtableAddOrFind (inlined)
+                       hashtableAdd
+                       |          
+                        --3.68%--rdbLoadObject
+                                  rdbLoadRioInternal (inlined)
+                                  rdbLoadRioWithLoadingCtx
+                                  rdbLoadRio (inlined)
+                                  rdbLoad
+                                  loadDataFromDisk
+                                  main
+                                  __libc_start_call_main
+                                  __libc_start_main_alias_2 (inlined)
+                                  _start
+     3.41%  valkey-server    valkey-server         [.] findBucket.lto_priv.0
+            |          
+            |--1.62%--findKeyInBucketSSE2 (inlined)
+            |          findBucket (inlined)
+            |          |          
+            |           --1.50%--hashtableAddOrFind (inlined)
+            |                     hashtableAdd
+            |                     rdbLoadObject
+            |                     rdbLoadRioInternal (inlined)
+            |                     rdbLoadRioWithLoadingCtx
+            |                     rdbLoadRio (inlined)
+            |                     rdbLoad
+            |                     loadDataFromDisk
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+             --0.94%--findBucket (inlined)
+                       hashtableAddOrFind (inlined)
+                       hashtableAdd
+                       rdbLoadObject
+                       rdbLoadRioInternal (inlined)
+                       rdbLoadRioWithLoadingCtx
+                       rdbLoadRio (inlined)
+                       rdbLoad
+                       loadDataFromDisk
+                       main
+                       __libc_start_call_main
+                       __libc_start_main_alias_2 (inlined)
+                       _start
+     3.06%  valkey-server    libc.so.6             [.] _IO_file_xsgetn
+            |
+            ---_IO_file_xsgetn
+               __GI__IO_fread (inlined)
+               rioFileRead (inlined)
+               |          
+               |--2.10%--rioRead (inlined)
+               |          rioRead (inlined)
+               |          |          
+               |          |--1.20%--rdbGenericLoadStringObject
+               |          |          |          
+               |          |           --1.14%--rdbLoadObject
+               |          |                     rdbLoadRioInternal (inlined)
+               |          |                     rdbLoadRioWithLoadingCtx
+               |          |                     rdbLoadRio (inlined)
+               |          |                     rdbLoad
+               |          |                     loadDataFromDisk
+               |          |                     main
+               |          |                     __libc_start_call_main
+               |          |                     __libc_start_main_alias_2 (inlined)
+               |          |                     _start
+               |          |          
+               |           --0.90%--rdbLoadLenByRef
+               |                     rdbLoadLen (inlined)
+               |                     rdbGenericLoadStringObject
+               |                     rdbLoadObject
+               |                     rdbLoadRioInternal (inlined)
+               |                     rdbLoadRioWithLoadingCtx
+               |                     rdbLoadRio (inlined)
+               |                     rdbLoad
+               |                     loadDataFromDisk
+               |                     main
+               |                     __libc_start_call_main
+               |                     __libc_start_main_alias_2 (inlined)
+               |                     _start
+               |          
+                --0.95%--rioRead.part.0.lto_priv.0
+                          rioRead (inlined)
+                          rdbLoadBinaryDoubleValue (inlined)
+                          rdbLoadObject
+                          rdbLoadRioInternal (inlined)
+                          rdbLoadRioWithLoadingCtx
+                          rdbLoadRio (inlined)
+                          rdbLoad
+                          loadDataFromDisk
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     2.65%  valkey-server    valkey-server         [.] rdbLoadProgressCallback
+            |          
+             --2.05%--rdbLoadProgressCallback
+                       |          
+                        --1.57%--rioRead (inlined)
+                                  rioRead (inlined)
+                                  |          
+                                  |--0.90%--rdbLoadLenByRef
+                                  |          rdbLoadLen (inlined)
+                                  |          rdbGenericLoadStringObject
+                                  |          |          
+                                  |           --0.84%--rdbLoadObject
+                                  |                     rdbLoadRioInternal (inlined)
+                                  |                     rdbLoadRioWithLoadingCtx
+                                  |                     rdbLoadRio (inlined)
+                                  |                     rdbLoad
+                                  |                     loadDataFromDisk
+                                  |                     main
+                                  |                     __libc_start_call_main
+                                  |                     __libc_start_main_alias_2 (inlined)
+                                  |                     _start
+                                  |          
+                                   --0.66%--rdbGenericLoadStringObject
+                                             |          
+                                              --0.60%--rdbLoadObject
+                                                        rdbLoadRioInternal (inlined)
+                                                        rdbLoadRioWithLoadingCtx
+                                                        rdbLoadRio (inlined)
+                                                        rdbLoad
+                                                        loadDataFromDisk
+                                                        main
+                                                        __libc_start_call_main
+                                                        __libc_start_main_alias_2 (inlined)
+                                                        _start
+     2.64%  valkey-server    valkey-server         [.] je_malloc_usable_size
+            |          
+            |--0.84%--je_malloc_usable_size
+            |          |          
+            |           --0.72%--ztrymalloc_usable_internal (inlined)
+            |          
+            |--0.72%--rtree_leaf_elm_lookup (inlined)
+            |          rtree_metadata_read (inlined)
+            |          emap_alloc_ctx_lookup (inlined)
+            |          arena_salloc (inlined)
+            |          isalloc (inlined)
+            |          je_malloc_usable_size_impl (inlined)
+            |          je_malloc_usable_size
+            |          |          
+            |           --0.66%--ztrymalloc_usable_internal (inlined)
+            |          
+             --0.60%--sz_index2size_lookup_impl (inlined)
+                       sz_index2size_lookup (inlined)
+                       sz_index2size (inlined)
+                       arena_salloc (inlined)
+                       isalloc (inlined)
+                       je_malloc_usable_size_impl (inlined)
+                       je_malloc_usable_size
+                       |          
+                        --0.54%--ztrymalloc_usable_internal (inlined)
+     2.47%  valkey-server    libc.so.6             [.] __memcmp_evex_movbe
+            |
+            ---__memcmp_evex_movbe
+               |          
+                --2.41%--sdscmp
+                          leafCmpByValue (inlined)
+                          rdbLoadObject
+                          rdbLoadRioInternal (inlined)
+                          rdbLoadRioWithLoadingCtx
+                          rdbLoadRio (inlined)
+                          rdbLoad
+                          loadDataFromDisk
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     2.35%  valkey-server    valkey-server         [.] sdswrite
+            |
+            ---sdswrite
+               |          
+               |--1.27%--_sdsnewlen.constprop.0
+               |          sdsnewlen (inlined)
+               |          packScoreElement (inlined)
+               |          orderedIndexItemCreate (inlined)
+               |          rdbLoadObject
+               |          rdbLoadRioInternal (inlined)
+               |          rdbLoadRioWithLoadingCtx
+               |          rdbLoadRio (inlined)
+               |          rdbLoad
+               |          loadDataFromDisk
+               |          main
+               |          __libc_start_call_main
+               |          __libc_start_main_alias_2 (inlined)
+               |          _start
+               |          
+                --1.08%--_sdsnewlen
+                          sdstrynewlen (inlined)
+                          rdbGenericLoadStringObject
+                          rdbLoadObject
+                          rdbLoadRioInternal (inlined)
+                          rdbLoadRioWithLoadingCtx
+                          rdbLoadRio (inlined)
+                          rdbLoad
+                          loadDataFromDisk
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     2.17%  valkey-server    [kernel.kallsyms]     [k] rep_movs_alternative
+            |
+            ---rep_movs_alternative
+               _copy_to_iter
+               copy_page_to_iter
+               shmem_file_read_iter
+               vfs_read
+               ksys_read
+               do_syscall_64
+               entry_SYSCALL_64_after_hwframe
+               __libc_read (inlined)
+               __GI__IO_file_underflow (inlined)
+               _IO_file_xsgetn
+               __GI__IO_fread (inlined)
+               rioFileRead (inlined)
+               |          
+               |--1.45%--rioRead (inlined)
+               |          rioRead (inlined)
+               |          |          
+               |           --1.39%--rdbGenericLoadStringObject
+               |                     rdbLoadObject
+               |                     rdbLoadRioInternal (inlined)
+               |                     rdbLoadRioWithLoadingCtx
+               |                     rdbLoadRio (inlined)
+               |                     rdbLoad
+               |                     loadDataFromDisk
+               |                     main
+               |                     __libc_start_call_main
+               |                     __libc_start_main_alias_2 (inlined)
+               |                     _start
+               |          
+                --0.72%--rioRead.part.0.lto_priv.0
+                          rioRead (inlined)
+                          rdbLoadBinaryDoubleValue (inlined)
+                          rdbLoadObject
+                          rdbLoadRioInternal (inlined)
+                          rdbLoadRioWithLoadingCtx
+                          rdbLoadRio (inlined)
+                          rdbLoad
+                          loadDataFromDisk
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     2.15%  valkey-server    valkey-server         [.] rdbLoadObject
+            |          
+             --1.03%--rdbLoadObject
+                       rdbLoadRioInternal (inlined)
+                       rdbLoadRioWithLoadingCtx
+                       rdbLoadRio (inlined)
+                       rdbLoad
+                       loadDataFromDisk
+                       main
+                       __libc_start_call_main
+                       __libc_start_main_alias_2 (inlined)
+                       _start
+     2.14%  valkey-server    valkey-server         [.] siphash
+            |
+            ---siphash
+               hashKey (inlined)
+               |          
+                --2.11%--hashtableAddOrFind (inlined)
+                          hashtableAdd
+                          rdbLoadObject
+                          rdbLoadRioInternal (inlined)
+                          rdbLoadRioWithLoadingCtx
+                          rdbLoadRio (inlined)
+                          rdbLoad
+                          loadDataFromDisk
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     2.10%  valkey-server    [kernel.kallsyms]     [k] asm_exc_page_fault
+            |
+            ---asm_exc_page_fault
+               |          
+               |--1.03%--__memset_avx512_unaligned_erms
+               |          |          
+               |           --0.60%--tcache_alloc_large (inlined)
+               |                     arena_malloc (inlined)
+               |                     iallocztm (inlined)
+               |                     imalloc_no_sample (inlined)
+               |                     imalloc_body (inlined)
