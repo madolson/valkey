@@ -3452,6 +3452,23 @@ robj *objectSetExpire(robj *o, long long expire);
 void objectSetVal(robj *o, void *val);
 void objectUnembedVal(robj *o);
 void *objectGetVal(const robj *o);
+
+/* Prefetch the first lines of a RAW string value, enough to cover the reply
+ * copy of a small value. The length is not read: it sits on the first line,
+ * the one being fetched. For EMBSTR, the object's first line is already warm
+ * from the key compare, so fetch the lines after it that the value reaches. */
+#define STRING_VALUE_PREFETCH_LINES 4
+static inline void prefetchStringValue(const robj *o) {
+    const char *s = objectGetVal(o);
+    if (o->encoding == OBJ_ENCODING_EMBSTR) {
+        const char *end = s + sdslen(s);
+        const char *line = (const char *)((uintptr_t)o & ~(uintptr_t)(CACHE_LINE_SIZE - 1)) + CACHE_LINE_SIZE;
+        for (; line <= end; line += CACHE_LINE_SIZE) valkey_prefetch(line);
+        return;
+    }
+    for (int i = 0; i < STRING_VALUE_PREFETCH_LINES; i++) valkey_prefetch(s + i * CACHE_LINE_SIZE);
+}
+
 sds objectGetKey(const robj *o);
 mstime_t objectGetExpire(const robj *o);
 uint8_t objectGetLFUFrequency(robj *o);
