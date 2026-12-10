@@ -1495,31 +1495,43 @@ const_sds fbtreePeekPrev(fbtreeIterator *iterator) {
     return NULL;
 }
 
-void fbtreePrefetchAhead(fbtreeIterator *iterator, unsigned long skip, unsigned long count, bool reverse) {
+void fbtreePrefetchCursorInit(fbtreePrefetchCursor *cursor, fbtreeIterator *iterator, bool reverse) {
     iter *it = iteratorFromOpaque(iterator);
+    cursor->leaf = NULL;
+    cursor->values = NULL;
+    cursor->pos = cursor->end = 0;
+    cursor->step = reverse ? -1 : 1;
     if (!it->fbt || it->state == (reverse ? ITER_BEFORE_START : ITER_PAST_END)) return;
 
-    /* 'pos' counts from the next element in the direction of iteration.
-     * Only element addresses are loaded, so the misses overlap. */
     leafNode *leaf = it->current_leaf ? it->current_leaf : (reverse ? it->fbt->rightmost_leaf : it->fbt->leftmost_leaf);
     if (!leaf) return;
-    unsigned long pos;
-    if (!reverse)
-        pos = it->current_leaf ? it->current_index : 0;
-    else
-        pos = it->current_leaf ? (unsigned long)(leaf->header.num_items - it->current_index) : 0;
-    pos += skip;
-    while (leaf && count) {
-        unsigned long n = leaf->header.num_items;
-        if (pos >= n) {
-            pos -= n;
-            leaf = reverse ? leaf->prev : leaf->next;
-            continue;
-        }
-        valkey_prefetch(leaf->values[reverse ? n - 1 - pos : pos]);
-        pos++;
-        count--;
+    int n = leaf->header.num_items;
+    cursor->leaf = leaf;
+    cursor->values = (void *const *)leaf->values;
+    if (!reverse) {
+        cursor->pos = it->current_leaf ? it->current_index : 0;
+        cursor->end = n;
+    } else {
+        cursor->pos = (it->current_leaf ? it->current_index : n) - 1;
+        cursor->end = -1;
     }
+}
+
+bool fbtreePrefetchCursorNextLeaf(fbtreePrefetchCursor *cursor) {
+    leafNode *leaf = cursor->leaf;
+    while (leaf) {
+        leaf = cursor->step > 0 ? leaf->next : leaf->prev;
+        cursor->leaf = leaf;
+        if (!leaf) break;
+        /* One leaf ahead of the cursor: its header and first values. */
+        valkey_prefetch(cursor->step > 0 ? leaf->next : leaf->prev);
+        int n = leaf->header.num_items;
+        cursor->values = (void *const *)leaf->values;
+        cursor->pos = cursor->step > 0 ? 0 : n - 1;
+        cursor->end = cursor->step > 0 ? n : -1;
+        if (cursor->pos != cursor->end) return true;
+    }
+    return false;
 }
 
 void fbtreeSeekToRank(fbtreeIterator *iterator, unsigned long rank) {

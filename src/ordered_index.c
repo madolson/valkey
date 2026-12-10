@@ -499,8 +499,8 @@ OrderedIndexItem *orderedIndexPrev(OrderedIndexIterator *iter) {
     return (OrderedIndexItem *)fbtreePrev((fbtreeIterator *)iter);
 }
 
-void orderedIndexPrefetchAhead(OrderedIndexIterator *iter, unsigned long skip, unsigned long count, bool reverse) {
-    fbtreePrefetchAhead((fbtreeIterator *)iter, skip, count, reverse);
+void orderedIndexPrefetchCursorInit(OrderedIndexPrefetchCursor *cursor, OrderedIndexIterator *iter, bool reverse) {
+    fbtreePrefetchCursorInit(cursor, (fbtreeIterator *)iter, reverse);
 }
 
 void orderedIndexSeekToIndex(OrderedIndexIterator *iter, unsigned long index) {

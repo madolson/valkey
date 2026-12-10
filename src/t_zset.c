@@ -2640,10 +2640,11 @@ void genericZrangebyrankCommand(zrange_result_handler *handler,
 
         /* Each item is its own allocation: keep ZSET_RANGE_PREFETCH_DISTANCE
          * items in flight ahead of the reply. */
-        orderedIndexPrefetchAhead(&iter, 0, min(rangelen, ZSET_RANGE_PREFETCH_DISTANCE), reverse);
+        OrderedIndexPrefetchCursor pf;
+        orderedIndexPrefetchCursorInit(&pf, &iter, reverse);
+        for (long i = 0; i < min(rangelen, ZSET_RANGE_PREFETCH_DISTANCE); i++) orderedIndexPrefetchCursorStep(&pf);
         while (rangelen--) {
-            if (rangelen >= ZSET_RANGE_PREFETCH_DISTANCE)
-                orderedIndexPrefetchAhead(&iter, ZSET_RANGE_PREFETCH_DISTANCE, 1, reverse);
+            if (rangelen >= ZSET_RANGE_PREFETCH_DISTANCE) orderedIndexPrefetchCursorStep(&pf);
             ln = reverse ? orderedIndexPrev(&iter) : orderedIndexNext(&iter);
             serverAssertWithInfo(c, zobj, ln != NULL);
             const char *ele_ptr;
@@ -2760,10 +2761,12 @@ void genericZrangebyscoreCommand(zrange_result_handler *handler,
         orderedIndexSeekToScoreRange(&iter, range->min, range->max, range->minex, range->maxex, reverse ? -offset - 1 : offset);
 
         /* See genericZrangebyrankCommand. A negative limit means no limit. */
-        orderedIndexPrefetchAhead(&iter, 0, (limit >= 0 && limit < ZSET_RANGE_PREFETCH_DISTANCE) ? limit : ZSET_RANGE_PREFETCH_DISTANCE, reverse);
+        OrderedIndexPrefetchCursor pf;
+        orderedIndexPrefetchCursorInit(&pf, &iter, reverse);
+        for (long i = 0; i < ((limit >= 0 && limit < ZSET_RANGE_PREFETCH_DISTANCE) ? limit : ZSET_RANGE_PREFETCH_DISTANCE); i++)
+            orderedIndexPrefetchCursorStep(&pf);
         while (limit--) {
-            if (limit < 0 || limit >= ZSET_RANGE_PREFETCH_DISTANCE)
-                orderedIndexPrefetchAhead(&iter, ZSET_RANGE_PREFETCH_DISTANCE, 1, reverse);
+            if (limit < 0 || limit >= ZSET_RANGE_PREFETCH_DISTANCE) orderedIndexPrefetchCursorStep(&pf);
             ln = reverse ? orderedIndexPrev(&iter) : orderedIndexNext(&iter);
             if (ln == NULL) break;
             /* Abort when the node is no longer in range. */
@@ -2999,10 +3002,12 @@ void genericZrangebylexCommand(zrange_result_handler *handler,
         orderedIndexSeekToLexRange(&iter, range->min, range->max, range->minex, range->maxex, reverse ? -offset - 1 : offset);
 
         /* See genericZrangebyrankCommand. A negative limit means no limit. */
-        orderedIndexPrefetchAhead(&iter, 0, (limit >= 0 && limit < ZSET_RANGE_PREFETCH_DISTANCE) ? limit : ZSET_RANGE_PREFETCH_DISTANCE, reverse);
+        OrderedIndexPrefetchCursor pf;
+        orderedIndexPrefetchCursorInit(&pf, &iter, reverse);
+        for (long i = 0; i < ((limit >= 0 && limit < ZSET_RANGE_PREFETCH_DISTANCE) ? limit : ZSET_RANGE_PREFETCH_DISTANCE); i++)
+            orderedIndexPrefetchCursorStep(&pf);
         while (limit--) {
-            if (limit < 0 || limit >= ZSET_RANGE_PREFETCH_DISTANCE)
-                orderedIndexPrefetchAhead(&iter, ZSET_RANGE_PREFETCH_DISTANCE, 1, reverse);
+            if (limit < 0 || limit >= ZSET_RANGE_PREFETCH_DISTANCE) orderedIndexPrefetchCursorStep(&pf);
             ln = reverse ? orderedIndexPrev(&iter) : orderedIndexNext(&iter);
             if (ln == NULL) break;
             /* Abort when the node is no longer in range. */

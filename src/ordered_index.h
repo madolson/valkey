@@ -28,6 +28,7 @@
  * feature B+ tree (fbtree); see ordered_index.c. */
 
 #include "sds.h"
+#include "fbtree.h"
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -188,10 +189,19 @@ OrderedIndexItem *orderedIndexNext(OrderedIndexIterator *iter);
 /* Advance iterator backward. Returns the previous item, or NULL at start. */
 OrderedIndexItem *orderedIndexPrev(OrderedIndexIterator *iter);
 
-/* Prefetch up to 'count' items, starting 'skip' positions past the one the
- * next orderedIndexNext (orderedIndexPrev if 'reverse') call returns, without
- * moving the iterator. */
-void orderedIndexPrefetchAhead(OrderedIndexIterator *iter, unsigned long skip, unsigned long count, bool reverse);
+/* Prefetch cursor: walks the items ahead of an iterator, one per step, so a
+ * caller can keep a fixed number of items in flight. The step is inline; the
+ * backend's only call is at a leaf boundary. */
+typedef fbtreePrefetchCursor OrderedIndexPrefetchCursor;
+
+/* Position 'cursor' at the item the next orderedIndexNext (orderedIndexPrev if
+ * 'reverse') call returns, without moving the iterator. */
+void orderedIndexPrefetchCursorInit(OrderedIndexPrefetchCursor *cursor, OrderedIndexIterator *iter, bool reverse);
+
+/* Prefetch the item under the cursor and advance it one item. */
+static inline void orderedIndexPrefetchCursorStep(OrderedIndexPrefetchCursor *cursor) {
+    fbtreePrefetchCursorStep(cursor);
+}
 
 /* Position the cursor before rank N (Java ListIterator semantics). After
  * seeking:

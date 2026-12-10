@@ -44,10 +44,27 @@ const_sds fbtreePrev(fbtreeIterator *iterator);
 /* Same as fbtreeNext/fbtreePrev, without moving the iterator. */
 const_sds fbtreePeekNext(fbtreeIterator *iterator);
 const_sds fbtreePeekPrev(fbtreeIterator *iterator);
-/* Prefetch up to 'count' elements, starting 'skip' positions past the one the
- * next fbtreeNext (fbtreePrev if 'reverse') call returns, without moving the
- * iterator. */
-void fbtreePrefetchAhead(fbtreeIterator *iterator, unsigned long skip, unsigned long count, bool reverse);
+/* Walks the items ahead of an iterator, one per step, so a caller can keep a
+ * fixed number of items in flight. 'values' is the current leaf's item array;
+ * leaving it costs one call, fbtreePrefetchCursorNextLeaf(). */
+typedef struct {
+    void *const *values;
+    void *leaf;
+    int pos;  /* Index in 'values' of the next item to prefetch */
+    int end;  /* One past the last index in the direction of the walk */
+    int step; /* 1 forward, -1 reverse */
+} fbtreePrefetchCursor;
+/* Positions the cursor at the item the next fbtreeNext (fbtreePrev if
+ * 'reverse') call returns, without moving the iterator. */
+void fbtreePrefetchCursorInit(fbtreePrefetchCursor *cursor, fbtreeIterator *iterator, bool reverse);
+/* Moves the cursor to the next non-empty leaf. Returns false past the end. */
+bool fbtreePrefetchCursorNextLeaf(fbtreePrefetchCursor *cursor);
+/* Prefetches the item under the cursor and advances one item. */
+static inline void fbtreePrefetchCursorStep(fbtreePrefetchCursor *cursor) {
+    if (cursor->pos == cursor->end && !fbtreePrefetchCursorNextLeaf(cursor)) return;
+    __builtin_prefetch(cursor->values[cursor->pos]);
+    cursor->pos += cursor->step;
+}
 
 void fbtreeSeekToRank(fbtreeIterator *iterator, unsigned long rank);
 const_sds fbtreeGetAtRank(fbtreeIndex *fbt, unsigned long rank);
