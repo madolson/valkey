@@ -1,0 +1,984 @@
+   100.00%  valkey-server
+            |          
+            |--9.38%--__memmove_avx512_unaligned_erms
+            |          |          
+            |          |--4.78%--_addReplyPayloadToBuffer (inlined)
+            |          |          _addReplyPayloadToBuffer (inlined)
+            |          |          _addReplyToBuffer (inlined)
+            |          |          _addReplyToBufferOrList
+            |          |          _addReplyToBufferOrList
+            |          |          |          
+            |          |           --4.76%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+            |          |                     _addReplyBulkCBufferFused (inlined)
+            |          |                     addWritePreparedReplyBulkCBuffer (inlined)
+            |          |                     addListQuicklistRangeReply
+            |          |                     call (inlined)
+            |          |                     processCommand
+            |          |                     processCommandAndResetClient
+            |          |                     processPendingCommandAndInputBuffer
+            |          |                     processClientsCommandsBatch
+            |          |                     processClientsCommandsBatch
+            |          |                     |          
+            |          |                     |--2.93%--addCommandToBatchAndProcessIfFull
+            |          |                     |          batchClientRead (inlined)
+            |          |                     |          readQueryFromClient
+            |          |                     |          callHandler (inlined)
+            |          |                     |          connSocketEventHandler (inlined)
+            |          |                     |          aeFireFileEvent (inlined)
+            |          |                     |          aeProcessEvents (inlined)
+            |          |                     |          aeMain
+            |          |                     |          main
+            |          |                     |          __libc_start_call_main
+            |          |                     |          __libc_start_main_alias_2 (inlined)
+            |          |                     |          _start
+            |          |                     |          
+            |          |                      --1.82%--beforeSleep
+            |          |                                aeProcessEvents (inlined)
+            |          |                                aeMain
+            |          |                                main
+            |          |                                __libc_start_call_main
+            |          |                                __libc_start_main_alias_2 (inlined)
+            |          |                                _start
+            |          |          
+            |           --4.57%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+            |                     _addReplyBulkCBufferFused (inlined)
+            |                     addWritePreparedReplyBulkCBuffer (inlined)
+            |                     addListQuicklistRangeReply
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                     |--3.11%--addCommandToBatchAndProcessIfFull
+            |                     |          batchClientRead (inlined)
+            |                     |          readQueryFromClient
+            |                     |          callHandler (inlined)
+            |                     |          connSocketEventHandler (inlined)
+            |                     |          aeFireFileEvent (inlined)
+            |                     |          aeProcessEvents (inlined)
+            |                     |          aeMain
+            |                     |          main
+            |                     |          __libc_start_call_main
+            |                     |          __libc_start_main_alias_2 (inlined)
+            |                     |          _start
+            |                     |          
+            |                      --1.46%--beforeSleep
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--3.88%--_raw_spin_lock
+            |          |          
+            |           --3.64%--sch_direct_xmit
+            |                     __dev_xmit_skb
+            |                     __dev_queue_xmit
+            |                     ip_finish_output2
+            |                     ip_output
+            |                     __ip_queue_xmit
+            |                     __tcp_transmit_skb
+            |                     tcp_write_xmit
+            |                     __tcp_push_pending_frames
+            |                     tcp_sendmsg_locked
+            |                     tcp_sendmsg
+            |                     sock_write_iter
+            |                     vfs_write
+            |                     ksys_write
+            |                     do_syscall_64
+            |                     entry_SYSCALL_64_after_hwframe
+            |                     __GI___write (inlined)
+            |                     connSocketWrite.lto_priv.0
+            |                     connWrite (inlined)
+            |                     _writeToClient
+            |                     writeToClient (inlined)
+            |                     writeToClient (inlined)
+            |                     handleClientsWithPendingWrites
+            |                     beforeSleep
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--3.60%--rep_movs_alternative
+            |          |          
+            |          |--2.33%--_copy_from_iter
+            |          |          skb_do_copy_data_nocache
+            |          |          tcp_sendmsg_locked
+            |          |          tcp_sendmsg
+            |          |          sock_write_iter
+            |          |          vfs_write
+            |          |          ksys_write
+            |          |          do_syscall_64
+            |          |          entry_SYSCALL_64_after_hwframe
+            |          |          __GI___write (inlined)
+            |          |          connSocketWrite.lto_priv.0
+            |          |          connWrite (inlined)
+            |          |          _writeToClient
+            |          |          writeToClient (inlined)
+            |          |          writeToClient (inlined)
+            |          |          handleClientsWithPendingWrites
+            |          |          beforeSleep
+            |          |          aeProcessEvents (inlined)
+            |          |          aeMain
+            |          |          main
+            |          |          __libc_start_call_main
+            |          |          __libc_start_main_alias_2 (inlined)
+            |          |          _start
+            |          |          
+            |           --1.27%--_copy_to_iter
+            |                     __skb_datagram_iter
+            |                     skb_copy_datagram_iter
+            |                     tcp_recvmsg_locked
+            |                     tcp_recvmsg
+            |                     sock_recvmsg
+            |                     sock_read_iter
+            |                     vfs_read
+            |                     ksys_read
+            |                     do_syscall_64
+            |                     entry_SYSCALL_64_after_hwframe
+            |                     __libc_read (inlined)
+            |                     connSocketRead (inlined)
+            |                     connRead (inlined)
+            |                     readToQueryBuf.part.0.lto_priv.0
+            |                     readToQueryBuf (inlined)
+            |                     batchClientRead (inlined)
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--3.14%--lpSeek
+            |          quicklistNext (inlined)
+            |          addListQuicklistRangeReply
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          |          
+            |          |--1.98%--addCommandToBatchAndProcessIfFull
+            |          |          batchClientRead (inlined)
+            |          |          readQueryFromClient
+            |          |          callHandler (inlined)
+            |          |          connSocketEventHandler (inlined)
+            |          |          aeFireFileEvent (inlined)
+            |          |          aeProcessEvents (inlined)
+            |          |          aeMain
+            |          |          main
+            |          |          __libc_start_call_main
+            |          |          __libc_start_main_alias_2 (inlined)
+            |          |          _start
+            |          |          
+            |           --1.15%--beforeSleep
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--3.02%--__memmove_avx512_unaligned_erms
+            |          |          
+            |          |--1.55%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+            |          |          _addReplyBulkCBufferFused (inlined)
+            |          |          addWritePreparedReplyBulkCBuffer (inlined)
+            |          |          addListQuicklistRangeReply
+            |          |          call (inlined)
+            |          |          processCommand
+            |          |          processCommandAndResetClient
+            |          |          processPendingCommandAndInputBuffer
+            |          |          processClientsCommandsBatch
+            |          |          processClientsCommandsBatch
+            |          |          |          
+            |          |           --1.08%--addCommandToBatchAndProcessIfFull
+            |          |                     batchClientRead (inlined)
+            |          |                     readQueryFromClient
+            |          |                     callHandler (inlined)
+            |          |                     connSocketEventHandler (inlined)
+            |          |                     aeFireFileEvent (inlined)
+            |          |                     aeProcessEvents (inlined)
+            |          |                     aeMain
+            |          |                     main
+            |          |                     __libc_start_call_main
+            |          |                     __libc_start_main_alias_2 (inlined)
+            |          |                     _start
+            |          |          
+            |           --1.45%--_addReplyPayloadToBuffer (inlined)
+            |                     _addReplyPayloadToBuffer (inlined)
+            |                     _addReplyToBuffer (inlined)
+            |                     _addReplyToBufferOrList
+            |                     _addReplyToBufferOrList
+            |                     |          
+            |                      --1.45%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+            |                                _addReplyBulkCBufferFused (inlined)
+            |                                addWritePreparedReplyBulkCBuffer (inlined)
+            |                                addListQuicklistRangeReply
+            |                                call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processPendingCommandAndInputBuffer
+            |                                processClientsCommandsBatch
+            |                                processClientsCommandsBatch
+            |                                |          
+            |                                |--0.91%--addCommandToBatchAndProcessIfFull
+            |                                |          batchClientRead (inlined)
+            |                                |          readQueryFromClient
+            |                                |          callHandler (inlined)
+            |                                |          connSocketEventHandler (inlined)
+            |                                |          aeFireFileEvent (inlined)
+            |                                |          aeProcessEvents (inlined)
+            |                                |          aeMain
+            |                                |          main
+            |                                |          __libc_start_call_main
+            |                                |          __libc_start_main_alias_2 (inlined)
+            |                                |          _start
+            |                                |          
+            |                                 --0.54%--beforeSleep
+            |                                           aeProcessEvents (inlined)
+            |                                           aeMain
+            |                                           main
+            |                                           __libc_start_call_main
+            |                                           __libc_start_main_alias_2 (inlined)
+            |                                           _start
+            |          
+            |--2.60%--ena_start_xmit
+            |          dev_hard_start_xmit
+            |          sch_direct_xmit
+            |          __dev_xmit_skb
+            |          __dev_queue_xmit
+            |          ip_finish_output2
+            |          ip_output
+            |          __ip_queue_xmit
+            |          __tcp_transmit_skb
+            |          tcp_write_xmit
+            |          __tcp_push_pending_frames
+            |          tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          vfs_write
+            |          ksys_write
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--2.56%--tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          vfs_write
+            |          ksys_write
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--2.32%--lpNext
+            |          quicklistNext (inlined)
+            |          addListQuicklistRangeReply
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          |          
+            |          |--1.36%--addCommandToBatchAndProcessIfFull
+            |          |          batchClientRead (inlined)
+            |          |          readQueryFromClient
+            |          |          callHandler (inlined)
+            |          |          connSocketEventHandler (inlined)
+            |          |          aeFireFileEvent (inlined)
+            |          |          aeProcessEvents (inlined)
+            |          |          aeMain
+            |          |          main
+            |          |          __libc_start_call_main
+            |          |          __libc_start_main_alias_2 (inlined)
+            |          |          _start
+            |          |          
+            |           --0.96%--beforeSleep
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--2.32%--sock_poll
+            |          ep_item_poll.isra.0
+            |          ep_send_events
+            |          ep_poll
+            |          do_epoll_wait
+            |          __x64_sys_epoll_wait
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          epoll_wait
+            |          aeApiPoll.constprop.0
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--2.06%--quicklistNext (inlined)
+            |          addListQuicklistRangeReply
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          |          
+            |          |--1.36%--addCommandToBatchAndProcessIfFull
+            |          |          batchClientRead (inlined)
+            |          |          readQueryFromClient
+            |          |          callHandler (inlined)
+            |          |          connSocketEventHandler (inlined)
+            |          |          aeFireFileEvent (inlined)
+            |          |          aeProcessEvents (inlined)
+            |          |          aeMain
+            |          |          main
+            |          |          __libc_start_call_main
+            |          |          __libc_start_main_alias_2 (inlined)
+            |          |          _start
+            |          |          
+            |           --0.70%--beforeSleep
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.90%--lpCurrentEncodedSizeUnsafe (inlined)
+            |          lpSkip
+            |          lpNext
+            |          quicklistNext (inlined)
+            |          addListQuicklistRangeReply
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          |          
+            |          |--1.20%--addCommandToBatchAndProcessIfFull
+            |          |          batchClientRead (inlined)
+            |          |          readQueryFromClient
+            |          |          callHandler (inlined)
+            |          |          connSocketEventHandler (inlined)
+            |          |          aeFireFileEvent (inlined)
+            |          |          aeProcessEvents (inlined)
+            |          |          aeMain
+            |          |          main
+            |          |          __libc_start_call_main
+            |          |          __libc_start_main_alias_2 (inlined)
+            |          |          _start
+            |          |          
+            |           --0.70%--beforeSleep
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.80%--_addReplyPayloadToBuffer (inlined)
+            |          |          
+            |          |--0.95%--_addReplyPayloadToBuffer (inlined)
+            |          |          _addReplyToBuffer (inlined)
+            |          |          _addReplyToBufferOrList
+            |          |          _addReplyToBufferOrList
+            |          |          _addReplyBulkCBufferFused.part.0.lto_priv.0
+            |          |          _addReplyBulkCBufferFused (inlined)
+            |          |          addWritePreparedReplyBulkCBuffer (inlined)
+            |          |          addListQuicklistRangeReply
+            |          |          call (inlined)
+            |          |          processCommand
+            |          |          processCommandAndResetClient
+            |          |          processPendingCommandAndInputBuffer
+            |          |          processClientsCommandsBatch
+            |          |          processClientsCommandsBatch
+            |          |          |          
+            |          |           --0.66%--addCommandToBatchAndProcessIfFull
+            |          |                     batchClientRead (inlined)
+            |          |                     readQueryFromClient
+            |          |                     callHandler (inlined)
+            |          |                     connSocketEventHandler (inlined)
+            |          |                     aeFireFileEvent (inlined)
+            |          |                     aeProcessEvents (inlined)
+            |          |                     aeMain
+            |          |                     main
+            |          |                     __libc_start_call_main
+            |          |                     __libc_start_main_alias_2 (inlined)
+            |          |                     _start
+            |          |          
+            |           --0.86%--_addReplyToBuffer (inlined)
+            |                     _addReplyToBufferOrList
+            |                     _addReplyToBufferOrList
+            |                     |          
+            |                      --0.85%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+            |                                _addReplyBulkCBufferFused (inlined)
+            |                                addWritePreparedReplyBulkCBuffer (inlined)
+            |                                addListQuicklistRangeReply
+            |                                call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processPendingCommandAndInputBuffer
+            |                                processClientsCommandsBatch
+            |                                processClientsCommandsBatch
+            |                                |          
+            |                                 --0.56%--addCommandToBatchAndProcessIfFull
+            |                                           batchClientRead (inlined)
+            |                                           readQueryFromClient
+            |                                           callHandler (inlined)
+            |                                           connSocketEventHandler (inlined)
+            |                                           aeFireFileEvent (inlined)
+            |                                           aeProcessEvents (inlined)
+            |                                           aeMain
+            |                                           main
+            |                                           __libc_start_call_main
+            |                                           __libc_start_main_alias_2 (inlined)
+            |                                           _start
+            |          
+            |--1.73%--tcp_poll
+            |          sock_poll
+            |          ep_item_poll.isra.0
+            |          ep_send_events
+            |          ep_poll
+            |          do_epoll_wait
+            |          __x64_sys_epoll_wait
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          epoll_wait
+            |          aeApiPoll.constprop.0
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.72%--tcp_recvmsg_locked
+            |          tcp_recvmsg
+            |          sock_recvmsg
+            |          sock_read_iter
+            |          vfs_read
+            |          ksys_read
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __libc_read (inlined)
+            |          connSocketRead (inlined)
+            |          connRead (inlined)
+            |          readToQueryBuf.part.0.lto_priv.0
+            |          readToQueryBuf (inlined)
+            |          batchClientRead (inlined)
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.66%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+            |          _addReplyBulkCBufferFused (inlined)
+            |          addWritePreparedReplyBulkCBuffer (inlined)
+            |          addListQuicklistRangeReply
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          |          
+            |          |--1.10%--addCommandToBatchAndProcessIfFull
+            |          |          batchClientRead (inlined)
+            |          |          readQueryFromClient
+            |          |          callHandler (inlined)
+            |          |          connSocketEventHandler (inlined)
+            |          |          aeFireFileEvent (inlined)
+            |          |          aeProcessEvents (inlined)
+            |          |          aeMain
+            |          |          main
+            |          |          __libc_start_call_main
+            |          |          __libc_start_main_alias_2 (inlined)
+            |          |          _start
+            |          |          
+            |           --0.56%--beforeSleep
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.65%--__memmove_avx512_unaligned_erms
+            |          |          
+            |          |--0.89%--_addReplyPayloadToBuffer (inlined)
+            |          |          _addReplyPayloadToBuffer (inlined)
+            |          |          _addReplyToBuffer (inlined)
+            |          |          _addReplyToBufferOrList
+            |          |          _addReplyToBufferOrList
+            |          |          _addReplyBulkCBufferFused.part.0.lto_priv.0
+            |          |          _addReplyBulkCBufferFused (inlined)
+            |          |          addWritePreparedReplyBulkCBuffer (inlined)
+            |          |          addListQuicklistRangeReply
+            |          |          call (inlined)
+            |          |          processCommand
+            |          |          processCommandAndResetClient
+            |          |          processPendingCommandAndInputBuffer
+            |          |          processClientsCommandsBatch
+            |          |          processClientsCommandsBatch
+            |          |          |          
+            |          |           --0.62%--addCommandToBatchAndProcessIfFull
+            |          |                     batchClientRead (inlined)
+            |          |                     readQueryFromClient
+            |          |                     callHandler (inlined)
+            |          |                     connSocketEventHandler (inlined)
+            |          |                     aeFireFileEvent (inlined)
+            |          |                     aeProcessEvents (inlined)
+            |          |                     aeMain
+            |          |                     main
+            |          |                     __libc_start_call_main
+            |          |                     __libc_start_main_alias_2 (inlined)
+            |          |                     _start
+            |          |          
+            |           --0.76%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+            |                     _addReplyBulkCBufferFused (inlined)
+            |                     addWritePreparedReplyBulkCBuffer (inlined)
+            |                     addListQuicklistRangeReply
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |          
+            |--1.65%--lpGetWithSize (inlined)
+            |          lpGet (inlined)
+            |          lpGetValue
+            |          quicklistNext (inlined)
+            |          addListQuicklistRangeReply
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          |          
+            |          |--1.07%--addCommandToBatchAndProcessIfFull
+            |          |          batchClientRead (inlined)
+            |          |          readQueryFromClient
+            |          |          callHandler (inlined)
+            |          |          connSocketEventHandler (inlined)
+            |          |          aeFireFileEvent (inlined)
+            |          |          aeProcessEvents (inlined)
+            |          |          aeMain
+            |          |          main
+            |          |          __libc_start_call_main
+            |          |          __libc_start_main_alias_2 (inlined)
+            |          |          _start
+            |          |          
+            |           --0.58%--beforeSleep
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.14%--ull2string
+            |          ll2string (inlined)
+            |          |          
+            |           --1.05%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+            |                     _addReplyBulkCBufferFused (inlined)
+            |                     addWritePreparedReplyBulkCBuffer (inlined)
+            |                     addListQuicklistRangeReply
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --0.67%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.11%--lpGetValue
+            |          quicklistNext (inlined)
+            |          addListQuicklistRangeReply
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          |          
+            |           --0.65%--addCommandToBatchAndProcessIfFull
+            |                     batchClientRead (inlined)
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.08%--string2ll (inlined)
+            |          
+            |--1.01%--_addReplyToBufferOrList
+            |          |          
+            |           --0.93%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+            |                     _addReplyBulkCBufferFused (inlined)
+            |                     addWritePreparedReplyBulkCBuffer (inlined)
+            |                     addListQuicklistRangeReply
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --0.64%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--0.98%--entry_SYSCALL_64
+            |          |          
+            |           --0.54%--__libc_read (inlined)
+            |                     |          
+            |                      --0.52%--connSocketRead (inlined)
+            |                                connRead (inlined)
+            |                                readToQueryBuf.part.0.lto_priv.0
+            |                                readToQueryBuf (inlined)
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--0.85%--quicklistGetIteratorAtIdx
+            |          addListQuicklistRangeReply
+            |          |          
+            |           --0.85%--call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --0.62%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--0.84%--tcp_current_mss
+            |          tcp_send_mss
+            |          tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          vfs_write
+            |          ksys_write
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.79%--__rdtsc (inlined)
+            |          getMonotonicUs_x86
+            |          
+            |--0.76%--quicklistIterGetNodeEntry (inlined)
+            |          quicklistNext (inlined)
+            |          addListQuicklistRangeReply
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          
+            |--0.75%--skb_attempt_defer_free
+            |          tcp_recvmsg_locked
+            |          tcp_recvmsg
+            |          sock_recvmsg
+            |          sock_read_iter
+            |          vfs_read
+            |          ksys_read
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __libc_read (inlined)
+            |          connSocketRead (inlined)
+            |          connRead (inlined)
+            |          readToQueryBuf.part.0.lto_priv.0
+            |          readToQueryBuf (inlined)
+            |          batchClientRead (inlined)
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.73%--__list_del_entry_valid_or_report
+            |          
+            |--0.71%--fdget_pos
+            |          
+            |--0.66%--avc_lookup
+            |          avc_has_perm_noaudit
+            |          avc_has_perm
+            |          
+            |--0.64%--lpSkip
+            |          lpNext
+            |          quicklistNext (inlined)
+            |          addListQuicklistRangeReply
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          
+            |--0.64%--ep_item_poll.isra.0
+            |          ep_send_events
+            |          ep_poll
+            |          do_epoll_wait
+            |          __x64_sys_epoll_wait
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          epoll_wait
+            |          aeApiPoll.constprop.0
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.63%--hashtableIncrementalFindStep
+            |          prefetchEntry (inlined)
+            |          hashtablePrefetch (inlined)
+            |          prefetchCommands (inlined)
+            |          processClientsCommandsBatch
+            |          
+            |--0.62%--parseMultibulk
+            |          parseMultibulkBuffer
+            |          parseInputBuffer
+            |          batchClientRead (inlined)
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.62%--ena_xmit_common
+            |          ena_start_xmit
+            |          dev_hard_start_xmit
+            |          sch_direct_xmit
+            |          __dev_xmit_skb
+            |          __dev_queue_xmit
+            |          ip_finish_output2
+            |          ip_output
+            |          __ip_queue_xmit
+            |          __tcp_transmit_skb
+            |          tcp_write_xmit
+            |          __tcp_push_pending_frames
+            |          tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          vfs_write
+            |          ksys_write
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.58%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+            |          _addReplyBulkCBufferFused (inlined)
+            |          addWritePreparedReplyBulkCBuffer (inlined)
+            |          addListQuicklistRangeReply
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          
+            |--0.57%--skb_clone
+            |          __tcp_transmit_skb
+            |          tcp_write_xmit
+            |          __tcp_push_pending_frames
+            |          tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          vfs_write
+            |          ksys_write
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.57%--__tcp_cleanup_rbuf
+            |          tcp_recvmsg_locked
+            |          tcp_recvmsg
+            |          sock_recvmsg
+            |          sock_read_iter
+            |          vfs_read
+            |          ksys_read
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __libc_read (inlined)
+            |          connSocketRead (inlined)
+            |          connRead (inlined)
+            |          readToQueryBuf.part.0.lto_priv.0
+            |          readToQueryBuf (inlined)
+            |          batchClientRead (inlined)
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.55%--read_tsc
+            |          |          
+            |           --0.50%--ktime_get
+            |          
+            |--0.51%--_raw_spin_lock_bh
+            |          
+             --0.50%--ll2string (inlined)
+                       _addReplyBulkCBufferFused.part.0.lto_priv.0
+                       _addReplyBulkCBufferFused (inlined)
+                       addWritePreparedReplyBulkCBuffer (inlined)
+                       addListQuicklistRangeReply
+                       call (inlined)
+                       processCommand
+                       processCommandAndResetClient
+                       processPendingCommandAndInputBuffer
+                       processClientsCommandsBatch
+                       processClientsCommandsBatch

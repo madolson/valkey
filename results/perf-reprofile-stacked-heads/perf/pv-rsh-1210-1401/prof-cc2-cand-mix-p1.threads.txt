@@ -1,0 +1,868 @@
+   100.00%  valkey-server
+            |          
+            |--7.08%--_raw_spin_lock
+            |          |          
+            |           --6.58%--sch_direct_xmit
+            |                     __dev_xmit_skb
+            |                     __dev_queue_xmit
+            |                     ip_finish_output2
+            |                     ip_output
+            |                     __ip_queue_xmit
+            |                     __tcp_transmit_skb
+            |                     tcp_write_xmit
+            |                     __tcp_push_pending_frames
+            |                     tcp_sendmsg_locked
+            |                     tcp_sendmsg
+            |                     sock_write_iter
+            |                     vfs_write
+            |                     ksys_write
+            |                     do_syscall_64
+            |                     entry_SYSCALL_64_after_hwframe
+            |                     __GI___write (inlined)
+            |                     connSocketWrite.lto_priv.0
+            |                     connWrite (inlined)
+            |                     _writeToClient
+            |                     writeToClient (inlined)
+            |                     writeToClient (inlined)
+            |                     handleClientsWithPendingWrites
+            |                     beforeSleep
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--4.27%--ena_start_xmit
+            |          dev_hard_start_xmit
+            |          sch_direct_xmit
+            |          __dev_xmit_skb
+            |          __dev_queue_xmit
+            |          ip_finish_output2
+            |          ip_output
+            |          __ip_queue_xmit
+            |          __tcp_transmit_skb
+            |          tcp_write_xmit
+            |          __tcp_push_pending_frames
+            |          tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          vfs_write
+            |          ksys_write
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--3.44%--rep_movs_alternative
+            |          |          
+            |           --3.17%--_copy_to_iter
+            |                     __skb_datagram_iter
+            |                     skb_copy_datagram_iter
+            |                     tcp_recvmsg_locked
+            |                     tcp_recvmsg
+            |                     sock_recvmsg
+            |                     sock_read_iter
+            |                     vfs_read
+            |                     ksys_read
+            |                     do_syscall_64
+            |                     entry_SYSCALL_64_after_hwframe
+            |                     __libc_read (inlined)
+            |                     connSocketRead (inlined)
+            |                     connRead (inlined)
+            |                     readToQueryBuf.part.0.lto_priv.0
+            |                     readToQueryBuf (inlined)
+            |                     batchClientRead (inlined)
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--3.21%--tcp_poll
+            |          sock_poll
+            |          ep_item_poll.isra.0
+            |          ep_send_events
+            |          ep_poll
+            |          do_epoll_wait
+            |          __x64_sys_epoll_wait
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          epoll_wait
+            |          aeApiPoll.constprop.0
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--3.21%--sock_poll
+            |          ep_item_poll.isra.0
+            |          ep_send_events
+            |          ep_poll
+            |          do_epoll_wait
+            |          __x64_sys_epoll_wait
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          epoll_wait
+            |          aeApiPoll.constprop.0
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--3.12%--tcp_recvmsg_locked
+            |          tcp_recvmsg
+            |          sock_recvmsg
+            |          sock_read_iter
+            |          vfs_read
+            |          ksys_read
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __libc_read (inlined)
+            |          connSocketRead (inlined)
+            |          connRead (inlined)
+            |          readToQueryBuf.part.0.lto_priv.0
+            |          readToQueryBuf (inlined)
+            |          batchClientRead (inlined)
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--2.25%--_mm256_maskz_sub_epi8 (inlined)
+            |          string2llAVX512
+            |          parseMultibulk
+            |          parseMultibulkBuffer
+            |          parseInputBuffer
+            |          batchClientRead (inlined)
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.86%--hashtableIncrementalFindStep
+            |          prefetchEntry (inlined)
+            |          hashtablePrefetch (inlined)
+            |          prefetchCommands (inlined)
+            |          processClientsCommandsBatch
+            |          |          
+            |           --1.62%--addCommandToBatchAndProcessIfFull
+            |                     batchClientRead (inlined)
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.70%--tcp_current_mss
+            |          tcp_send_mss
+            |          tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          vfs_write
+            |          ksys_write
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.56%--avc_lookup
+            |          avc_has_perm_noaudit
+            |          avc_has_perm
+            |          |          
+            |           --0.82%--__file_has_perm
+            |                     security_file_permission
+            |                     rw_verify_area
+            |          
+            |--1.50%--ep_item_poll.isra.0
+            |          ep_send_events
+            |          ep_poll
+            |          do_epoll_wait
+            |          __x64_sys_epoll_wait
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          epoll_wait
+            |          aeApiPoll.constprop.0
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.46%--entry_SYSCALL_64
+            |          |          
+            |          |--0.79%--__libc_read (inlined)
+            |          |          |          
+            |          |           --0.78%--connSocketRead (inlined)
+            |          |                     connRead (inlined)
+            |          |                     readToQueryBuf.part.0.lto_priv.0
+            |          |                     readToQueryBuf (inlined)
+            |          |                     batchClientRead (inlined)
+            |          |                     readQueryFromClient
+            |          |                     callHandler (inlined)
+            |          |                     connSocketEventHandler (inlined)
+            |          |                     aeFireFileEvent (inlined)
+            |          |                     aeProcessEvents (inlined)
+            |          |                     aeMain
+            |          |                     main
+            |          |                     __libc_start_call_main
+            |          |                     __libc_start_main_alias_2 (inlined)
+            |          |                     _start
+            |          |          
+            |           --0.66%--__GI___write (inlined)
+            |                     connSocketWrite.lto_priv.0
+            |                     connWrite (inlined)
+            |                     _writeToClient
+            |                     |          
+            |                      --0.63%--writeToClient (inlined)
+            |                                writeToClient (inlined)
+            |                                handleClientsWithPendingWrites
+            |                                beforeSleep
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.36%--__rdtsc (inlined)
+            |          getMonotonicUs_x86
+            |          |          
+            |           --0.78%--call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --0.68%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.36%--tcp_rcv_space_adjust
+            |          tcp_recvmsg_locked
+            |          tcp_recvmsg
+            |          sock_recvmsg
+            |          sock_read_iter
+            |          vfs_read
+            |          ksys_read
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __libc_read (inlined)
+            |          connSocketRead (inlined)
+            |          connRead (inlined)
+            |          readToQueryBuf.part.0.lto_priv.0
+            |          readToQueryBuf (inlined)
+            |          batchClientRead (inlined)
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.36%--__list_del_entry_valid_or_report
+            |          |          
+            |           --1.14%--ep_send_events
+            |                     ep_poll
+            |                     do_epoll_wait
+            |                     __x64_sys_epoll_wait
+            |                     do_syscall_64
+            |                     entry_SYSCALL_64_after_hwframe
+            |                     epoll_wait
+            |                     aeApiPoll.constprop.0
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.35%--fdget_pos
+            |          |          
+            |          |--0.69%--ksys_read
+            |          |          do_syscall_64
+            |          |          entry_SYSCALL_64_after_hwframe
+            |          |          __libc_read (inlined)
+            |          |          connSocketRead (inlined)
+            |          |          connRead (inlined)
+            |          |          readToQueryBuf.part.0.lto_priv.0
+            |          |          readToQueryBuf (inlined)
+            |          |          batchClientRead (inlined)
+            |          |          readQueryFromClient
+            |          |          callHandler (inlined)
+            |          |          connSocketEventHandler (inlined)
+            |          |          aeFireFileEvent (inlined)
+            |          |          aeProcessEvents (inlined)
+            |          |          aeMain
+            |          |          main
+            |          |          __libc_start_call_main
+            |          |          __libc_start_main_alias_2 (inlined)
+            |          |          _start
+            |          |          
+            |           --0.66%--ksys_write
+            |                     do_syscall_64
+            |                     entry_SYSCALL_64_after_hwframe
+            |                     __GI___write (inlined)
+            |                     connSocketWrite.lto_priv.0
+            |                     connWrite (inlined)
+            |                     _writeToClient
+            |                     writeToClient (inlined)
+            |                     writeToClient (inlined)
+            |                     handleClientsWithPendingWrites
+            |                     beforeSleep
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.32%--skb_clone
+            |          __tcp_transmit_skb
+            |          tcp_write_xmit
+            |          __tcp_push_pending_frames
+            |          tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          vfs_write
+            |          ksys_write
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.30%--__alloc_skb
+            |          tcp_stream_alloc_skb
+            |          tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          vfs_write
+            |          ksys_write
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.22%--tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          vfs_write
+            |          ksys_write
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.12%--siphash
+            |          hashKey (inlined)
+            |          |          
+            |           --0.72%--rehashStepExpand
+            |                     |          
+            |                      --0.70%--rehashStepOnReadIfNeeded (inlined)
+            |                                rehashStepOnReadIfNeeded (inlined)
+            |                                findBucket (inlined)
+            |          
+            |--1.12%--_raw_spin_lock_bh
+            |          |          
+            |           --0.72%--lock_sock_nested
+            |          
+            |--1.02%--objectEmbeddedData (inlined)
+            |          |          
+            |           --0.99%--objectGetKey (inlined)
+            |                     |          
+            |                      --0.98%--hashtableObjectGetKey
+            |                                entryGetKey (inlined)
+            |                                |          
+            |                                 --0.90%--rehashStepExpand
+            |                                           |          
+            |                                            --0.87%--rehashStepOnReadIfNeeded (inlined)
+            |                                                      rehashStepOnReadIfNeeded (inlined)
+            |                                                      findBucket (inlined)
+            |          
+            |--1.00%--prefetchStringValue (inlined)
+            |          prefetchValue (inlined)
+            |          hashtablePrefetch (inlined)
+            |          prefetchCommands (inlined)
+            |          processClientsCommandsBatch
+            |          |          
+            |           --0.88%--addCommandToBatchAndProcessIfFull
+            |                     batchClientRead (inlined)
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--0.94%--read_tsc
+            |          |          
+            |           --0.92%--ktime_get
+            |                     |          
+            |                      --0.51%--tcp_mstamp_refresh
+            |                                tcp_rcv_space_adjust
+            |                                tcp_recvmsg_locked
+            |                                tcp_recvmsg
+            |                                sock_recvmsg
+            |                                sock_read_iter
+            |                                vfs_read
+            |                                ksys_read
+            |                                do_syscall_64
+            |                                entry_SYSCALL_64_after_hwframe
+            |                                __libc_read (inlined)
+            |                                connSocketRead (inlined)
+            |                                connRead (inlined)
+            |                                readToQueryBuf.part.0.lto_priv.0
+            |                                readToQueryBuf (inlined)
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--0.82%--tcp_update_recv_tstamps
+            |          tcp_recvmsg_locked
+            |          tcp_recvmsg
+            |          sock_recvmsg
+            |          sock_read_iter
+            |          vfs_read
+            |          ksys_read
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __libc_read (inlined)
+            |          connSocketRead (inlined)
+            |          connRead (inlined)
+            |          readToQueryBuf.part.0.lto_priv.0
+            |          readToQueryBuf (inlined)
+            |          batchClientRead (inlined)
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.82%--fput
+            |          
+            |--0.79%--tcp_tso_segs
+            |          tcp_write_xmit
+            |          __tcp_push_pending_frames
+            |          tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          vfs_write
+            |          ksys_write
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.76%--skb_attempt_defer_free
+            |          tcp_recvmsg_locked
+            |          tcp_recvmsg
+            |          sock_recvmsg
+            |          sock_read_iter
+            |          vfs_read
+            |          ksys_read
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __libc_read (inlined)
+            |          connSocketRead (inlined)
+            |          connRead (inlined)
+            |          readToQueryBuf.part.0.lto_priv.0
+            |          readToQueryBuf (inlined)
+            |          batchClientRead (inlined)
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.70%--__tcp_cleanup_rbuf
+            |          tcp_recvmsg_locked
+            |          tcp_recvmsg
+            |          sock_recvmsg
+            |          sock_read_iter
+            |          vfs_read
+            |          ksys_read
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __libc_read (inlined)
+            |          connSocketRead (inlined)
+            |          connRead (inlined)
+            |          readToQueryBuf.part.0.lto_priv.0
+            |          readToQueryBuf (inlined)
+            |          batchClientRead (inlined)
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.66%--parseMultibulk
+            |          parseMultibulkBuffer
+            |          parseInputBuffer
+            |          batchClientRead (inlined)
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.64%--ep_send_events
+            |          ep_poll
+            |          do_epoll_wait
+            |          __x64_sys_epoll_wait
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          epoll_wait
+            |          aeApiPoll.constprop.0
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.62%--tcp_write_xmit
+            |          __tcp_push_pending_frames
+            |          tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          vfs_write
+            |          ksys_write
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.62%--__memcmp_evex_movbe
+            |          dictSdsKeyCompare
+            |          compareKeys (inlined)
+            |          |          
+            |           --0.53%--hashtableIncrementalFindStep
+            |                     prefetchEntry (inlined)
+            |                     hashtablePrefetch (inlined)
+            |                     prefetchCommands (inlined)
+            |                     processClientsCommandsBatch
+            |          
+            |--0.61%--__GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.61%--objectGetKey (inlined)
+            |          hashtableObjectGetKey
+            |          entryGetKey (inlined)
+            |          
+            |--0.61%--__tcp_transmit_skb
+            |          tcp_write_xmit
+            |          __tcp_push_pending_frames
+            |          tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          vfs_write
+            |          ksys_write
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.61%--ena_xmit_common
+            |          ena_start_xmit
+            |          dev_hard_start_xmit
+            |          sch_direct_xmit
+            |          __dev_xmit_skb
+            |          __dev_queue_xmit
+            |          ip_finish_output2
+            |          ip_output
+            |          __ip_queue_xmit
+            |          __tcp_transmit_skb
+            |          tcp_write_xmit
+            |          __tcp_push_pending_frames
+            |          tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          vfs_write
+            |          ksys_write
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.59%--___slab_alloc
+            |          __slab_alloc.constprop.0
+            |          kmem_cache_alloc_node_noprof
+            |          
+            |--0.57%--sdslen (inlined)
+            |          
+            |--0.56%--__libc_read (inlined)
+            |          connSocketRead (inlined)
+            |          connRead (inlined)
+            |          readToQueryBuf.part.0.lto_priv.0
+            |          readToQueryBuf (inlined)
+            |          batchClientRead (inlined)
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.53%--ip_send_check
+            |          __ip_local_out
+            |          ip_local_out
+            |          __ip_queue_xmit
+            |          __tcp_transmit_skb
+            |          tcp_write_xmit
+            |          __tcp_push_pending_frames
+            |          tcp_sendmsg_locked
+            |          tcp_sendmsg
+            |          sock_write_iter
+            |          vfs_write
+            |          ksys_write
+            |          do_syscall_64
+            |          entry_SYSCALL_64_after_hwframe
+            |          __GI___write (inlined)
+            |          connSocketWrite.lto_priv.0
+            |          connWrite (inlined)
+            |          _writeToClient
+            |          writeToClient (inlined)
+            |          writeToClient (inlined)
+            |          handleClientsWithPendingWrites
+            |          beforeSleep
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+             --0.51%--__iowrite64_copy
+                       ena_com_write_bounce_buffer_to_dev
+                       ena_com_sq_update_tail
+                       ena_com_prepare_tx
+                       ena_xmit_common
+                       ena_start_xmit
+                       dev_hard_start_xmit
+                       sch_direct_xmit
+                       __dev_xmit_skb
+                       __dev_queue_xmit
+                       ip_finish_output2
+                       ip_output
+                       __ip_queue_xmit
+                       __tcp_transmit_skb
+                       tcp_write_xmit
+                       __tcp_push_pending_frames
+                       tcp_sendmsg_locked
+                       tcp_sendmsg
+                       sock_write_iter
+                       vfs_write
+                       ksys_write
+                       do_syscall_64
+                       entry_SYSCALL_64_after_hwframe
+                       __GI___write (inlined)
+                       connSocketWrite.lto_priv.0
+                       connWrite (inlined)
+                       _writeToClient
+                       writeToClient (inlined)
+                       writeToClient (inlined)
+                       handleClientsWithPendingWrites
+                       beforeSleep
+                       aeProcessEvents (inlined)
+                       aeMain
+                       main
+                       __libc_start_call_main
+                       __libc_start_main_alias_2 (inlined)
+                       _start

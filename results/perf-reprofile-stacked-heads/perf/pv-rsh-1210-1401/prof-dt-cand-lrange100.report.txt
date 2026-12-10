@@ -1,0 +1,400 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 14K of event 'cycles'
+# Event count (approx.): 93926217541
+#
+# Overhead  Command        Shared Object                                   Symbol                                                   
+# ........  .............  ..............................................  .........................................................
+#
+    14.06%  valkey-server  libc.so.6                                       [.] __memmove_avx512_unaligned_erms
+            |
+            ---__memmove_avx512_unaligned_erms
+               |          
+               |--7.12%--_addReplyPayloadToBuffer (inlined)
+               |          _addReplyPayloadToBuffer (inlined)
+               |          _addReplyToBuffer (inlined)
+               |          _addReplyToBufferOrList
+               |          _addReplyToBufferOrList
+               |          |          
+               |           --7.10%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+               |                     _addReplyBulkCBufferFused (inlined)
+               |                     addWritePreparedReplyBulkCBuffer (inlined)
+               |                     addListQuicklistRangeReply
+               |                     call (inlined)
+               |                     processCommand
+               |                     processCommandAndResetClient
+               |                     processPendingCommandAndInputBuffer
+               |                     processClientsCommandsBatch
+               |                     processClientsCommandsBatch
+               |                     |          
+               |                     |--4.46%--addCommandToBatchAndProcessIfFull
+               |                     |          batchClientRead (inlined)
+               |                     |          readQueryFromClient
+               |                     |          callHandler (inlined)
+               |                     |          connSocketEventHandler (inlined)
+               |                     |          aeFireFileEvent (inlined)
+               |                     |          aeProcessEvents (inlined)
+               |                     |          aeMain
+               |                     |          main
+               |                     |          __libc_start_call_main
+               |                     |          __libc_start_main_alias_2 (inlined)
+               |                     |          _start
+               |                     |          
+               |                      --2.64%--beforeSleep
+               |                                aeProcessEvents (inlined)
+               |                                aeMain
+               |                                main
+               |                                __libc_start_call_main
+               |                                __libc_start_main_alias_2 (inlined)
+               |                                _start
+               |          
+                --6.88%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+                          _addReplyBulkCBufferFused (inlined)
+                          addWritePreparedReplyBulkCBuffer (inlined)
+                          addListQuicklistRangeReply
+                          call (inlined)
+                          processCommand
+                          processCommandAndResetClient
+                          processPendingCommandAndInputBuffer
+                          processClientsCommandsBatch
+                          processClientsCommandsBatch
+                          |          
+                          |--4.68%--addCommandToBatchAndProcessIfFull
+                          |          batchClientRead (inlined)
+                          |          readQueryFromClient
+                          |          callHandler (inlined)
+                          |          connSocketEventHandler (inlined)
+                          |          aeFireFileEvent (inlined)
+                          |          aeProcessEvents (inlined)
+                          |          aeMain
+                          |          main
+                          |          __libc_start_call_main
+                          |          __libc_start_main_alias_2 (inlined)
+                          |          _start
+                          |          
+                           --2.20%--beforeSleep
+                                     aeProcessEvents (inlined)
+                                     aeMain
+                                     main
+                                     __libc_start_call_main
+                                     __libc_start_main_alias_2 (inlined)
+                                     _start
+     4.54%  valkey-server  [kernel.kallsyms]                               [k] _raw_spin_lock
+            |
+            ---_raw_spin_lock
+               |          
+                --4.25%--sch_direct_xmit
+                          __dev_xmit_skb
+                          __dev_queue_xmit
+                          ip_finish_output2
+                          ip_output
+                          __ip_queue_xmit
+                          __tcp_transmit_skb
+                          tcp_write_xmit
+                          __tcp_push_pending_frames
+                          tcp_sendmsg_locked
+                          tcp_sendmsg
+                          sock_write_iter
+                          vfs_write
+                          ksys_write
+                          do_syscall_64
+                          entry_SYSCALL_64_after_hwframe
+                          __GI___write (inlined)
+                          connSocketWrite.lto_priv.0
+                          connWrite (inlined)
+                          _writeToClient
+                          writeToClient (inlined)
+                          writeToClient (inlined)
+                          handleClientsWithPendingWrites
+                          beforeSleep
+                          aeProcessEvents (inlined)
+                          aeMain
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     3.85%  valkey-server  valkey-server                                   [.] _addReplyToBufferOrList
+            |          
+            |--1.91%--_addReplyPayloadToBuffer (inlined)
+            |          |          
+            |          |--1.02%--_addReplyPayloadToBuffer (inlined)
+            |          |          _addReplyToBuffer (inlined)
+            |          |          _addReplyToBufferOrList
+            |          |          _addReplyToBufferOrList
+            |          |          _addReplyBulkCBufferFused.part.0.lto_priv.0
+            |          |          _addReplyBulkCBufferFused (inlined)
+            |          |          addWritePreparedReplyBulkCBuffer (inlined)
+            |          |          addListQuicklistRangeReply
+            |          |          call (inlined)
+            |          |          processCommand
+            |          |          processCommandAndResetClient
+            |          |          processPendingCommandAndInputBuffer
+            |          |          processClientsCommandsBatch
+            |          |          processClientsCommandsBatch
+            |          |          |          
+            |          |           --0.68%--addCommandToBatchAndProcessIfFull
+            |          |                     batchClientRead (inlined)
+            |          |                     readQueryFromClient
+            |          |                     callHandler (inlined)
+            |          |                     connSocketEventHandler (inlined)
+            |          |                     aeFireFileEvent (inlined)
+            |          |                     aeProcessEvents (inlined)
+            |          |                     aeMain
+            |          |                     main
+            |          |                     __libc_start_call_main
+            |          |                     __libc_start_main_alias_2 (inlined)
+            |          |                     _start
+            |          |          
+            |           --0.89%--_addReplyToBuffer (inlined)
+            |                     _addReplyToBufferOrList
+            |                     _addReplyToBufferOrList
+            |                     |          
+            |                      --0.88%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+            |                                _addReplyBulkCBufferFused (inlined)
+            |                                addWritePreparedReplyBulkCBuffer (inlined)
+            |                                addListQuicklistRangeReply
+            |                                call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processPendingCommandAndInputBuffer
+            |                                processClientsCommandsBatch
+            |                                processClientsCommandsBatch
+            |                                |          
+            |                                 --0.58%--addCommandToBatchAndProcessIfFull
+            |                                           batchClientRead (inlined)
+            |                                           readQueryFromClient
+            |                                           callHandler (inlined)
+            |                                           connSocketEventHandler (inlined)
+            |                                           aeFireFileEvent (inlined)
+            |                                           aeProcessEvents (inlined)
+            |                                           aeMain
+            |                                           main
+            |                                           __libc_start_call_main
+            |                                           __libc_start_main_alias_2 (inlined)
+            |                                           _start
+            |          
+             --1.42%--_addReplyToBufferOrList
+                       |          
+                        --1.31%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+                                  _addReplyBulkCBufferFused (inlined)
+                                  addWritePreparedReplyBulkCBuffer (inlined)
+                                  addListQuicklistRangeReply
+                                  call (inlined)
+                                  processCommand
+                                  processCommandAndResetClient
+                                  processPendingCommandAndInputBuffer
+                                  processClientsCommandsBatch
+                                  processClientsCommandsBatch
+                                  |          
+                                   --0.90%--addCommandToBatchAndProcessIfFull
+                                             batchClientRead (inlined)
+                                             readQueryFromClient
+                                             callHandler (inlined)
+                                             connSocketEventHandler (inlined)
+                                             aeFireFileEvent (inlined)
+                                             aeProcessEvents (inlined)
+                                             aeMain
+                                             main
+                                             __libc_start_call_main
+                                             __libc_start_main_alias_2 (inlined)
+                                             _start
+     3.73%  valkey-server  valkey-server                                   [.] addListQuicklistRangeReply
+            |          
+            |--2.06%--quicklistNext (inlined)
+            |          addListQuicklistRangeReply
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          |          
+            |          |--1.36%--addCommandToBatchAndProcessIfFull
+            |          |          batchClientRead (inlined)
+            |          |          readQueryFromClient
+            |          |          callHandler (inlined)
+            |          |          connSocketEventHandler (inlined)
+            |          |          aeFireFileEvent (inlined)
+            |          |          aeProcessEvents (inlined)
+            |          |          aeMain
+            |          |          main
+            |          |          __libc_start_call_main
+            |          |          __libc_start_main_alias_2 (inlined)
+            |          |          _start
+            |          |          
+            |           --0.70%--beforeSleep
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+             --0.76%--quicklistIterGetNodeEntry (inlined)
+                       quicklistNext (inlined)
+                       addListQuicklistRangeReply
+                       call (inlined)
+                       processCommand
+                       processCommandAndResetClient
+                       processPendingCommandAndInputBuffer
+                       processClientsCommandsBatch
+                       processClientsCommandsBatch
+     3.60%  valkey-server  [kernel.kallsyms]                               [k] rep_movs_alternative
+            |
+            ---rep_movs_alternative
+               |          
+               |--2.33%--_copy_from_iter
+               |          skb_do_copy_data_nocache
+               |          tcp_sendmsg_locked
+               |          tcp_sendmsg
+               |          sock_write_iter
+               |          vfs_write
+               |          ksys_write
+               |          do_syscall_64
+               |          entry_SYSCALL_64_after_hwframe
+               |          __GI___write (inlined)
+               |          connSocketWrite.lto_priv.0
+               |          connWrite (inlined)
+               |          _writeToClient
+               |          writeToClient (inlined)
+               |          writeToClient (inlined)
+               |          handleClientsWithPendingWrites
+               |          beforeSleep
+               |          aeProcessEvents (inlined)
+               |          aeMain
+               |          main
+               |          __libc_start_call_main
+               |          __libc_start_main_alias_2 (inlined)
+               |          _start
+               |          
+                --1.27%--_copy_to_iter
+                          __skb_datagram_iter
+                          skb_copy_datagram_iter
+                          tcp_recvmsg_locked
+                          tcp_recvmsg
+                          sock_recvmsg
+                          sock_read_iter
+                          vfs_read
+                          ksys_read
+                          do_syscall_64
+                          entry_SYSCALL_64_after_hwframe
+                          __libc_read (inlined)
+                          connSocketRead (inlined)
+                          connRead (inlined)
+                          readToQueryBuf.part.0.lto_priv.0
+                          readToQueryBuf (inlined)
+                          batchClientRead (inlined)
+                          readQueryFromClient
+                          callHandler (inlined)
+                          connSocketEventHandler (inlined)
+                          aeFireFileEvent (inlined)
+                          aeProcessEvents (inlined)
+                          aeMain
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     3.14%  valkey-server  valkey-server                                   [.] lpSeek
+            |
+            ---lpSeek
+               quicklistNext (inlined)
+               addListQuicklistRangeReply
+               call (inlined)
+               processCommand
+               processCommandAndResetClient
+               processPendingCommandAndInputBuffer
+               processClientsCommandsBatch
+               processClientsCommandsBatch
+               |          
+               |--1.98%--addCommandToBatchAndProcessIfFull
+               |          batchClientRead (inlined)
+               |          readQueryFromClient
+               |          callHandler (inlined)
+               |          connSocketEventHandler (inlined)
+               |          aeFireFileEvent (inlined)
+               |          aeProcessEvents (inlined)
+               |          aeMain
+               |          main
+               |          __libc_start_call_main
+               |          __libc_start_main_alias_2 (inlined)
+               |          _start
+               |          
+                --1.15%--beforeSleep
+                          aeProcessEvents (inlined)
+                          aeMain
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     2.95%  valkey-server  valkey-server                                   [.] _addReplyBulkCBufferFused.part.0.lto_priv.0
+            |          
+            |--2.45%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+            |          _addReplyBulkCBufferFused (inlined)
+            |          addWritePreparedReplyBulkCBuffer (inlined)
+            |          addListQuicklistRangeReply
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          |          
+            |          |--1.54%--addCommandToBatchAndProcessIfFull
+            |          |          batchClientRead (inlined)
+            |          |          readQueryFromClient
+            |          |          callHandler (inlined)
+            |          |          connSocketEventHandler (inlined)
+            |          |          aeFireFileEvent (inlined)
+            |          |          aeProcessEvents (inlined)
+            |          |          aeMain
+            |          |          main
+            |          |          __libc_start_call_main
+            |          |          __libc_start_main_alias_2 (inlined)
+            |          |          _start
+            |          |          
+            |           --0.91%--beforeSleep
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+             --0.50%--ll2string (inlined)
+                       _addReplyBulkCBufferFused.part.0.lto_priv.0
+                       _addReplyBulkCBufferFused (inlined)
+                       addWritePreparedReplyBulkCBuffer (inlined)
+                       addListQuicklistRangeReply
+                       call (inlined)
+                       processCommand
+                       processCommandAndResetClient
+                       processPendingCommandAndInputBuffer
+                       processClientsCommandsBatch
+                       processClientsCommandsBatch
+     2.94%  valkey-server  valkey-server                                   [.] lpSkip
+            |          
+            |--1.90%--lpCurrentEncodedSizeUnsafe (inlined)
+            |          lpSkip
+            |          lpNext
+            |          quicklistNext (inlined)
+            |          addListQuicklistRangeReply
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          |          
+            |          |--1.20%--addCommandToBatchAndProcessIfFull
+            |          |          batchClientRead (inlined)
+            |          |          readQueryFromClient
+            |          |          callHandler (inlined)
+            |          |          connSocketEventHandler (inlined)
+            |          |          aeFireFileEvent (inlined)
+            |          |          aeProcessEvents (inlined)
+            |          |          aeMain
+            |          |          main
+            |          |          __libc_start_call_main

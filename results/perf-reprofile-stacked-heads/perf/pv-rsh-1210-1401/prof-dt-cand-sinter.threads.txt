@@ -1,0 +1,765 @@
+   100.00%  valkey-server
+            |          
+            |--18.17%--siphash
+            |          hashKey (inlined)
+            |          |          
+            |           --18.13%--hashtableFind
+            |                     hashtableFind
+            |                     |          
+            |                      --18.11%--setTypeIsMemberAux (inlined)
+            |                                sinterGenericCommand
+            |                                call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processPendingCommandAndInputBuffer
+            |                                processClientsCommandsBatch
+            |                                processClientsCommandsBatch
+            |                                |          
+            |                                |--16.16%--addCommandToBatchAndProcessIfFull
+            |                                |          batchClientRead (inlined)
+            |                                |          readQueryFromClient
+            |                                |          callHandler (inlined)
+            |                                |          connSocketEventHandler (inlined)
+            |                                |          aeFireFileEvent (inlined)
+            |                                |          aeProcessEvents (inlined)
+            |                                |          aeMain
+            |                                |          main
+            |                                |          __libc_start_call_main
+            |                                |          __libc_start_main_alias_2 (inlined)
+            |                                |          _start
+            |                                |          
+            |                                 --1.94%--beforeSleep
+            |                                           aeProcessEvents (inlined)
+            |                                           aeMain
+            |                                           main
+            |                                           __libc_start_call_main
+            |                                           __libc_start_main_alias_2 (inlined)
+            |                                           _start
+            |          
+            |--13.27%--hashtableNext (inlined)
+            |          setTypeNext
+            |          |          
+            |           --13.14%--sinterGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                     |--11.84%--addCommandToBatchAndProcessIfFull
+            |                     |          batchClientRead (inlined)
+            |                     |          readQueryFromClient
+            |                     |          callHandler (inlined)
+            |                     |          connSocketEventHandler (inlined)
+            |                     |          aeFireFileEvent (inlined)
+            |                     |          aeProcessEvents (inlined)
+            |                     |          aeMain
+            |                     |          main
+            |                     |          __libc_start_call_main
+            |                     |          __libc_start_main_alias_2 (inlined)
+            |                     |          _start
+            |                     |          
+            |                      --1.30%--beforeSleep
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--12.28%--sdsType (inlined)
+            |          sdslen (inlined)
+            |          |          
+            |          |--9.62%--dictSdsKeyCompare
+            |          |          compareKeys (inlined)
+            |          |          |          
+            |          |           --9.61%--checkCandidateInBucket (inlined)
+            |          |                     findKeyInBucketSSE2 (inlined)
+            |          |                     findBucket (inlined)
+            |          |                     hashtableFind
+            |          |                     hashtableFind
+            |          |                     setTypeIsMemberAux (inlined)
+            |          |                     sinterGenericCommand
+            |          |                     call (inlined)
+            |          |                     processCommand
+            |          |                     processCommandAndResetClient
+            |          |                     processPendingCommandAndInputBuffer
+            |          |                     processClientsCommandsBatch
+            |          |                     processClientsCommandsBatch
+            |          |                     |          
+            |          |                     |--8.60%--addCommandToBatchAndProcessIfFull
+            |          |                     |          batchClientRead (inlined)
+            |          |                     |          readQueryFromClient
+            |          |                     |          callHandler (inlined)
+            |          |                     |          connSocketEventHandler (inlined)
+            |          |                     |          aeFireFileEvent (inlined)
+            |          |                     |          aeProcessEvents (inlined)
+            |          |                     |          aeMain
+            |          |                     |          main
+            |          |                     |          __libc_start_call_main
+            |          |                     |          __libc_start_main_alias_2 (inlined)
+            |          |                     |          _start
+            |          |                     |          
+            |          |                      --1.01%--beforeSleep
+            |          |                                aeProcessEvents (inlined)
+            |          |                                aeMain
+            |          |                                main
+            |          |                                __libc_start_call_main
+            |          |                                __libc_start_main_alias_2 (inlined)
+            |          |                                _start
+            |          |          
+            |          |--1.86%--setTypeNext
+            |          |          sinterGenericCommand
+            |          |          call (inlined)
+            |          |          processCommand
+            |          |          processCommandAndResetClient
+            |          |          processPendingCommandAndInputBuffer
+            |          |          processClientsCommandsBatch
+            |          |          processClientsCommandsBatch
+            |          |          |          
+            |          |           --1.66%--addCommandToBatchAndProcessIfFull
+            |          |                     batchClientRead (inlined)
+            |          |                     readQueryFromClient
+            |          |                     callHandler (inlined)
+            |          |                     connSocketEventHandler (inlined)
+            |          |                     aeFireFileEvent (inlined)
+            |          |                     aeProcessEvents (inlined)
+            |          |                     aeMain
+            |          |                     main
+            |          |                     __libc_start_call_main
+            |          |                     __libc_start_main_alias_2 (inlined)
+            |          |                     _start
+            |          |          
+            |           --0.78%--sdsHashConfigurableSeed
+            |                     hashKey (inlined)
+            |                     hashtableFind
+            |                     hashtableFind
+            |                     setTypeIsMemberAux (inlined)
+            |                     sinterGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --0.73%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--8.58%--findKeyInBucketSSE2 (inlined)
+            |          findBucket (inlined)
+            |          hashtableFind
+            |          hashtableFind
+            |          |          
+            |           --8.56%--setTypeIsMemberAux (inlined)
+            |                     sinterGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                     |--7.66%--addCommandToBatchAndProcessIfFull
+            |                     |          batchClientRead (inlined)
+            |                     |          readQueryFromClient
+            |                     |          callHandler (inlined)
+            |                     |          connSocketEventHandler (inlined)
+            |                     |          aeFireFileEvent (inlined)
+            |                     |          aeProcessEvents (inlined)
+            |                     |          aeMain
+            |                     |          main
+            |                     |          __libc_start_call_main
+            |                     |          __libc_start_main_alias_2 (inlined)
+            |                     |          _start
+            |                     |          
+            |                      --0.90%--beforeSleep
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--5.08%--findBucket (inlined)
+            |          hashtableFind
+            |          hashtableFind
+            |          |          
+            |           --5.05%--setTypeIsMemberAux (inlined)
+            |                     sinterGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                     |--4.54%--addCommandToBatchAndProcessIfFull
+            |                     |          batchClientRead (inlined)
+            |                     |          readQueryFromClient
+            |                     |          callHandler (inlined)
+            |                     |          connSocketEventHandler (inlined)
+            |                     |          aeFireFileEvent (inlined)
+            |                     |          aeProcessEvents (inlined)
+            |                     |          aeMain
+            |                     |          main
+            |                     |          __libc_start_call_main
+            |                     |          __libc_start_main_alias_2 (inlined)
+            |                     |          _start
+            |                     |          
+            |                      --0.51%--beforeSleep
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--4.80%--prefetchBucketEntries (inlined)
+            |          prefetchNextBucketEntries (inlined)
+            |          hashtableNext (inlined)
+            |          setTypeNext
+            |          sinterGenericCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          |          
+            |           --4.38%--addCommandToBatchAndProcessIfFull
+            |                     batchClientRead (inlined)
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--4.17%--sdslen (inlined)
+            |          |          
+            |          |--3.29%--setTypeNext
+            |          |          sinterGenericCommand
+            |          |          call (inlined)
+            |          |          processCommand
+            |          |          processCommandAndResetClient
+            |          |          processPendingCommandAndInputBuffer
+            |          |          processClientsCommandsBatch
+            |          |          processClientsCommandsBatch
+            |          |          |          
+            |          |           --2.83%--addCommandToBatchAndProcessIfFull
+            |          |                     batchClientRead (inlined)
+            |          |                     readQueryFromClient
+            |          |                     callHandler (inlined)
+            |          |                     connSocketEventHandler (inlined)
+            |          |                     aeFireFileEvent (inlined)
+            |          |                     aeProcessEvents (inlined)
+            |          |                     aeMain
+            |          |                     main
+            |          |                     __libc_start_call_main
+            |          |                     __libc_start_main_alias_2 (inlined)
+            |          |                     _start
+            |          |          
+            |           --0.54%--dictSdsKeyCompare
+            |                     compareKeys (inlined)
+            |                     checkCandidateInBucket (inlined)
+            |                     findKeyInBucketSSE2 (inlined)
+            |                     findBucket (inlined)
+            |                     hashtableFind
+            |                     hashtableFind
+            |                     |          
+            |                      --0.53%--setTypeIsMemberAux (inlined)
+            |                                sinterGenericCommand
+            |                                call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processPendingCommandAndInputBuffer
+            |                                processClientsCommandsBatch
+            |                                processClientsCommandsBatch
+            |          
+            |--2.79%--setTypeNext
+            |          sinterGenericCommand
+            |          |          
+            |           --2.79%--call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --2.47%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--2.12%--setTypeIsMemberAux (inlined)
+            |          sinterGenericCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          |          
+            |           --1.83%--addCommandToBatchAndProcessIfFull
+            |                     batchClientRead (inlined)
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--2.04%--__memcmp_evex_movbe
+            |          dictSdsKeyCompare
+            |          compareKeys (inlined)
+            |          |          
+            |           --1.96%--checkCandidateInBucket (inlined)
+            |                     findKeyInBucketSSE2 (inlined)
+            |                     findBucket (inlined)
+            |                     hashtableFind
+            |                     hashtableFind
+            |                     setTypeIsMemberAux (inlined)
+            |                     sinterGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --1.69%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.94%--sinterGenericCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          |          
+            |           --1.79%--addCommandToBatchAndProcessIfFull
+            |                     batchClientRead (inlined)
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.50%--hashtableSize (inlined)
+            |          |          
+            |          |--0.75%--hashtableFind
+            |          |          setTypeIsMemberAux (inlined)
+            |          |          sinterGenericCommand
+            |          |          call (inlined)
+            |          |          processCommand
+            |          |          processCommandAndResetClient
+            |          |          processPendingCommandAndInputBuffer
+            |          |          processClientsCommandsBatch
+            |          |          processClientsCommandsBatch
+            |          |          |          
+            |          |           --0.65%--addCommandToBatchAndProcessIfFull
+            |          |                     batchClientRead (inlined)
+            |          |                     readQueryFromClient
+            |          |                     callHandler (inlined)
+            |          |                     connSocketEventHandler (inlined)
+            |          |                     aeFireFileEvent (inlined)
+            |          |                     aeProcessEvents (inlined)
+            |          |                     aeMain
+            |          |                     main
+            |          |                     __libc_start_call_main
+            |          |                     __libc_start_main_alias_2 (inlined)
+            |          |                     _start
+            |          |          
+            |           --0.64%--findBucket (inlined)
+            |                     hashtableFind
+            |                     hashtableFind
+            |                     setTypeIsMemberAux (inlined)
+            |                     sinterGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --0.58%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.40%--_mm_set_epi8 (inlined)
+            |          _mm_set1_epi8 (inlined)
+            |          findKeyInBucketSSE2 (inlined)
+            |          findBucket (inlined)
+            |          hashtableFind
+            |          hashtableFind
+            |          |          
+            |           --1.40%--setTypeIsMemberAux (inlined)
+            |                     sinterGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --1.26%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.38%--hashtableFind
+            |          |          
+            |           --1.27%--setTypeIsMemberAux (inlined)
+            |                     sinterGenericCommand
+            |                     |          
+            |                      --1.24%--call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processPendingCommandAndInputBuffer
+            |                                processClientsCommandsBatch
+            |                                processClientsCommandsBatch
+            |                                |          
+            |                                 --1.12%--addCommandToBatchAndProcessIfFull
+            |                                           batchClientRead (inlined)
+            |                                           readQueryFromClient
+            |                                           callHandler (inlined)
+            |                                           connSocketEventHandler (inlined)
+            |                                           aeFireFileEvent (inlined)
+            |                                           aeProcessEvents (inlined)
+            |                                           aeMain
+            |                                           main
+            |                                           __libc_start_call_main
+            |                                           __libc_start_main_alias_2 (inlined)
+            |                                           _start
+            |          
+            |--1.32%--hashKey (inlined)
+            |          hashtableFind
+            |          hashtableFind
+            |          |          
+            |           --1.30%--setTypeIsMemberAux (inlined)
+            |                     sinterGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --1.15%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.24%--isPositionFilled (inlined)
+            |          |          
+            |           --1.20%--hashtableNext (inlined)
+            |                     setTypeNext
+            |                     sinterGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --0.99%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.14%--getNextBucket (inlined)
+            |          |          
+            |           --0.75%--getNextBucket (inlined)
+            |                     prefetchNextBucketEntries (inlined)
+            |                     hashtableNext (inlined)
+            |                     setTypeNext
+            |                     sinterGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --0.69%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.06%--numBuckets (inlined)
+            |          |          
+            |           --0.69%--getNextBucket (inlined)
+            |                     getNextBucket (inlined)
+            |                     prefetchNextBucketEntries (inlined)
+            |                     hashtableNext (inlined)
+            |                     setTypeNext
+            |                     sinterGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --0.61%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--0.95%--objectGetVal
+            |          |          
+            |           --0.91%--setTypeIsMemberAux (inlined)
+            |                     sinterGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --0.83%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--0.82%--validateElementIfNeeded (inlined)
+            |          |          
+            |           --0.78%--hashtableNext (inlined)
+            |                     setTypeNext
+            |                     sinterGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --0.73%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--0.71%--prefetchNextBucketEntries (inlined)
+            |          hashtableNext (inlined)
+            |          setTypeNext
+            |          sinterGenericCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          |          
+            |           --0.61%--addCommandToBatchAndProcessIfFull
+            |                     batchClientRead (inlined)
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--0.69%--genHashFunctionConfigurableSeed (inlined)
+            |          sdsHashConfigurableSeed
+            |          hashKey (inlined)
+            |          |          
+            |           --0.68%--hashtableFind
+            |                     hashtableFind
+            |                     setTypeIsMemberAux (inlined)
+            |                     sinterGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --0.61%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--0.62%--_raw_spin_lock
+            |          |          
+            |           --0.61%--sch_direct_xmit
+            |                     __dev_xmit_skb
+            |                     __dev_queue_xmit
+            |                     ip_finish_output2
+            |                     ip_output
+            |                     __ip_queue_xmit
+            |                     __tcp_transmit_skb
+            |                     tcp_write_xmit
+            |                     __tcp_push_pending_frames
+            |                     tcp_sendmsg_locked
+            |                     tcp_sendmsg
+            |                     sock_write_iter
+            |                     do_iter_readv_writev
+            |                     vfs_writev
+            |                     do_writev
+            |                     do_syscall_64
+            |                     entry_SYSCALL_64_after_hwframe
+            |                     __GI___writev
+            |                     connSocketWritev (inlined)
+            |                     connWritev (inlined)
+            |                     writevToClient (inlined)
+            |                     _writeToClient
+            |          
+            |--0.58%--rehashStepOnReadIfNeeded (inlined)
+            |          findBucket (inlined)
+            |          hashtableFind
+            |          hashtableFind
+            |          setTypeIsMemberAux (inlined)
+            |          sinterGenericCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          |          
+            |           --0.51%--addCommandToBatchAndProcessIfFull
+            |                     batchClientRead (inlined)
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+             --0.54%--expToMask (inlined)
+                       findBucket (inlined)
+                       hashtableFind
+                       hashtableFind
+                       setTypeIsMemberAux (inlined)
+                       sinterGenericCommand
+                       call (inlined)
+                       processCommand
+                       processCommandAndResetClient
+                       processPendingCommandAndInputBuffer
+                       processClientsCommandsBatch
+                       processClientsCommandsBatch

@@ -1,0 +1,400 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 27K of event 'cycles'
+# Event count (approx.): 110501419309
+#
+# Overhead  Command          Shared Object      Symbol                                                      
+# ........  ...............  .................  ............................................................
+#
+     6.81%  valkey-server    valkey-server      [.] fbtreePrefetchAhead
+            |
+            ---fbtreePrefetchAhead
+               orderedIndexPrefetchAhead (inlined)
+               |          
+               |--5.62%--zuiNext (inlined)
+               |          zunionInterDiffGenericCommand
+               |          call (inlined)
+               |          processCommand
+               |          processCommandAndResetClient
+               |          processPendingCommandAndInputBuffer
+               |          processClientsCommandsBatch
+               |          processClientsCommandsBatch
+               |          |          
+               |           --5.34%--addCommandToBatchAndProcessIfFull
+               |                     batchClientRead (inlined)
+               |                     readQueryFromClient
+               |                     callHandler (inlined)
+               |                     connSocketEventHandler (inlined)
+               |                     aeFireFileEvent (inlined)
+               |                     aeProcessEvents (inlined)
+               |                     aeMain
+               |                     main
+               |                     __libc_start_call_main
+               |                     __libc_start_main_alias_2 (inlined)
+               |                     _start
+               |          
+                --1.20%--zunionInterDiffGenericCommand
+                          call (inlined)
+                          processCommand
+                          processCommandAndResetClient
+                          processPendingCommandAndInputBuffer
+                          processClientsCommandsBatch
+                          processClientsCommandsBatch
+                          |          
+                           --1.11%--addCommandToBatchAndProcessIfFull
+                                     batchClientRead (inlined)
+                                     readQueryFromClient
+                                     callHandler (inlined)
+                                     connSocketEventHandler (inlined)
+                                     aeFireFileEvent (inlined)
+                                     aeProcessEvents (inlined)
+                                     aeMain
+                                     main
+                                     __libc_start_call_main
+                                     __libc_start_main_alias_2 (inlined)
+                                     _start
+     5.85%  valkey-server    libc.so.6          [.] __memmove_avx512_unaligned_erms
+            |
+            ---__memmove_avx512_unaligned_erms
+               |          
+               |--1.69%--sdswrite
+               |          zuiSdsFromValue (inlined)
+               |          zunionInterDiffGenericCommand
+               |          call (inlined)
+               |          processCommand
+               |          processCommandAndResetClient
+               |          processPendingCommandAndInputBuffer
+               |          processClientsCommandsBatch
+               |          processClientsCommandsBatch
+               |          |          
+               |           --1.60%--addCommandToBatchAndProcessIfFull
+               |                     batchClientRead (inlined)
+               |                     readQueryFromClient
+               |                     callHandler (inlined)
+               |                     connSocketEventHandler (inlined)
+               |                     aeFireFileEvent (inlined)
+               |                     aeProcessEvents (inlined)
+               |                     aeMain
+               |                     main
+               |                     __libc_start_call_main
+               |                     __libc_start_main_alias_2 (inlined)
+               |                     _start
+               |          
+               |--1.05%--_addReplyPayloadToList (inlined)
+               |          _addReplyBulkCBufferFused.part.0.lto_priv.0
+               |          zunionInterDiffGenericCommand
+               |          call (inlined)
+               |          processCommand
+               |          processCommandAndResetClient
+               |          processPendingCommandAndInputBuffer
+               |          processClientsCommandsBatch
+               |          processClientsCommandsBatch
+               |          |          
+               |           --1.03%--addCommandToBatchAndProcessIfFull
+               |                     batchClientRead (inlined)
+               |                     readQueryFromClient
+               |                     callHandler (inlined)
+               |                     connSocketEventHandler (inlined)
+               |                     aeFireFileEvent (inlined)
+               |                     aeProcessEvents (inlined)
+               |                     aeMain
+               |                     main
+               |                     __libc_start_call_main
+               |                     __libc_start_main_alias_2 (inlined)
+               |                     _start
+               |          
+               |--0.88%--_addReplyPayloadToBuffer (inlined)
+               |          _addReplyPayloadToBuffer (inlined)
+               |          _addReplyToBuffer (inlined)
+               |          _addReplyToBufferOrList
+               |          _addReplyToBufferOrList
+               |          |          
+               |           --0.87%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+               |                     zunionInterDiffGenericCommand
+               |                     call (inlined)
+               |                     processCommand
+               |                     processCommandAndResetClient
+               |                     processPendingCommandAndInputBuffer
+               |                     processClientsCommandsBatch
+               |                     processClientsCommandsBatch
+               |                     |          
+               |                      --0.87%--addCommandToBatchAndProcessIfFull
+               |                                batchClientRead (inlined)
+               |                                readQueryFromClient
+               |                                callHandler (inlined)
+               |                                connSocketEventHandler (inlined)
+               |                                aeFireFileEvent (inlined)
+               |                                aeProcessEvents (inlined)
+               |                                aeMain
+               |                                main
+               |                                __libc_start_call_main
+               |                                __libc_start_main_alias_2 (inlined)
+               |                                _start
+               |          
+                --0.68%--__qsort_r (inlined)
+                          orderedIndexSortItems.part.0
+     5.46%  valkey-server    valkey-server      [.] orderedIndexSortItems.part.0
+            |
+            ---orderedIndexSortItems (inlined)
+     5.35%  valkey-server    valkey-server      [.] siphash
+            |
+            ---siphash
+               hashKey (inlined)
+               |          
+                --5.34%--hashtableFindPositionForInsert
+                          zunionInterDiffGenericCommand
+                          call (inlined)
+                          processCommand
+                          processCommandAndResetClient
+                          processPendingCommandAndInputBuffer
+                          processClientsCommandsBatch
+                          processClientsCommandsBatch
+                          |          
+                           --5.18%--addCommandToBatchAndProcessIfFull
+                                     batchClientRead (inlined)
+                                     readQueryFromClient
+                                     callHandler (inlined)
+                                     connSocketEventHandler (inlined)
+                                     aeFireFileEvent (inlined)
+                                     aeProcessEvents (inlined)
+                                     aeMain
+                                     main
+                                     __libc_start_call_main
+                                     __libc_start_main_alias_2 (inlined)
+                                     _start
+     4.63%  valkey-server    valkey-server      [.] zunionInterDiffGenericCommand
+            |          
+            |--2.79%--zunionInterDiffGenericCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          |          
+            |           --2.69%--addCommandToBatchAndProcessIfFull
+            |                     batchClientRead (inlined)
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+             --0.58%--sdslen (inlined)
+                       zunionInterDiffGenericCommand
+                       call (inlined)
+                       processCommand
+                       processCommandAndResetClient
+                       processPendingCommandAndInputBuffer
+                       processClientsCommandsBatch
+                       processClientsCommandsBatch
+                       |          
+                        --0.54%--addCommandToBatchAndProcessIfFull
+                                  batchClientRead (inlined)
+                                  readQueryFromClient
+                                  callHandler (inlined)
+                                  connSocketEventHandler (inlined)
+                                  aeFireFileEvent (inlined)
+                                  aeProcessEvents (inlined)
+                                  aeMain
+                                  main
+                                  __libc_start_call_main
+                                  __libc_start_main_alias_2 (inlined)
+                                  _start
+     4.24%  valkey-server    valkey-server      [.] findBucketForInsert.lto_priv.0
+            |          
+            |--3.37%--findBucketForInsert (inlined)
+            |          hashtableFindPositionForInsert
+            |          |          
+            |           --3.34%--zunionInterDiffGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --3.20%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+             --0.54%--bucketIsFull (inlined)
+                       findBucketForInsert (inlined)
+                       hashtableFindPositionForInsert
+                       zunionInterDiffGenericCommand
+                       call (inlined)
+                       processCommand
+                       processCommandAndResetClient
+                       processPendingCommandAndInputBuffer
+                       processClientsCommandsBatch
+                       processClientsCommandsBatch
+                       |          
+                        --0.54%--addCommandToBatchAndProcessIfFull
+                                  batchClientRead (inlined)
+                                  readQueryFromClient
+                                  callHandler (inlined)
+                                  connSocketEventHandler (inlined)
+                                  aeFireFileEvent (inlined)
+                                  aeProcessEvents (inlined)
+                                  aeMain
+                                  main
+                                  __libc_start_call_main
+                                  __libc_start_main_alias_2 (inlined)
+                                  _start
+     4.19%  valkey-server    valkey-server      [.] hashtableNext.part.0
+            |          
+            |--2.21%--hashtableNext (inlined)
+            |          zunionInterDiffGenericCommand
+            |          |          
+            |           --2.12%--call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |                     |          
+            |                      --2.05%--addCommandToBatchAndProcessIfFull
+            |                                batchClientRead (inlined)
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+             --0.85%--prefetchBucketEntries (inlined)
+                       prefetchNextBucketEntries (inlined)
+                       hashtableNext (inlined)
+                       zunionInterDiffGenericCommand
+                       call (inlined)
+                       processCommand
+                       processCommandAndResetClient
+                       processPendingCommandAndInputBuffer
+                       processClientsCommandsBatch
+                       processClientsCommandsBatch
+                       |          
+                        --0.82%--addCommandToBatchAndProcessIfFull
+                                  batchClientRead (inlined)
+                                  readQueryFromClient
+                                  callHandler (inlined)
+                                  connSocketEventHandler (inlined)
+                                  aeFireFileEvent (inlined)
+                                  aeProcessEvents (inlined)
+                                  aeMain
+                                  main
+                                  __libc_start_call_main
+                                  __libc_start_main_alias_2 (inlined)
+                                  _start
+     4.02%  valkey-server    [kernel.kallsyms]  [k] smp_call_function_many_cond
+            |
+            ---smp_call_function_many_cond
+               on_each_cpu_cond_mask
+               flush_tlb_mm_range
+               |          
+               |--3.07%--ptep_clear_flush
+               |          wp_page_copy
+               |          __handle_mm_fault
+               |          handle_mm_fault
+               |          do_user_addr_fault
+               |          exc_page_fault
+               |          asm_exc_page_fault
+               |          highBits (inlined)
+               |          hashtableFindPositionForInsert
+               |          zunionInterDiffGenericCommand
+               |          call (inlined)
+               |          processCommand
+               |          processCommandAndResetClient
+               |          processPendingCommandAndInputBuffer
+               |          processClientsCommandsBatch
+               |          processClientsCommandsBatch
+               |          |          
+               |           --2.97%--addCommandToBatchAndProcessIfFull
+               |                     batchClientRead (inlined)
+               |                     readQueryFromClient
+               |                     callHandler (inlined)
+               |                     connSocketEventHandler (inlined)
+               |                     aeFireFileEvent (inlined)
+               |                     aeProcessEvents (inlined)
+               |                     aeMain
+               |                     main
+               |                     __libc_start_call_main
+               |                     __libc_start_main_alias_2 (inlined)
+               |                     _start
+               |          
+                --0.95%--tlb_finish_mmu
+                          do_madvise
+                          __x64_sys_madvise
+                          do_syscall_64
+                          entry_SYSCALL_64_after_hwframe
+                          __GI_madvise (inlined)
+                          je_pages_purge_forced
+                          je_ehooks_default_zero_impl
+                          ehooks_zero (inlined)
+                          je_extent_commit_zero
+                          je_extent_commit_zero
+                          extent_recycle
+                          je_ecache_alloc
+                          pac_alloc_real
+                          pac_alloc_impl
+                          pai_alloc (inlined)
+                          je_pa_alloc
+                          je_arena_extent_alloc_large
+                          je_large_palloc
+                          tcache_alloc_large (inlined)
+                          arena_malloc (inlined)
+                          iallocztm (inlined)
+                          imalloc_no_sample (inlined)
+                          imalloc_body (inlined)
+                          imalloc (inlined)
+                          je_calloc
+                          ztrycalloc_usable_internal (inlined)
+                          valkey_calloc
+                          resize (inlined)
+                          zunionInterDiffGenericCommand
+                          call (inlined)
+                          processCommand
+                          processCommandAndResetClient
+                          processPendingCommandAndInputBuffer
+                          processClientsCommandsBatch
+                          processClientsCommandsBatch
+                          |          
+                           --0.88%--addCommandToBatchAndProcessIfFull
+                                     batchClientRead (inlined)
+                                     readQueryFromClient
+                                     callHandler (inlined)
+                                     connSocketEventHandler (inlined)
+                                     aeFireFileEvent (inlined)
+                                     aeProcessEvents (inlined)
+                                     aeMain
+                                     main
+                                     __libc_start_call_main
+                                     __libc_start_main_alias_2 (inlined)
+                                     _start
+     3.82%  valkey-server    valkey-server      [.] zuiNext.lto_priv.0
+            |          
+             --3.39%--zuiNext (inlined)
+                       zunionInterDiffGenericCommand
+                       |          
+                        --3.37%--call (inlined)
+                                  processCommand

@@ -1,0 +1,400 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 14K of event 'cycles'
+# Event count (approx.): 95048390805
+#
+# Overhead  Command          Shared Object      Symbol                                                   
+# ........  ...............  .................  .........................................................
+#
+     7.58%  valkey-server    valkey-server      [.] findBucket.lto_priv.0
+            |          
+            |--6.50%--findKeyInBucketSSE2 (inlined)
+            |          findBucket (inlined)
+            |          |          
+            |          |--5.11%--hashtableFindPositionForInsert
+            |          |          hashTypeSet
+            |          |          hsetCommand
+            |          |          call (inlined)
+            |          |          processCommand
+            |          |          processCommandAndResetClient
+            |          |          processInputBuffer
+            |          |          readQueryFromClient
+            |          |          callHandler (inlined)
+            |          |          connSocketEventHandler (inlined)
+            |          |          aeFireFileEvent (inlined)
+            |          |          aeProcessEvents (inlined)
+            |          |          aeMain
+            |          |          main
+            |          |          __libc_start_call_main
+            |          |          __libc_start_main_alias_2 (inlined)
+            |          |          _start
+            |          |          
+            |           --1.39%--hashtableFind (inlined)
+            |                     hashtableFind (inlined)
+            |                     |          
+            |                      --1.34%--kvstoreHashtableFind (inlined)
+            |                                dbFindWithDictIndex (inlined)
+            |                                lookupKey
+            |                                lookupKeyWriteWithFlags (inlined)
+            |                                lookupKeyWrite (inlined)
+            |                                hashTypeLookupWriteOrCreate (inlined)
+            |                                hsetCommand
+            |                                call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processInputBuffer
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+             --0.50%--findBucket (inlined)
+     6.29%  valkey-server    [kernel.kallsyms]  [k] _raw_spin_lock
+            |
+            ---_raw_spin_lock
+               |          
+                --5.89%--sch_direct_xmit
+                          __dev_xmit_skb
+                          __dev_queue_xmit
+                          ip_finish_output2
+                          ip_output
+                          __ip_queue_xmit
+                          __tcp_transmit_skb
+                          tcp_write_xmit
+                          __tcp_push_pending_frames
+                          tcp_sendmsg_locked
+                          tcp_sendmsg
+                          sock_write_iter
+                          vfs_write
+                          ksys_write
+                          do_syscall_64
+                          entry_SYSCALL_64_after_hwframe
+                          __GI___write (inlined)
+                          connSocketWrite.lto_priv.0
+                          connWrite (inlined)
+                          _writeToClient
+                          writeToClient (inlined)
+                          writeToClient (inlined)
+                          handleClientsWithPendingWrites
+                          beforeSleep
+                          aeProcessEvents (inlined)
+                          aeMain
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     4.71%  valkey-server    [kernel.kallsyms]  [k] ena_start_xmit
+            |
+            ---ena_start_xmit
+               dev_hard_start_xmit
+               sch_direct_xmit
+               __dev_xmit_skb
+               __dev_queue_xmit
+               ip_finish_output2
+               ip_output
+               __ip_queue_xmit
+               __tcp_transmit_skb
+               tcp_write_xmit
+               __tcp_push_pending_frames
+               tcp_sendmsg_locked
+               tcp_sendmsg
+               sock_write_iter
+               vfs_write
+               ksys_write
+               do_syscall_64
+               entry_SYSCALL_64_after_hwframe
+               __GI___write (inlined)
+               connSocketWrite.lto_priv.0
+               connWrite (inlined)
+               _writeToClient
+               writeToClient (inlined)
+               writeToClient (inlined)
+               handleClientsWithPendingWrites
+               beforeSleep
+               aeProcessEvents (inlined)
+               aeMain
+               main
+               __libc_start_call_main
+               __libc_start_main_alias_2 (inlined)
+               _start
+     4.59%  valkey-server    [kernel.kallsyms]  [k] sock_poll
+            |
+            ---sock_poll
+               ep_item_poll.isra.0
+               ep_send_events
+               ep_poll
+               do_epoll_wait
+               __x64_sys_epoll_wait
+               do_syscall_64
+               entry_SYSCALL_64_after_hwframe
+               epoll_wait
+               aeApiPoll.constprop.0
+               aeProcessEvents (inlined)
+               aeMain
+               main
+               __libc_start_call_main
+               __libc_start_main_alias_2 (inlined)
+               _start
+     3.49%  valkey-server    valkey-server      [.] hashTypeHasVolatileFields.part.0
+            |          
+             --3.45%--vsetIsValid (inlined)
+                       hashTypeGetVolatileSet (inlined)
+                       hashTypeHasVolatileFields (inlined)
+                       hsetCommand
+                       call (inlined)
+                       processCommand
+                       processCommandAndResetClient
+                       processInputBuffer
+                       readQueryFromClient
+                       callHandler (inlined)
+                       connSocketEventHandler (inlined)
+                       aeFireFileEvent (inlined)
+                       aeProcessEvents (inlined)
+                       aeMain
+                       main
+                       __libc_start_call_main
+                       __libc_start_main_alias_2 (inlined)
+                       _start
+     3.38%  valkey-server    [kernel.kallsyms]  [k] tcp_recvmsg_locked
+            |
+            ---tcp_recvmsg_locked
+               tcp_recvmsg
+               sock_recvmsg
+               sock_read_iter
+               vfs_read
+               ksys_read
+               do_syscall_64
+               entry_SYSCALL_64_after_hwframe
+               __libc_read (inlined)
+               connSocketRead (inlined)
+               connRead (inlined)
+               readToQueryBuf.part.0.lto_priv.0
+               readToQueryBuf (inlined)
+               readQueryFromClient
+               callHandler (inlined)
+               connSocketEventHandler (inlined)
+               aeFireFileEvent (inlined)
+               aeProcessEvents (inlined)
+               aeMain
+               main
+               __libc_start_call_main
+               __libc_start_main_alias_2 (inlined)
+               _start
+     3.29%  valkey-server    [kernel.kallsyms]  [k] rep_movs_alternative
+            |
+            ---rep_movs_alternative
+               |          
+                --2.98%--_copy_to_iter
+                          __skb_datagram_iter
+                          skb_copy_datagram_iter
+                          tcp_recvmsg_locked
+                          tcp_recvmsg
+                          sock_recvmsg
+                          sock_read_iter
+                          vfs_read
+                          ksys_read
+                          do_syscall_64
+                          entry_SYSCALL_64_after_hwframe
+                          __libc_read (inlined)
+                          connSocketRead (inlined)
+                          connRead (inlined)
+                          readToQueryBuf.part.0.lto_priv.0
+                          readToQueryBuf (inlined)
+                          readQueryFromClient
+                          callHandler (inlined)
+                          connSocketEventHandler (inlined)
+                          aeFireFileEvent (inlined)
+                          aeProcessEvents (inlined)
+                          aeMain
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     2.76%  valkey-server    [kernel.kallsyms]  [k] tcp_poll
+            |
+            ---tcp_poll
+               sock_poll
+               ep_item_poll.isra.0
+               ep_send_events
+               ep_poll
+               do_epoll_wait
+               __x64_sys_epoll_wait
+               do_syscall_64
+               entry_SYSCALL_64_after_hwframe
+               epoll_wait
+               aeApiPoll.constprop.0
+               aeProcessEvents (inlined)
+               aeMain
+               main
+               __libc_start_call_main
+               __libc_start_main_alias_2 (inlined)
+               _start
+     1.64%  valkey-server    [kernel.kallsyms]  [k] avc_lookup
+            |
+            ---avc_lookup
+               avc_has_perm_noaudit
+               |          
+                --1.63%--avc_has_perm
+                          |          
+                           --0.98%--__file_has_perm
+                                     security_file_permission
+                                     rw_verify_area
+                                     |          
+                                      --0.53%--vfs_read
+                                                ksys_read
+                                                do_syscall_64
+                                                entry_SYSCALL_64_after_hwframe
+                                                __libc_read (inlined)
+                                                connSocketRead (inlined)
+                                                connRead (inlined)
+                                                readToQueryBuf.part.0.lto_priv.0
+                                                readToQueryBuf (inlined)
+                                                readQueryFromClient
+                                                callHandler (inlined)
+                                                connSocketEventHandler (inlined)
+                                                aeFireFileEvent (inlined)
+                                                aeProcessEvents (inlined)
+                                                aeMain
+                                                main
+                                                __libc_start_call_main
+                                                __libc_start_main_alias_2 (inlined)
+                                                _start
+     1.52%  valkey-server    [kernel.kallsyms]  [k] entry_SYSCALL_64
+            |
+            ---entry_SYSCALL_64
+               |          
+               |--0.76%--__libc_read (inlined)
+               |          |          
+               |           --0.71%--connSocketRead (inlined)
+               |                     connRead (inlined)
+               |                     readToQueryBuf.part.0.lto_priv.0
+               |                     readToQueryBuf (inlined)
+               |                     readQueryFromClient
+               |                     callHandler (inlined)
+               |                     connSocketEventHandler (inlined)
+               |                     aeFireFileEvent (inlined)
+               |                     aeProcessEvents (inlined)
+               |                     aeMain
+               |                     main
+               |                     __libc_start_call_main
+               |                     __libc_start_main_alias_2 (inlined)
+               |                     _start
+               |          
+                --0.71%--__GI___write (inlined)
+                          connSocketWrite.lto_priv.0
+                          connWrite (inlined)
+                          _writeToClient
+                          |          
+                           --0.70%--writeToClient (inlined)
+                                     writeToClient (inlined)
+                                     handleClientsWithPendingWrites
+                                     beforeSleep
+                                     aeProcessEvents (inlined)
+                                     aeMain
+                                     main
+                                     __libc_start_call_main
+                                     __libc_start_main_alias_2 (inlined)
+                                     _start
+     1.48%  valkey-server    [kernel.kallsyms]  [k] __alloc_skb
+            |
+            ---__alloc_skb
+               tcp_stream_alloc_skb
+               tcp_sendmsg_locked
+               tcp_sendmsg
+               sock_write_iter
+               vfs_write
+               ksys_write
+               do_syscall_64
+               entry_SYSCALL_64_after_hwframe
+               __GI___write (inlined)
+               connSocketWrite.lto_priv.0
+               connWrite (inlined)
+               _writeToClient
+               writeToClient (inlined)
+               writeToClient (inlined)
+               handleClientsWithPendingWrites
+               beforeSleep
+               aeProcessEvents (inlined)
+               aeMain
+               main
+               __libc_start_call_main
+               __libc_start_main_alias_2 (inlined)
+               _start
+     1.47%  valkey-server    [kernel.kallsyms]  [k] tcp_current_mss
+            |
+            ---tcp_current_mss
+               tcp_send_mss
+               tcp_sendmsg_locked
+               tcp_sendmsg
+               sock_write_iter
+               vfs_write
+               ksys_write
+               do_syscall_64
+               entry_SYSCALL_64_after_hwframe
+               __GI___write (inlined)
+               connSocketWrite.lto_priv.0
+               connWrite (inlined)
+               _writeToClient
+               writeToClient (inlined)
+               writeToClient (inlined)
+               handleClientsWithPendingWrites
+               beforeSleep
+               aeProcessEvents (inlined)
+               aeMain
+               main
+               __libc_start_call_main
+               __libc_start_main_alias_2 (inlined)
+               _start
+     1.43%  valkey-server    valkey-server      [.] getMonotonicUs_x86
+            |          
+             --1.20%--__rdtsc (inlined)
+                       getMonotonicUs_x86
+                       |          
+                        --0.73%--call (inlined)
+                                  processCommand
+                                  processCommandAndResetClient
+                                  processInputBuffer
+                                  readQueryFromClient
+                                  callHandler (inlined)
+                                  connSocketEventHandler (inlined)
+                                  aeFireFileEvent (inlined)
+                                  aeProcessEvents (inlined)
+                                  aeMain
+                                  main
+                                  __libc_start_call_main
+                                  __libc_start_main_alias_2 (inlined)
+                                  _start
+     1.39%  valkey-server    [kernel.kallsyms]  [k] ep_item_poll.isra.0
+            |
+            ---ep_item_poll.isra.0
+               ep_send_events
+               ep_poll
+               do_epoll_wait
+               __x64_sys_epoll_wait
+               do_syscall_64
+               entry_SYSCALL_64_after_hwframe
+               epoll_wait
+               aeApiPoll.constprop.0
+               aeProcessEvents (inlined)
+               aeMain
+               main
+               __libc_start_call_main
+               __libc_start_main_alias_2 (inlined)
+               _start
+     1.37%  valkey-server    [kernel.kallsyms]  [k] __list_del_entry_valid_or_report
+            |
+            ---__list_del_entry_valid_or_report
+               |          
+                --1.23%--ep_send_events
+                          ep_poll
+                          do_epoll_wait
+                          __x64_sys_epoll_wait

@@ -1,0 +1,100 @@
+# Leaf IPs (perf script, cand binary 1a9464558a74 fetched from the server host; address = perf ip + 0x400000)
+hashtableNext: 23.81% of main-thread samples
+  50ceff hashtableNext 3.43%
+  50d4c4 hashtableNext 2.35%
+  50cee1 hashtableNext 2.04%
+  50cefa hashtableNext 1.06%
+  50d068 hashtableNext 1.00%
+  50d011 hashtableNext 0.98%
+  50d017 hashtableNext 0.96%
+  50d00e hashtableNext 0.90%
+hashtableNext: 18.80% of main-thread samples
+  50ceff hashtableNext 2.10%
+  50cee1 hashtableNext 1.76%
+  50d4c0 hashtableNext 1.12%
+  50ceeb hashtableNext 1.05%
+  50d00e hashtableNext 0.97%
+  50d011 hashtableNext 0.97%
+  50cfef hashtableNext 0.87%
+  50cefa hashtableNext 0.87%
+hashtableNext: 13.27% of main-thread samples
+  50d4c0 hashtableNext 1.43%
+  50ceeb hashtableNext 1.17%
+  50ceff hashtableNext 0.91%
+  50cece hashtableNext 0.79%
+  50cee1 hashtableNext 0.67%
+  50d00e hashtableNext 0.66%
+  50d011 hashtableNext 0.66%
+  50cfef hashtableNext 0.65%
+  50cec0:	push   %rbp
+  50cec1:	mov    %rsp,%rbp
+  50cec4:	push   %r15
+  50cec6:	push   %r14
+  50cec8:	mov    $0x1,%r14d
+  50cece:	push   %r13
+  50ced0:	mov    %rsi,%r13
+  50ced3:	push   %r12
+  50ced5:	push   %rbx
+  50ced6:	mov    %rdi,%rbx
+  50ced9:	sub    $0x18,%rsp
+  50cedd:	mov    0x10(%rbx),%rsi
+  50cee1:	cmp    $0xffffffffffffffff,%rsi
+  50cee5:	je     50d158 <hashtableNext.part.0+0x298>
+  50ceeb:	movzwl 0x18(%rbx),%eax
+  50ceef:	mov    0x8(%rbx),%r12
+  50cef3:	add    $0x1,%eax
+  50cef6:	mov    %ax,0x18(%rbx)
+  50cefa:	testb  $0x1,(%r12)
+  50ceff:	je     50d068 <hashtableNext.part.0+0x1a8>
+  50d4c0:	cmpq   $0x0,(%rdi)
+  50d4c4:	je     50d4d0 <hashtableNext+0x10>
+  50d4c6:	jmpq   50cec0 <hashtableNext.part.0>
+fbtreePrefetchAhead: 12.57% of main-thread samples
+  4ecda0 fbtreePrefetchAhead 3.72%
+  4ecdb1 fbtreePrefetchAhead 3.12%
+  4ecda3 fbtreePrefetchAhead 2.54%
+  4ecd00 fbtreePrefetchAhead 0.38%
+  4ecdc9 fbtreePrefetchAhead 0.37%
+  4ecdc4 fbtreePrefetchAhead 0.36%
+  4ecd17 fbtreePrefetchAhead 0.29%
+  4ecdc6 fbtreePrefetchAhead 0.26%
+fbtreePrefetchAhead: 7.78% of main-thread samples
+  4ecda0 fbtreePrefetchAhead 1.69%
+  4ecdb1 fbtreePrefetchAhead 1.47%
+  4ecda3 fbtreePrefetchAhead 1.43%
+  4ecd50 fbtreePrefetchAhead 0.49%
+  4ecd5e fbtreePrefetchAhead 0.35%
+  4ecd00 fbtreePrefetchAhead 0.28%
+  4ecdc4 fbtreePrefetchAhead 0.27%
+  4ecd17 fbtreePrefetchAhead 0.25%
+  4ecd90:	sub    %rax,%rcx
+  4ecd93:	sub    $0x1,%rsi
+  4ecd97:	add    $0x1,%rax
+  4ecd9b:	mov    0x10(%rdx,%rcx,8),%rcx
+  4ecda0:	prefetcht0 (%rcx)
+  4ecda3:	test   %rdx,%rdx
+  4ecda6:	je     4ecd6f <fbtreePrefetchAhead+0x6f>
+  4ecda8:	test   %rsi,%rsi
+  4ecdab:	je     4ecdd8 <fbtreePrefetchAhead+0xd8>
+  4ecdad:	movzbl 0x1(%rdx),%ecx
+  4ecdb1:	cmp    %rax,%rcx
+  4ecdb4:	ja     4ecd90 <fbtreePrefetchAhead+0x90>
+prefetchStringValue: 5.34% of main-thread samples
+  56045f prefetchStringValue 3.24%
+  56046a prefetchStringValue 0.76%
+  560463 prefetchStringValue 0.67%
+  560471 prefetchStringValue 0.63%
+  560441 prefetchStringValue 0.02%
+  560454 prefetchStringValue 0.01%
+  560441:	mov    %r12,%rdi
+  560444:	callq  5638f0 <objectGetVal>
+  560449:	mov    %rax,%rdx
+  56044c:	movzbl (%r12),%eax
+  560451:	and    $0xfffffff0,%eax
+  560454:	cmp    $0x80,%al
+  560456:	je     56050f <prefetchCommandQueueKeys+0x51f>
+  56045c:	prefetcht0 (%rdx)
+  56045f:	prefetcht0 0x40(%rdx)
+  560463:	prefetcht0 0x80(%rdx)
+  56046a:	prefetcht0 0xc0(%rdx)
+  560471:	jmpq   560273 <prefetchCommandQueueKeys+0x283>

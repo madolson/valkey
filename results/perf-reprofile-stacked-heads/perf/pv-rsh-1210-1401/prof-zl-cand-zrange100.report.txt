@@ -1,0 +1,400 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 14K of event 'cycles'
+# Event count (approx.): 94668156040
+#
+# Overhead  Command        Shared Object      Symbol                                                   
+# ........  .............  .................  .........................................................
+#
+    26.10%  valkey-server  libc.so.6          [.] __memmove_avx512_unaligned_erms
+            |
+            ---__memmove_avx512_unaligned_erms
+               |          
+               |--21.30%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+               |          zrangeResultEmitCBufferToClient
+               |          genericZrangebyrankCommand
+               |          zrangeGenericCommand.constprop.0
+               |          zrangeCommand
+               |          call (inlined)
+               |          processCommand
+               |          processCommandAndResetClient
+               |          processPendingCommandAndInputBuffer
+               |          processClientsCommandsBatch
+               |          processClientsCommandsBatch
+               |          |          
+               |          |--12.92%--addCommandToBatchAndProcessIfFull
+               |          |          batchClientRead (inlined)
+               |          |          readQueryFromClient
+               |          |          callHandler (inlined)
+               |          |          connSocketEventHandler (inlined)
+               |          |          aeFireFileEvent (inlined)
+               |          |          aeProcessEvents (inlined)
+               |          |          aeMain
+               |          |          main
+               |          |          __libc_start_call_main
+               |          |          __libc_start_main_alias_2 (inlined)
+               |          |          _start
+               |          |          
+               |           --8.38%--beforeSleep
+               |                     aeProcessEvents (inlined)
+               |                     aeMain
+               |                     main
+               |                     __libc_start_call_main
+               |                     __libc_start_main_alias_2 (inlined)
+               |                     _start
+               |          
+                --4.79%--_addReplyPayloadToBuffer (inlined)
+                          _addReplyPayloadToBuffer (inlined)
+                          _addReplyToBuffer (inlined)
+                          _addReplyToBufferOrList
+                          _addReplyToBufferOrList
+                          |          
+                           --4.78%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+                                     zrangeResultEmitCBufferToClient
+                                     genericZrangebyrankCommand
+                                     zrangeGenericCommand.constprop.0
+                                     zrangeCommand
+                                     call (inlined)
+                                     processCommand
+                                     processCommandAndResetClient
+                                     processPendingCommandAndInputBuffer
+                                     processClientsCommandsBatch
+                                     processClientsCommandsBatch
+                                     |          
+                                     |--3.14%--addCommandToBatchAndProcessIfFull
+                                     |          batchClientRead (inlined)
+                                     |          readQueryFromClient
+                                     |          callHandler (inlined)
+                                     |          connSocketEventHandler (inlined)
+                                     |          aeFireFileEvent (inlined)
+                                     |          aeProcessEvents (inlined)
+                                     |          aeMain
+                                     |          main
+                                     |          __libc_start_call_main
+                                     |          __libc_start_main_alias_2 (inlined)
+                                     |          _start
+                                     |          
+                                      --1.64%--beforeSleep
+                                                aeProcessEvents (inlined)
+                                                aeMain
+                                                main
+                                                __libc_start_call_main
+                                                __libc_start_main_alias_2 (inlined)
+                                                _start
+     9.29%  valkey-server  valkey-server      [.] genericZrangebyrankCommand
+            |          
+            |--6.89%--genericZrangebyrankCommand
+            |          zrangeGenericCommand.constprop.0
+            |          zrangeCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          |          
+            |          |--4.21%--addCommandToBatchAndProcessIfFull
+            |          |          batchClientRead (inlined)
+            |          |          readQueryFromClient
+            |          |          callHandler (inlined)
+            |          |          connSocketEventHandler (inlined)
+            |          |          aeFireFileEvent (inlined)
+            |          |          aeProcessEvents (inlined)
+            |          |          aeMain
+            |          |          main
+            |          |          __libc_start_call_main
+            |          |          __libc_start_main_alias_2 (inlined)
+            |          |          _start
+            |          |          
+            |           --2.68%--beforeSleep
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--0.64%--sdsType (inlined)
+            |          sdslen (inlined)
+            |          orderedIndexItemGetElement (inlined)
+            |          genericZrangebyrankCommand
+            |          zrangeGenericCommand.constprop.0
+            |          zrangeCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processPendingCommandAndInputBuffer
+            |          processClientsCommandsBatch
+            |          processClientsCommandsBatch
+            |          
+             --0.63%--fbtreeNext (inlined)
+     7.39%  valkey-server  valkey-server      [.] fbtreePrefetchAhead
+            |
+            ---fbtreePrefetchAhead
+               orderedIndexPrefetchAhead (inlined)
+               genericZrangebyrankCommand
+               zrangeGenericCommand.constprop.0
+               zrangeCommand
+               call (inlined)
+               processCommand
+               processCommandAndResetClient
+               processPendingCommandAndInputBuffer
+               processClientsCommandsBatch
+               processClientsCommandsBatch
+               |          
+               |--4.61%--addCommandToBatchAndProcessIfFull
+               |          batchClientRead (inlined)
+               |          readQueryFromClient
+               |          callHandler (inlined)
+               |          connSocketEventHandler (inlined)
+               |          aeFireFileEvent (inlined)
+               |          aeProcessEvents (inlined)
+               |          aeMain
+               |          main
+               |          __libc_start_call_main
+               |          __libc_start_main_alias_2 (inlined)
+               |          _start
+               |          
+                --2.78%--beforeSleep
+                          aeProcessEvents (inlined)
+                          aeMain
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     4.90%  valkey-server  valkey-server      [.] zsetLength
+            |          
+            |--2.84%--getSubtreeSize (inlined)
+            |          |          
+            |          |--2.16%--fbtreeLength (inlined)
+            |          |          orderedIndexLength (inlined)
+            |          |          zsetLength
+            |          |          genericZrangebyrankCommand
+            |          |          zrangeGenericCommand.constprop.0
+            |          |          zrangeCommand
+            |          |          call (inlined)
+            |          |          processCommand
+            |          |          processCommandAndResetClient
+            |          |          processPendingCommandAndInputBuffer
+            |          |          processClientsCommandsBatch
+            |          |          processClientsCommandsBatch
+            |          |          |          
+            |          |          |--1.30%--addCommandToBatchAndProcessIfFull
+            |          |          |          batchClientRead (inlined)
+            |          |          |          readQueryFromClient
+            |          |          |          callHandler (inlined)
+            |          |          |          connSocketEventHandler (inlined)
+            |          |          |          aeFireFileEvent (inlined)
+            |          |          |          aeProcessEvents (inlined)
+            |          |          |          aeMain
+            |          |          |          main
+            |          |          |          __libc_start_call_main
+            |          |          |          __libc_start_main_alias_2 (inlined)
+            |          |          |          _start
+            |          |          |          
+            |          |           --0.86%--beforeSleep
+            |          |                     aeProcessEvents (inlined)
+            |          |                     aeMain
+            |          |                     main
+            |          |                     __libc_start_call_main
+            |          |                     __libc_start_main_alias_2 (inlined)
+            |          |                     _start
+            |          |          
+            |           --0.67%--getSubtreeSize (inlined)
+            |                     fbtreeLength (inlined)
+            |                     orderedIndexLength (inlined)
+            |                     zsetLength
+            |                     genericZrangebyrankCommand
+            |                     zrangeGenericCommand.constprop.0
+            |                     zrangeCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |          
+             --2.04%--fbtreeLength (inlined)
+                       orderedIndexLength (inlined)
+                       zsetLength
+                       genericZrangebyrankCommand
+                       zrangeGenericCommand.constprop.0
+                       zrangeCommand
+                       call (inlined)
+                       processCommand
+                       processCommandAndResetClient
+                       processPendingCommandAndInputBuffer
+                       processClientsCommandsBatch
+                       processClientsCommandsBatch
+                       |          
+                       |--1.33%--addCommandToBatchAndProcessIfFull
+                       |          batchClientRead (inlined)
+                       |          readQueryFromClient
+                       |          callHandler (inlined)
+                       |          connSocketEventHandler (inlined)
+                       |          aeFireFileEvent (inlined)
+                       |          aeProcessEvents (inlined)
+                       |          aeMain
+                       |          main
+                       |          __libc_start_call_main
+                       |          __libc_start_main_alias_2 (inlined)
+                       |          _start
+                       |          
+                        --0.71%--beforeSleep
+                                  aeProcessEvents (inlined)
+                                  aeMain
+                                  main
+                                  __libc_start_call_main
+                                  __libc_start_main_alias_2 (inlined)
+                                  _start
+     3.57%  valkey-server  [kernel.kallsyms]  [k] _raw_spin_lock
+            |
+            ---_raw_spin_lock
+               |          
+                --3.41%--sch_direct_xmit
+                          __dev_xmit_skb
+                          __dev_queue_xmit
+                          ip_finish_output2
+                          ip_output
+                          __ip_queue_xmit
+                          __tcp_transmit_skb
+                          tcp_write_xmit
+                          __tcp_push_pending_frames
+                          tcp_sendmsg_locked
+                          tcp_sendmsg
+                          sock_write_iter
+                          vfs_write
+                          ksys_write
+                          do_syscall_64
+                          entry_SYSCALL_64_after_hwframe
+                          __GI___write (inlined)
+                          connSocketWrite (inlined)
+                          connWrite (inlined)
+                          _writeToClient
+                          writeToClient (inlined)
+                          writeToClient (inlined)
+                          handleClientsWithPendingWrites
+                          beforeSleep
+                          aeProcessEvents (inlined)
+                          aeMain
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     2.37%  valkey-server  valkey-server      [.] _addReplyBulkCBufferFused.part.0.lto_priv.0
+            |
+            ---_addReplyBulkCBufferFused.part.0.lto_priv.0
+               zrangeResultEmitCBufferToClient
+               genericZrangebyrankCommand
+               zrangeGenericCommand.constprop.0
+               zrangeCommand
+               call (inlined)
+               processCommand
+               processCommandAndResetClient
+               processPendingCommandAndInputBuffer
+               processClientsCommandsBatch
+               processClientsCommandsBatch
+               |          
+               |--1.51%--addCommandToBatchAndProcessIfFull
+               |          batchClientRead (inlined)
+               |          readQueryFromClient
+               |          callHandler (inlined)
+               |          connSocketEventHandler (inlined)
+               |          aeFireFileEvent (inlined)
+               |          aeProcessEvents (inlined)
+               |          aeMain
+               |          main
+               |          __libc_start_call_main
+               |          __libc_start_main_alias_2 (inlined)
+               |          _start
+               |          
+                --0.86%--beforeSleep
+                          aeProcessEvents (inlined)
+                          aeMain
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     2.33%  valkey-server  [kernel.kallsyms]  [k] ena_start_xmit
+            |
+            ---ena_start_xmit
+               dev_hard_start_xmit
+               sch_direct_xmit
+               __dev_xmit_skb
+               __dev_queue_xmit
+               ip_finish_output2
+               ip_output
+               __ip_queue_xmit
+               __tcp_transmit_skb
+               tcp_write_xmit
+               __tcp_push_pending_frames
+               tcp_sendmsg_locked
+               tcp_sendmsg
+               sock_write_iter
+               vfs_write
+               ksys_write
+               do_syscall_64
+               entry_SYSCALL_64_after_hwframe
+               __GI___write (inlined)
+               connSocketWrite (inlined)
+               connWrite (inlined)
+               _writeToClient
+               writeToClient (inlined)
+               writeToClient (inlined)
+               handleClientsWithPendingWrites
+               beforeSleep
+               aeProcessEvents (inlined)
+               aeMain
+               main
+               __libc_start_call_main
+               __libc_start_main_alias_2 (inlined)
+               _start
+     2.25%  valkey-server  valkey-server      [.] _addReplyToBufferOrList
+            |          
+            |--1.02%--_addReplyToBufferOrList
+            |          |          
+            |           --0.74%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+            |                     zrangeResultEmitCBufferToClient
+            |                     genericZrangebyrankCommand
+            |                     zrangeGenericCommand.constprop.0
+            |                     zrangeCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processPendingCommandAndInputBuffer
+            |                     processClientsCommandsBatch
+            |                     processClientsCommandsBatch
+            |          
+             --0.90%--_addReplyPayloadToBuffer (inlined)
+                       |          
+                        --0.61%--_addReplyPayloadToBuffer (inlined)
+                                  _addReplyToBuffer (inlined)
+                                  _addReplyToBufferOrList
+                                  _addReplyToBufferOrList
+                                  _addReplyBulkCBufferFused.part.0.lto_priv.0
+                                  zrangeResultEmitCBufferToClient
+                                  genericZrangebyrankCommand
+                                  zrangeGenericCommand.constprop.0
+                                  zrangeCommand
+                                  call (inlined)
+                                  processCommand
+                                  processCommandAndResetClient
+                                  processPendingCommandAndInputBuffer
+                                  processClientsCommandsBatch
+                                  processClientsCommandsBatch
+     2.04%  valkey-server  [kernel.kallsyms]  [k] rep_movs_alternative
+            |
+            ---rep_movs_alternative
+               |          
+               |--1.05%--_copy_to_iter
+               |          __skb_datagram_iter
+               |          skb_copy_datagram_iter
+               |          tcp_recvmsg_locked
+               |          tcp_recvmsg
+               |          sock_recvmsg
+               |          sock_read_iter
+               |          vfs_read
+               |          ksys_read

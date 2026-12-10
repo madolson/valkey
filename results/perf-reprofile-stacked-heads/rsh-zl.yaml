@@ -1,0 +1,43 @@
+# reprofile-stacked-heads: copy of results/perf-zinter-no-alloc-on-prefetch/pv-zl.yaml cut to zinter2, zunion2, zrange100; fill_zr.py unchanged; ttl 2.5 h.
+name: pv-zl
+topology:
+  ttl_hours: 2.5
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+    loadgen: {type: c7i.8xlarge}
+build:
+  variants:
+    base: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+    cand: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+  packages:
+    server: [perf]
+benchmark:
+  name: zl
+  tool: valkey-benchmark
+  warmup_s: 5
+  duration_s: 30
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  prepare:
+    - name: fill-zr
+      tool: custom
+      script: fill_zr.py
+      timeout_s: 1200
+  workloads:
+    - name: zinter2
+      args: [-c, 50, --threads, 4, -P, 1, -r, 10000, ZINTER, "2", "z:__rand_int__", "z:__rand_int__"]
+    - name: zunion2
+      args: [-c, 50, --threads, 4, -P, 1, -r, 10000, ZUNION, "2", "z:__rand_int__", "z:__rand_int__"]
+    - name: zrange100
+      args: [-c, 50, --threads, 4, -P, 1, -r, 10000, ZRANGE, "z:__rand_int__", "0", "99"]
