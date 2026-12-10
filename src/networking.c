@@ -4582,11 +4582,11 @@ int canParseCommand(client *c) {
      * commands to execute in c->argv. */
     if (c->flag.pending_command) return 0;
 
-    /* Don't process input from replicated clients while there is a busy script
-     * condition on this node. We want just to accumulate the replication
+    /* Don't process input from replicated or slot migration clients while there
+     * is a busy script condition on this node. We want just to accumulate the
      * stream (instead of replying -BUSY like we do with other clients) and
      * later resume the processing. */
-    if (isInsideYieldingLongCommand() && (isReplicatedClient(c) || c->slot_migration_job)) return 0;
+    if (isInsideYieldingLongCommand() && (c->flag.primary || c->slot_migration_job)) return 0;
 
     /* CLIENT_CLOSE_AFTER_REPLY closes the connection once the reply is
      * written to the client. Make sure to not let the reply grow after
