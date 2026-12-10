@@ -2195,6 +2195,24 @@ void hgetexCommand(client *c) {
 /* Number of hash entries prefetched at a time by the HGETALL fast path. */
 #define HGETALL_PREFETCH_BATCH 16
 
+/* Collect up to HGETALL_PREFETCH_BATCH entry pointers from 'iter' into 'batch'
+ * and prefetch the entry structs themselves, without dereferencing them, so
+ * the prefetches have time to land. An entry with an embedded value (up to
+ * EMBED_VALUE_MAX_ALLOC_SIZE bytes) usually spans two cache lines, so when
+ * values are emitted prefetch the second one too, without reading the length.
+ * Returns the number of entries collected. */
+static int hashTypeCollectPrefetchBatch(hashtableIterator *iter, void **batch, int flags) {
+    int batch_count = 0;
+    while (batch_count < HGETALL_PREFETCH_BATCH) {
+        void *next;
+        if (!hashtableNext(iter, &next)) break;
+        batch[batch_count++] = next;
+        valkey_prefetch(next);
+        if (flags & OBJ_HASH_VALUE) valkey_prefetch((char *)next + CACHE_LINE_SIZE);
+    }
+    return batch_count;
+}
+
 /* Iterate a hashtable-encoded hash with no volatile fields, emitting fields
  * and/or values as requested by 'flags'. Returns the number of bulk strings
  * emitted.
@@ -2202,38 +2220,36 @@ void hgetexCommand(client *c) {
  * Walking the hash chases pointers into scattered heap allocations
  * (bucket -> entry -> field/value sds). Emitting each reply as we reach the
  * entry serializes those cache misses; collecting a batch of entries and
- * prefetching them first lets the misses overlap. */
+ * prefetching them first lets the misses overlap. Batches are
+ * double-buffered: the next batch is collected and prefetched before the
+ * current one is emitted, so even the first entries of a batch get the
+ * emit time of the previous batch as lead time. */
 static long hashTypeReplyNonVolatileHashtable(writePreparedClient *wpc, robj *o, int flags) {
     hashtableIterator iter;
-    void *batch[HGETALL_PREFETCH_BATCH];
+    void *batches[2][HGETALL_PREFETCH_BATCH];
     long count = 0;
+    int cur = 0;
 
     hashtableInitIterator(&iter, objectGetVal(o), 0);
-    while (1) {
-        /* Phase 1: collect a batch of entry pointers and prefetch the entry
-         * structs themselves. We deliberately do not dereference them here,
-         * so the prefetches have time to land. */
-        int batch_count = 0;
-        while (batch_count < HGETALL_PREFETCH_BATCH) {
-            void *next;
-            if (!hashtableNext(&iter, &next)) break;
-            batch[batch_count++] = next;
-            valkey_prefetch(next);
-        }
-        if (batch_count == 0) break;
+    int batch_count = hashTypeCollectPrefetchBatch(&iter, batches[cur], flags);
+    while (batch_count) {
+        void **batch = batches[cur];
 
-        /* Phase 2: the entries are warm now, so prefetch the separately
-         * allocated value buffers. The field needs no prefetch - it is the
-         * entry pointer itself, already prefetched in phase 1. */
+        /* The entries are warm now, so prefetch the separately allocated
+         * value buffers. The field needs no prefetch - it is the entry
+         * pointer itself, already prefetched when the batch was collected. */
         if (flags & OBJ_HASH_VALUE) {
             for (int i = 0; i < batch_count; i++) {
                 /* Only the value pointer is prefetched here; its length is
-                 * read in phase 3, so pass NULL for the out-param. */
+                 * read when emitting, so pass NULL for the out-param. */
                 valkey_prefetch(entryGetValue(batch[i], NULL));
             }
         }
 
-        /* Phase 3: emit the replies against cache-warm data. */
+        /* Collect and prefetch the next batch before emitting this one. */
+        int next_count = hashTypeCollectPrefetchBatch(&iter, batches[cur ^ 1], flags);
+
+        /* Emit the replies against cache-warm data. */
         for (int i = 0; i < batch_count; i++) {
             if (flags & OBJ_HASH_FIELD) {
                 sds field = entryGetField(batch[i]);
@@ -2247,6 +2263,8 @@ static long hashTypeReplyNonVolatileHashtable(writePreparedClient *wpc, robj *o,
                 count++;
             }
         }
+        cur ^= 1;
+        batch_count = next_count;
     }
     hashtableCleanupIterator(&iter);
     return count;
