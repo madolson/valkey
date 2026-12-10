@@ -1,0 +1,400 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 14K of event 'cycles'
+# Event count (approx.): 111921796334
+#
+# Overhead  Command        Shared Object      Symbol                                                      
+# ........  .............  .................  ............................................................
+#
+    12.51%  valkey-server  valkey-server      [.] hashtableNext.part.0
+            |          
+            |--5.60%--hashtableNext (inlined)
+            |          hashtableNext (inlined)
+            |          hashTypeReplyNonVolatileHashtable (inlined)
+            |          genericHgetallCommand
+            |          |          
+            |           --5.54%--call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--4.77%--prefetchBucketEntries (inlined)
+            |          prefetchNextBucketEntries (inlined)
+            |          hashtableNext (inlined)
+            |          hashtableNext (inlined)
+            |          hashTypeReplyNonVolatileHashtable (inlined)
+            |          genericHgetallCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--0.58%--validateElementIfNeeded (inlined)
+            |          hashtableNext (inlined)
+            |          hashtableNext (inlined)
+            |          hashTypeReplyNonVolatileHashtable (inlined)
+            |          genericHgetallCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+             --0.50%--isPositionFilled (inlined)
+    12.08%  valkey-server  libc.so.6          [.] __memmove_avx512_unaligned_erms
+            |
+            ---__memmove_avx512_unaligned_erms
+               |          
+               |--6.18%--_addReplyPayloadToList (inlined)
+               |          _addReplyBulkCBufferFused.part.0.lto_priv.0
+               |          _addReplyBulkCBufferFused (inlined)
+               |          addWritePreparedReplyBulkCBuffer (inlined)
+               |          hashTypeReplyNonVolatileHashtable (inlined)
+               |          genericHgetallCommand
+               |          call (inlined)
+               |          processCommand
+               |          processCommandAndResetClient
+               |          processInputBuffer
+               |          readQueryFromClient
+               |          callHandler (inlined)
+               |          connSocketEventHandler (inlined)
+               |          aeFireFileEvent (inlined)
+               |          aeProcessEvents (inlined)
+               |          aeMain
+               |          main
+               |          __libc_start_call_main
+               |          __libc_start_main_alias_2 (inlined)
+               |          _start
+               |          
+               |--4.58%--_addReplyPayloadToBuffer (inlined)
+               |          _addReplyPayloadToBuffer (inlined)
+               |          _addReplyToBuffer (inlined)
+               |          _addReplyToBufferOrList
+               |          _addReplyToBufferOrList
+               |          _addReplyBulkCBufferFused.part.0.lto_priv.0
+               |          _addReplyBulkCBufferFused (inlined)
+               |          addWritePreparedReplyBulkCBuffer (inlined)
+               |          hashTypeReplyNonVolatileHashtable (inlined)
+               |          genericHgetallCommand
+               |          call (inlined)
+               |          processCommand
+               |          processCommandAndResetClient
+               |          processInputBuffer
+               |          readQueryFromClient
+               |          callHandler (inlined)
+               |          connSocketEventHandler (inlined)
+               |          aeFireFileEvent (inlined)
+               |          aeProcessEvents (inlined)
+               |          aeMain
+               |          main
+               |          __libc_start_call_main
+               |          __libc_start_main_alias_2 (inlined)
+               |          _start
+               |          
+                --1.31%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+                          _addReplyBulkCBufferFused (inlined)
+                          addWritePreparedReplyBulkCBuffer (inlined)
+                          hashTypeReplyNonVolatileHashtable (inlined)
+                          genericHgetallCommand
+                          call (inlined)
+                          processCommand
+                          processCommandAndResetClient
+                          processInputBuffer
+                          readQueryFromClient
+                          callHandler (inlined)
+                          connSocketEventHandler (inlined)
+                          aeFireFileEvent (inlined)
+                          aeProcessEvents (inlined)
+                          aeMain
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     7.97%  valkey-server  valkey-server      [.] genericHgetallCommand
+            |          
+            |--5.70%--hashTypeReplyNonVolatileHashtable (inlined)
+            |          genericHgetallCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+             --1.16%--sdslen (inlined)
+                       hashTypeReplyNonVolatileHashtable (inlined)
+                       genericHgetallCommand
+                       call (inlined)
+                       processCommand
+                       processCommandAndResetClient
+                       processInputBuffer
+                       readQueryFromClient
+                       callHandler (inlined)
+                       connSocketEventHandler (inlined)
+                       aeFireFileEvent (inlined)
+                       aeProcessEvents (inlined)
+                       aeMain
+                       main
+                       __libc_start_call_main
+                       __libc_start_main_alias_2 (inlined)
+                       _start
+     7.91%  valkey-server  valkey-server      [.] _addReplyBulkCBufferFused.part.0.lto_priv.0
+            |          
+             --7.50%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+                       _addReplyBulkCBufferFused (inlined)
+                       addWritePreparedReplyBulkCBuffer (inlined)
+                       hashTypeReplyNonVolatileHashtable (inlined)
+                       genericHgetallCommand
+                       |          
+                        --7.15%--call (inlined)
+                                  processCommand
+                                  processCommandAndResetClient
+                                  processInputBuffer
+                                  readQueryFromClient
+                                  callHandler (inlined)
+                                  connSocketEventHandler (inlined)
+                                  aeFireFileEvent (inlined)
+                                  aeProcessEvents (inlined)
+                                  aeMain
+                                  main
+                                  __libc_start_call_main
+                                  __libc_start_main_alias_2 (inlined)
+                                  _start
+     6.92%  valkey-server  valkey-server      [.] entryGetValue
+            |          
+            |--3.19%--sdslen (inlined)
+            |          entryGetValue
+            |          hashTypeReplyNonVolatileHashtable (inlined)
+            |          genericHgetallCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+            |--1.68%--sdsType (inlined)
+            |          sdslen (inlined)
+            |          entryGetValue
+            |          hashTypeReplyNonVolatileHashtable (inlined)
+            |          genericHgetallCommand
+            |          call (inlined)
+            |          processCommand
+            |          processCommandAndResetClient
+            |          processInputBuffer
+            |          readQueryFromClient
+            |          callHandler (inlined)
+            |          connSocketEventHandler (inlined)
+            |          aeFireFileEvent (inlined)
+            |          aeProcessEvents (inlined)
+            |          aeMain
+            |          main
+            |          __libc_start_call_main
+            |          __libc_start_main_alias_2 (inlined)
+            |          _start
+            |          
+             --1.56%--entryGetValue
+                       hashTypeReplyNonVolatileHashtable (inlined)
+                       genericHgetallCommand
+                       |          
+                        --1.55%--call (inlined)
+                                  processCommand
+                                  processCommandAndResetClient
+                                  processInputBuffer
+                                  readQueryFromClient
+                                  callHandler (inlined)
+                                  connSocketEventHandler (inlined)
+                                  aeFireFileEvent (inlined)
+                                  aeProcessEvents (inlined)
+                                  aeMain
+                                  main
+                                  __libc_start_call_main
+                                  __libc_start_main_alias_2 (inlined)
+                                  _start
+     6.64%  valkey-server  valkey-server      [.] _addReplyPayloadToList.lto_priv.0
+            |
+            ---_addReplyPayloadToList (inlined)
+               _addReplyBulkCBufferFused.part.0.lto_priv.0
+               |          
+                --6.18%--_addReplyBulkCBufferFused (inlined)
+                          addWritePreparedReplyBulkCBuffer (inlined)
+                          hashTypeReplyNonVolatileHashtable (inlined)
+                          genericHgetallCommand
+                          call (inlined)
+                          processCommand
+                          processCommandAndResetClient
+                          processInputBuffer
+                          readQueryFromClient
+                          callHandler (inlined)
+                          connSocketEventHandler (inlined)
+                          aeFireFileEvent (inlined)
+                          aeProcessEvents (inlined)
+                          aeMain
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     6.19%  valkey-server  [kernel.kallsyms]  [k] rep_movs_alternative
+            |
+            ---rep_movs_alternative
+               |          
+                --5.95%--_copy_from_iter
+                          skb_do_copy_data_nocache
+                          tcp_sendmsg_locked
+                          tcp_sendmsg
+                          sock_write_iter
+                          do_iter_readv_writev
+                          vfs_writev
+                          do_writev
+                          do_syscall_64
+                          entry_SYSCALL_64_after_hwframe
+                          __GI___writev
+                          connSocketWritev (inlined)
+                          connWritev (inlined)
+                          writevToClient (inlined)
+                          _writeToClient
+     5.78%  valkey-server  valkey-server      [.] _addReplyToBufferOrList
+            |          
+            |--2.46%--_addReplyToBufferOrList
+            |          |          
+            |           --2.32%--_addReplyBulkCBufferFused.part.0.lto_priv.0
+            |                     _addReplyBulkCBufferFused (inlined)
+            |                     addWritePreparedReplyBulkCBuffer (inlined)
+            |                     hashTypeReplyNonVolatileHashtable (inlined)
+            |                     genericHgetallCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.92%--_addReplyPayloadToBuffer (inlined)
+            |          |          
+            |          |--1.32%--_addReplyToBuffer (inlined)
+            |          |          _addReplyToBufferOrList
+            |          |          _addReplyToBufferOrList
+            |          |          _addReplyBulkCBufferFused.part.0.lto_priv.0
+            |          |          _addReplyBulkCBufferFused (inlined)
+            |          |          addWritePreparedReplyBulkCBuffer (inlined)
+            |          |          hashTypeReplyNonVolatileHashtable (inlined)
+            |          |          genericHgetallCommand
+            |          |          call (inlined)
+            |          |          processCommand
+            |          |          processCommandAndResetClient
+            |          |          processInputBuffer
+            |          |          readQueryFromClient
+            |          |          callHandler (inlined)
+            |          |          connSocketEventHandler (inlined)
+            |          |          aeFireFileEvent (inlined)
+            |          |          aeProcessEvents (inlined)
+            |          |          aeMain
+            |          |          main
+            |          |          __libc_start_call_main
+            |          |          __libc_start_main_alias_2 (inlined)
+            |          |          _start
+            |          |          
+            |           --0.59%--_addReplyPayloadToBuffer (inlined)
+            |                     _addReplyToBuffer (inlined)
+            |                     _addReplyToBufferOrList
+            |                     _addReplyToBufferOrList
+            |                     _addReplyBulkCBufferFused.part.0.lto_priv.0
+            |                     _addReplyBulkCBufferFused (inlined)
+            |                     addWritePreparedReplyBulkCBuffer (inlined)
+            |                     hashTypeReplyNonVolatileHashtable (inlined)
+            |                     genericHgetallCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+             --0.87%--shouldDeferPushMessage (inlined)
+                       _addReplyToBufferOrList
+                       _addReplyToBufferOrList
+                       _addReplyBulkCBufferFused.part.0.lto_priv.0
+                       _addReplyBulkCBufferFused (inlined)
+                       addWritePreparedReplyBulkCBuffer (inlined)
+                       hashTypeReplyNonVolatileHashtable (inlined)
+                       genericHgetallCommand
+                       call (inlined)
+                       processCommand
+                       processCommandAndResetClient
+                       processInputBuffer
+                       readQueryFromClient
+                       callHandler (inlined)
+                       connSocketEventHandler (inlined)
+                       aeFireFileEvent (inlined)
+                       aeProcessEvents (inlined)
+                       aeMain
+                       main
+                       __libc_start_call_main
+                       __libc_start_main_alias_2 (inlined)
+                       _start
+     4.35%  valkey-server  valkey-server      [.] entryGetValue.constprop.0
+            |          

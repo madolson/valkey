@@ -1,0 +1,51 @@
+# hgetall-double-buffer copy of perf-hgetall-pipelined-batches/pv-dt-hpb.yaml: io-threads 1, fill unchanged,
+# workloads hgetall, hvals (targets), hkeys, smembers (controls). base = perf-hgetall-entry-lines head (#271); cand = double-buffer d389745a, cand32 = HGETALL_PREFETCH_BATCH 32 2fc6b438.
+# perf-valkey data-type profiles (valkey-benchmark custom commands). See docs/HARNESS.md.
+# lpush and hset use 8 client threads: at 4, 8 threads gained +14% (hset) and +3% (lpush) in run
+# pv-check2-1209-0333 bench dtsat, so 4 limited the loadgen. The plan A/A (pv-base-dt-1209-0145) used 4.
+# fill_dt.py loads: 4000 sets x 1000 members, 20000 lists x 200 x 64 B, 10000 hashes x 600 fields x 64 B (hashtable).
+name: pv-dt-hdb
+topology:
+  ttl_hours: 3
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+    loadgen: {type: c7i.8xlarge}
+build:
+  variants:
+    base: {valkey: {repo: https://github.com/madolson/valkey.git, ref: ef4d2d9224fd94ce54fbb26db6c79791c25ad9d2}}
+    cand: {valkey: {repo: https://github.com/madolson/valkey.git, ref: d389745af6227d94df8676c83029437964d7eab4}}
+    cand32: {valkey: {repo: https://github.com/madolson/valkey.git, ref: 2fc6b43866a0cef3564d9918c6fbf575dbc158a1}}
+  packages:
+    server: [perf]
+benchmark:
+  name: hdb
+  tool: valkey-benchmark
+  warmup_s: 5
+  duration_s: 30
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  prepare:
+    - name: fill-dt
+      tool: custom
+      script: fill_dt.py
+      timeout_s: 1200
+  workloads:
+    - name: hgetall
+      args: [-c, 50, --threads, 4, -P, 1, -r, 10000, HGETALL, "h:__rand_int__"]
+    - name: hvals
+      args: [-c, 50, --threads, 4, -P, 1, -r, 10000, HVALS, "h:__rand_int__"]
+    - name: hkeys
+      args: [-c, 50, --threads, 4, -P, 1, -r, 10000, HKEYS, "h:__rand_int__"]
+    - name: smembers
+      args: [-c, 50, --threads, 4, -P, 1, -r, 4000, SMEMBERS, "s:__rand_int__"]
