@@ -2978,3 +2978,49 @@ TEST_F(OrderedIndexTest, UpdateScoreChurnKeepsLeavesBounded) {
     }
     EXPECT_LT(mem[0] * 10, mem[1] * 9);
 }
+
+/* ========== Bulk load ========== */
+
+/* Sorted bulk load gives the same order as inserting one by one, including
+ * duplicate scores, -0.0 and infinities. */
+TEST_F(OrderedIndexTest, SortAndBulkLoadMatchesInsert) {
+    const double scores[] = {-INFINITY, -2.5, -1, -0.0, 0, 1, 1.5, 3, 1e300, INFINITY};
+    unsigned int seed = 58;
+    for (int round = 0; round < 20; round++) {
+        size_t n = rand_r(&seed) % 5001;
+        OrderedIndex *ref = orderedIndexCreate();
+        OrderedIndexItem **items = (OrderedIndexItem **)zmalloc(sizeof(*items) * (n ? n : 1));
+        for (size_t i = 0; i < n; i++) {
+            double score = scores[rand_r(&seed) % (sizeof(scores) / sizeof(scores[0]))];
+            char buf[32];
+            snprintf(buf, sizeof(buf), "e%u", rand_r(&seed) % 100000);
+            items[i] = orderedIndexItemCreate(score, buf, strlen(buf));
+            orderedIndexInsert(ref, score, buf, strlen(buf));
+        }
+        orderedIndexSortItems(items, n);
+        orderedIndexBulkLoad(oi, items, n);
+        zfree(items);
+        VERIFY_INTEGRITY(oi);
+        ASSERT_EQ(orderedIndexLength(oi), n);
+
+        OrderedIndexIterator a, b;
+        orderedIndexInitIterator(&a, oi);
+        orderedIndexInitIterator(&b, ref);
+        for (size_t i = 0; i < n; i++) {
+            OrderedIndexItem *x = orderedIndexNext(&a), *y = orderedIndexNext(&b);
+            ASSERT_NE(x, nullptr);
+            ASSERT_NE(y, nullptr);
+            ASSERT_EQ(orderedIndexItemGetScore(x), orderedIndexItemGetScore(y)) << "round " << round << " i " << i;
+            const char *xe, *ye;
+            size_t xl, yl;
+            orderedIndexItemGetElement(x, &xe, &xl);
+            orderedIndexItemGetElement(y, &ye, &yl);
+            ASSERT_EQ(std::string(xe, xl), std::string(ye, yl)) << "round " << round << " i " << i;
+            ASSERT_EQ(orderedIndexGetIndex(oi, x), i);
+        }
+        ASSERT_EQ(orderedIndexNext(&a), nullptr);
+        orderedIndexFree(ref);
+        orderedIndexFree(oi);
+        oi = orderedIndexCreate();
+    }
+}
