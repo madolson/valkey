@@ -1,0 +1,43 @@
+# zrange-fbtree-prefetch copy of docs/specs/pv-dt.yaml: same topology, server config, durations and
+# client shape (50 conns, 4 threads, P1). Fill fill_zr.py: 4000 sets (unchanged, smembers control)
+# and 10000 BTREE zsets x 600 members of 26 B. Targets: zrange100, zrange100ws, zrangebyscore100.
+# Control: smembers.
+# Profiling copy: zrange100 only, run 60 s.
+name: pv-zr-prof
+topology:
+  ttl_hours: 3
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+    loadgen: {type: c7i.8xlarge}
+build:
+  variants:
+    base: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+    cand: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+  packages:
+    server: [perf]
+benchmark:
+  name: zr
+  tool: valkey-benchmark
+  warmup_s: 5
+  duration_s: 30
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  prepare:
+    - name: fill-zr
+      tool: custom
+      script: fill_zr.py
+      timeout_s: 1200
+  workloads:
+    - name: zrange100
+      args: [-c, 50, --threads, 4, -P, 1, -r, 10000, ZRANGE, "z:__rand_int__", "0", "99"]
