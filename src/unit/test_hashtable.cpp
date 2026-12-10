@@ -1792,3 +1792,80 @@ TEST_F(HashtableTest, scan_no_duplicates_during_expand_rehash) {
     hashtableResumeAutoShrink(ht);
     hashtableRelease(ht);
 }
+
+static void *dupkeyval(const void *entry) {
+    const keyval *e = (const keyval *)entry;
+    return create_keyval((const char *)getkey(e), (const char *)getval(e));
+}
+
+static void duplicate_test_helper(unsigned long count) {
+    hashtable *ht = hashtableCreate(&keyval_type);
+    char key[32], val[32];
+    for (unsigned long j = 0; j < count; j++) {
+        snprintf(key, sizeof(key), "%lu", j);
+        snprintf(val, sizeof(val), "v%lu", j);
+        ASSERT_TRUE(hashtableAdd(ht, create_keyval(key, val)));
+    }
+    while (hashtableIsRehashing(ht)) hashtableRehashMicroseconds(ht, 1000);
+
+    hashtable *copy = hashtableDuplicate(ht, dupkeyval);
+    ASSERT_NE(copy, nullptr);
+    ASSERT_EQ(hashtableSize(copy), count);
+    ASSERT_EQ(hashtableBuckets(copy), hashtableBuckets(ht));
+    ASSERT_EQ(hashtableChainedBuckets(copy, 0), hashtableChainedBuckets(ht, 0));
+    for (unsigned long j = 0; j < count; j++) {
+        snprintf(key, sizeof(key), "%lu", j);
+        snprintf(val, sizeof(val), "v%lu", j);
+        void *orig, *found;
+        ASSERT_TRUE(hashtableFind(ht, key, &orig));
+        ASSERT_TRUE(hashtableFind(copy, key, &found));
+        ASSERT_NE(found, orig);
+        ASSERT_STREQ((const char *)getval(found), val);
+    }
+    /* The copy is independent of the original. */
+    hashtableRelease(ht);
+    snprintf(key, sizeof(key), "%lu", count);
+    ASSERT_TRUE(hashtableAdd(copy, create_keyval(key, "new")));
+    ASSERT_EQ(hashtableSize(copy), count + 1);
+    hashtableRelease(copy);
+}
+
+TEST_F(HashtableTest, duplicate) {
+    size_t used_memory_before = zmalloc_used_memory();
+    duplicate_test_helper(0);
+    duplicate_test_helper(1000);
+    /* A single bucket chain. */
+    hashtableSetResizePolicy(HASHTABLE_RESIZE_AVOID);
+    duplicate_test_helper(30);
+    hashtableSetResizePolicy(HASHTABLE_RESIZE_ALLOW);
+
+    /* A rehashing table is copied with its rehashing state. */
+    hashtable *ht = hashtableCreate(&keyval_type);
+    char key[32];
+    for (int j = 0; j < 100; j++) {
+        snprintf(key, sizeof(key), "%d", j);
+        ASSERT_TRUE(hashtableAdd(ht, create_keyval(key, "v")));
+    }
+    while (hashtableIsRehashing(ht)) hashtableRehashMicroseconds(ht, 1000);
+    ASSERT_TRUE(hashtableExpand(ht, 10000));
+    for (int j = 100; j < 110; j++) {
+        snprintf(key, sizeof(key), "%d", j);
+        ASSERT_TRUE(hashtableAdd(ht, create_keyval(key, "v")));
+    }
+    ASSERT_TRUE(hashtableIsRehashing(ht));
+    hashtable *copy = hashtableDuplicate(ht, dupkeyval);
+    ASSERT_TRUE(hashtableIsRehashing(copy));
+    ASSERT_EQ(hashtableSize(copy), 110u);
+    hashtableRelease(ht);
+    for (int j = 0; j < 110; j++) {
+        snprintf(key, sizeof(key), "%d", j);
+        ASSERT_TRUE(hashtableFind(copy, key, NULL));
+    }
+    while (hashtableIsRehashing(copy)) hashtableRehashMicroseconds(copy, 1000);
+    for (int j = 0; j < 110; j++) {
+        snprintf(key, sizeof(key), "%d", j);
+        ASSERT_TRUE(hashtableFind(copy, key, NULL));
+    }
+    hashtableRelease(copy);
+    ASSERT_EQ(zmalloc_used_memory(), used_memory_before);
+}

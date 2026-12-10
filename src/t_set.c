@@ -1523,6 +1523,12 @@ void sinterstoreCommand(client *c) {
     sinterGenericCommand(c, c->argv + 2, c->argc - 2, c->argv[1], 0, 0);
 }
 
+/* Build a union or difference, storing it at dstkey or replying with its members.
+ * The largest union input is a cardinality lower bound used to pre-size the result. */
+static void *setSdsDup(const void *entry) {
+    return sdsdup((sds)entry);
+}
+
 void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstkey, int op) {
     robj **sets = zmalloc(sizeof(robj *) * setnum);
     setTypeIterator *si;
@@ -1535,6 +1541,8 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
     int j, cardinality = 0;
     int diff_algo = 1;
     int sameset = 0;
+    size_t max_setsize = 0;
+    int all_hashtable = 1;
 
     for (j = 0; j < setnum; j++) {
         robj *setobj = lookupKeyRead(c->db, setkeys[j]);
@@ -1554,7 +1562,9 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
          *
          * If all sets are all OBJ_ENCODING_INTSET encoding or 'dstkey' is not null, keep 'dstset'
          * OBJ_ENCODING_INTSET encoding when initialize. Otherwise, it is not efficient to create the 'dstset'
-         * from intset and then convert to listpack or hashtable.
+         * from intset and then convert to listpack or hashtable. The exception is a union whose largest
+         * input set is bigger than both an intset and a listpack can hold: the result can only end up as
+         * a hashtable, so it starts as one, see below.
          *
          * If one of the set is OBJ_ENCODING_LISTPACK, let's set 'dstset' to hashtable default encoding,
          * the hashtable is more efficient when find and compare than the listpack. The corresponding
@@ -1567,6 +1577,70 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
         if (j > 0 && sets[0] == sets[j]) {
             sameset = 1;
         }
+        if (op == SET_OP_UNION) {
+            size_t setsize = setTypeSize(setobj);
+            if (setsize > max_setsize) max_setsize = setsize;
+        }
+        if (setobj->encoding != OBJ_ENCODING_HASHTABLE) all_hashtable = 0;
+    }
+
+    /* A union has at least as many elements as its largest input set. */
+    if (op == SET_OP_UNION &&
+        max_setsize > max(intsetMaxEntries(), server.set_max_listpack_entries)) {
+        dstset_encoding = OBJ_ENCODING_HASHTABLE;
+    }
+
+    /* SUNION of hashtable sets: every member is an sds owned by a source set,
+     * and the sources cannot change before we reply. Reply the largest set's
+     * members directly, then the members of the other sets that are in
+     * neither the largest set nor an earlier set, deduped by borrowed pointer
+     * in a temporary table. The last set only needs lookups. */
+    if (op == SET_OP_UNION && !dstkey && all_hashtable) {
+        int largest = -1, last = -1;
+        size_t insert_size = 0;
+        for (j = 0; j < setnum; j++) {
+            if (sets[j] && (largest == -1 || setTypeSize(sets[j]) > setTypeSize(sets[largest]))) largest = j;
+        }
+        for (j = 0; j < setnum; j++) {
+            if (!sets[j] || j == largest || sets[j] == sets[largest]) continue;
+            if (last != -1) insert_size += setTypeSize(sets[last]);
+            last = j;
+        }
+        if (largest == -1) {
+            addReplySetLen(c, 0);
+            zfree(sets);
+            return;
+        }
+        void *replylen = addReplyDeferredLen(c);
+        long count = 0;
+        si = setTypeInitIterator(sets[largest]);
+        while (setTypeNext(si, &str, &len, &llval) != -1) {
+            addReplyBulkCBuffer(c, str, sdslen(str));
+            count++;
+        }
+        setTypeReleaseIterator(si);
+        hashtable *largest_ht = objectGetVal(sets[largest]);
+        hashtable *ht = hashtableCreate(&sdsReplyHashtableType);
+        if (insert_size) hashtableExpand(ht, insert_size);
+        for (j = 0; j <= last; j++) {
+            if (!sets[j] || j == largest || sets[j] == sets[largest]) continue;
+            si = setTypeInitIterator(sets[j]);
+            while (setTypeNext(si, &str, &len, &llval) != -1) {
+                if (hashtableFind(largest_ht, str, NULL)) continue;
+                if (j == last) {
+                    if (hashtableFind(ht, str, NULL)) continue;
+                } else if (!hashtableAdd(ht, str)) {
+                    continue;
+                }
+                addReplyBulkCBuffer(c, str, sdslen(str));
+                count++;
+            }
+            setTypeReleaseIterator(si);
+        }
+        hashtableRelease(ht);
+        setDeferredSetLen(c, replylen, count);
+        zfree(sets);
+        return;
     }
 
     /* Select what DIFF algorithm to use.
@@ -1604,10 +1678,27 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
     /* We need a temp set object to store our union/diff. If the dstkey
      * is not NULL (that is, we are inside an SUNIONSTORE/SDIFFSTORE operation) then
      * this set object will be the resulting object to set into the target key*/
+    int largest = -1;
+    if (op == SET_OP_UNION && dstkey && dstset_encoding == OBJ_ENCODING_HASHTABLE) {
+        for (j = 0; j < setnum; j++) {
+            if (sets[j] && (largest == -1 || setTypeSize(sets[j]) > setTypeSize(sets[largest]))) largest = j;
+        }
+        if (largest != -1 && sets[largest]->encoding != OBJ_ENCODING_HASHTABLE) largest = -1;
+    }
     if (dstset_encoding == OBJ_ENCODING_INTSET) {
         dstset = createIntsetObject();
+    } else if (largest != -1) {
+        /* SUNIONSTORE whose result is a hashtable: start from a copy of the
+         * largest input's table, which skips hashing its members, then add
+         * the other sets. */
+        hashtable *copy = hashtableDuplicate(objectGetVal(sets[largest]), setSdsDup);
+        dstset = createObject(OBJ_SET, copy);
+        dstset->encoding = OBJ_ENCODING_HASHTABLE;
+        cardinality = hashtableSize(copy);
     } else {
         dstset = createSetObject();
+        /* The union has at least as many elements as its largest input set. */
+        if (op == SET_OP_UNION) hashtableExpand(objectGetVal(dstset), max_setsize);
     }
 
     if (op == SET_OP_UNION) {
@@ -1615,6 +1706,7 @@ void sunionDiffGenericCommand(client *c, robj **setkeys, int setnum, robj *dstke
          * temporary set. */
         for (j = 0; j < setnum; j++) {
             if (!sets[j]) continue; /* nonexistent keys are like empty sets */
+            if (largest != -1 && sets[j] == sets[largest]) continue;
 
             si = setTypeInitIterator(sets[j]);
             while ((encoding = setTypeNext(si, &str, &len, &llval)) != -1) {
