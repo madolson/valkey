@@ -1,0 +1,400 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 26K of event 'cycles'
+# Event count (approx.): 109580572180
+#
+# Overhead  Command          Shared Object      Symbol                                                   
+# ........  ...............  .................  .........................................................
+#
+    12.36%  valkey-server    valkey-server      [.] findBucket.lto_priv.0
+            |          
+            |--8.56%--findKeyInBucketSSE2 (inlined)
+            |          findBucket (inlined)
+            |          |          
+            |          |--6.95%--hashtableFind
+            |          |          hashtableFind
+            |          |          |          
+            |          |           --6.93%--zuiFind
+            |          |                     zdiffAlgorithm1 (inlined)
+            |          |                     zdiff (inlined)
+            |          |                     zunionInterDiffGenericCommand
+            |          |                     call (inlined)
+            |          |                     processCommand
+            |          |                     processCommandAndResetClient
+            |          |                     processInputBuffer
+            |          |                     readQueryFromClient
+            |          |                     callHandler (inlined)
+            |          |                     connSocketEventHandler (inlined)
+            |          |                     aeFireFileEvent (inlined)
+            |          |                     aeProcessEvents (inlined)
+            |          |                     aeMain
+            |          |                     main
+            |          |                     __libc_start_call_main
+            |          |                     __libc_start_main_alias_2 (inlined)
+            |          |                     _start
+            |          |          
+            |           --1.61%--hashtableAddOrFind (inlined)
+            |                     hashtableAdd
+            |                     zdiffAlgorithm1 (inlined)
+            |                     zdiff (inlined)
+            |                     zunionInterDiffGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+             --2.13%--findBucket (inlined)
+                       |          
+                       |--1.41%--hashtableAddOrFind (inlined)
+                       |          hashtableAdd
+                       |          |          
+                       |           --1.40%--zdiffAlgorithm1 (inlined)
+                       |                     zdiff (inlined)
+                       |                     zunionInterDiffGenericCommand
+                       |                     call (inlined)
+                       |                     processCommand
+                       |                     processCommandAndResetClient
+                       |                     processInputBuffer
+                       |                     readQueryFromClient
+                       |                     callHandler (inlined)
+                       |                     connSocketEventHandler (inlined)
+                       |                     aeFireFileEvent (inlined)
+                       |                     aeProcessEvents (inlined)
+                       |                     aeMain
+                       |                     main
+                       |                     __libc_start_call_main
+                       |                     __libc_start_main_alias_2 (inlined)
+                       |                     _start
+                       |          
+                        --0.71%--hashtableFind
+                                  hashtableFind
+                                  |          
+                                   --0.70%--zuiFind
+                                             zdiffAlgorithm1 (inlined)
+                                             zdiff (inlined)
+                                             zunionInterDiffGenericCommand
+                                             call (inlined)
+                                             processCommand
+                                             processCommandAndResetClient
+                                             processInputBuffer
+                                             readQueryFromClient
+                                             callHandler (inlined)
+                                             connSocketEventHandler (inlined)
+                                             aeFireFileEvent (inlined)
+                                             aeProcessEvents (inlined)
+                                             aeMain
+                                             main
+                                             __libc_start_call_main
+                                             __libc_start_main_alias_2 (inlined)
+                                             _start
+     9.21%  valkey-server    valkey-server      [.] siphash
+            |
+            ---siphash
+               hashKey (inlined)
+               |          
+               |--3.57%--rehashStepExpand
+               |          rehashStepOnReadIfNeeded (inlined)
+               |          rehashStepOnReadIfNeeded (inlined)
+               |          findBucket (inlined)
+               |          hashtableAddOrFind (inlined)
+               |          hashtableAdd
+               |          zdiffAlgorithm1 (inlined)
+               |          zdiff (inlined)
+               |          zunionInterDiffGenericCommand
+               |          call (inlined)
+               |          processCommand
+               |          processCommandAndResetClient
+               |          processInputBuffer
+               |          readQueryFromClient
+               |          callHandler (inlined)
+               |          connSocketEventHandler (inlined)
+               |          aeFireFileEvent (inlined)
+               |          aeProcessEvents (inlined)
+               |          aeMain
+               |          main
+               |          __libc_start_call_main
+               |          __libc_start_main_alias_2 (inlined)
+               |          _start
+               |          
+               |--2.82%--hashtableFind
+               |          hashtableFind
+               |          zuiFind
+               |          zdiffAlgorithm1 (inlined)
+               |          zdiff (inlined)
+               |          zunionInterDiffGenericCommand
+               |          call (inlined)
+               |          processCommand
+               |          processCommandAndResetClient
+               |          processInputBuffer
+               |          readQueryFromClient
+               |          callHandler (inlined)
+               |          connSocketEventHandler (inlined)
+               |          aeFireFileEvent (inlined)
+               |          aeProcessEvents (inlined)
+               |          aeMain
+               |          main
+               |          __libc_start_call_main
+               |          __libc_start_main_alias_2 (inlined)
+               |          _start
+               |          
+                --2.80%--hashtableAddOrFind (inlined)
+                          hashtableAdd
+                          zdiffAlgorithm1 (inlined)
+                          zdiff (inlined)
+                          zunionInterDiffGenericCommand
+                          call (inlined)
+                          processCommand
+                          processCommandAndResetClient
+                          processInputBuffer
+                          readQueryFromClient
+                          callHandler (inlined)
+                          connSocketEventHandler (inlined)
+                          aeFireFileEvent (inlined)
+                          aeProcessEvents (inlined)
+                          aeMain
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     8.21%  valkey-server    valkey-server      [.] findBucketForInsert.lto_priv.0
+            |          
+            |--5.00%--findBucketForInsert (inlined)
+            |          |          
+            |          |--2.59%--rehashEntry (inlined)
+            |          |          rehashStepExpand
+            |          |          |          
+            |          |           --2.55%--rehashStepOnReadIfNeeded (inlined)
+            |          |                     rehashStepOnReadIfNeeded (inlined)
+            |          |                     findBucket (inlined)
+            |          |                     hashtableAddOrFind (inlined)
+            |          |                     hashtableAdd
+            |          |                     zdiffAlgorithm1 (inlined)
+            |          |                     zdiff (inlined)
+            |          |                     zunionInterDiffGenericCommand
+            |          |                     call (inlined)
+            |          |                     processCommand
+            |          |                     processCommandAndResetClient
+            |          |                     processInputBuffer
+            |          |                     readQueryFromClient
+            |          |                     callHandler (inlined)
+            |          |                     connSocketEventHandler (inlined)
+            |          |                     aeFireFileEvent (inlined)
+            |          |                     aeProcessEvents (inlined)
+            |          |                     aeMain
+            |          |                     main
+            |          |                     __libc_start_call_main
+            |          |                     __libc_start_main_alias_2 (inlined)
+            |          |                     _start
+            |          |          
+            |           --2.41%--insert (inlined)
+            |                     hashtableAddOrFind (inlined)
+            |                     hashtableAdd
+            |                     |          
+            |                      --2.39%--zdiffAlgorithm1 (inlined)
+            |                                zdiff (inlined)
+            |                                zunionInterDiffGenericCommand
+            |                                call (inlined)
+            |                                processCommand
+            |                                processCommandAndResetClient
+            |                                processInputBuffer
+            |                                readQueryFromClient
+            |                                callHandler (inlined)
+            |                                connSocketEventHandler (inlined)
+            |                                aeFireFileEvent (inlined)
+            |                                aeProcessEvents (inlined)
+            |                                aeMain
+            |                                main
+            |                                __libc_start_call_main
+            |                                __libc_start_main_alias_2 (inlined)
+            |                                _start
+            |          
+            |--1.15%--bucketIsFull (inlined)
+            |          findBucketForInsert (inlined)
+            |          |          
+            |           --0.73%--rehashEntry (inlined)
+            |                     rehashStepExpand
+            |                     rehashStepOnReadIfNeeded (inlined)
+            |                     rehashStepOnReadIfNeeded (inlined)
+            |                     findBucket (inlined)
+            |                     hashtableAddOrFind (inlined)
+            |                     hashtableAdd
+            |                     zdiffAlgorithm1 (inlined)
+            |                     zdiff (inlined)
+            |                     zunionInterDiffGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+            |--1.13%--numBucketPositions (inlined)
+            |          bucketIsFull (inlined)
+            |          findBucketForInsert (inlined)
+            |          |          
+            |           --0.78%--rehashEntry (inlined)
+            |                     rehashStepExpand
+            |                     rehashStepOnReadIfNeeded (inlined)
+            |                     rehashStepOnReadIfNeeded (inlined)
+            |                     findBucket (inlined)
+            |                     hashtableAddOrFind (inlined)
+            |                     hashtableAdd
+            |                     zdiffAlgorithm1 (inlined)
+            |                     zdiff (inlined)
+            |                     zunionInterDiffGenericCommand
+            |                     call (inlined)
+            |                     processCommand
+            |                     processCommandAndResetClient
+            |                     processInputBuffer
+            |                     readQueryFromClient
+            |                     callHandler (inlined)
+            |                     connSocketEventHandler (inlined)
+            |                     aeFireFileEvent (inlined)
+            |                     aeProcessEvents (inlined)
+            |                     aeMain
+            |                     main
+            |                     __libc_start_call_main
+            |                     __libc_start_main_alias_2 (inlined)
+            |                     _start
+            |          
+             --0.62%--findBucketForInsert.lto_priv.0
+     6.21%  valkey-server    valkey-server      [.] fbtreePrefetchAhead
+            |
+            ---fbtreePrefetchAhead
+               orderedIndexPrefetchAhead (inlined)
+               |          
+               |--4.85%--zuiNext (inlined)
+               |          zdiffAlgorithm1 (inlined)
+               |          zdiff (inlined)
+               |          zunionInterDiffGenericCommand
+               |          call (inlined)
+               |          processCommand
+               |          processCommandAndResetClient
+               |          processInputBuffer
+               |          readQueryFromClient
+               |          callHandler (inlined)
+               |          connSocketEventHandler (inlined)
+               |          aeFireFileEvent (inlined)
+               |          aeProcessEvents (inlined)
+               |          aeMain
+               |          main
+               |          __libc_start_call_main
+               |          __libc_start_main_alias_2 (inlined)
+               |          _start
+               |          
+                --1.36%--zunionInterDiffGenericCommand
+                          call (inlined)
+                          processCommand
+                          processCommandAndResetClient
+                          processInputBuffer
+                          readQueryFromClient
+                          callHandler (inlined)
+                          connSocketEventHandler (inlined)
+                          aeFireFileEvent (inlined)
+                          aeProcessEvents (inlined)
+                          aeMain
+                          main
+                          __libc_start_call_main
+                          __libc_start_main_alias_2 (inlined)
+                          _start
+     5.69%  valkey-server    libc.so.6          [.] __memcmp_evex_movbe
+            |
+            ---__memcmp_evex_movbe
+               |          
+               |--2.91%--sdscmp (inlined)
+               |          leafNodeBinarySearch (inlined)
+               |          leafNodeInsert
+               |          subtreeInsert
+               |          |          
+               |           --2.80%--subtreeInsert
+               |                     fbtreeInsert
+               |                     zdiffAlgorithm1 (inlined)
+               |                     zdiff (inlined)
+               |                     zunionInterDiffGenericCommand
+               |                     call (inlined)
+               |                     processCommand
+               |                     processCommandAndResetClient
+               |                     processInputBuffer
+               |                     readQueryFromClient
+               |                     callHandler (inlined)
+               |                     connSocketEventHandler (inlined)
+               |                     aeFireFileEvent (inlined)
+               |                     aeProcessEvents (inlined)
+               |                     aeMain
+               |                     main
+               |                     __libc_start_call_main
+               |                     __libc_start_main_alias_2 (inlined)
+               |                     _start
+               |          
+                --2.63%--sdscmp
+                          |          
+                           --2.53%--fbtreeInsert
+                                     zdiffAlgorithm1 (inlined)
+                                     zdiff (inlined)
+                                     zunionInterDiffGenericCommand
+                                     call (inlined)
+                                     processCommand
+                                     processCommandAndResetClient
+                                     processInputBuffer
+                                     readQueryFromClient
+                                     callHandler (inlined)
+                                     connSocketEventHandler (inlined)
+                                     aeFireFileEvent (inlined)
+                                     aeProcessEvents (inlined)
+                                     aeMain
+                                     main
+                                     __libc_start_call_main
+                                     __libc_start_main_alias_2 (inlined)
+                                     _start
+     4.66%  valkey-server    libc.so.6          [.] __memmove_avx512_unaligned_erms
+            |
+            ---__memmove_avx512_unaligned_erms
+               |          
+               |--2.19%--sdswrite
+               |          zuiSdsFromValue
+               |          zuiFind
+               |          zdiffAlgorithm1 (inlined)
+               |          zdiff (inlined)
+               |          zunionInterDiffGenericCommand
+               |          call (inlined)
+               |          processCommand
+               |          processCommandAndResetClient
+               |          processInputBuffer
+               |          readQueryFromClient
+               |          callHandler (inlined)
+               |          connSocketEventHandler (inlined)
+               |          aeFireFileEvent (inlined)
+               |          aeProcessEvents (inlined)
+               |          aeMain
+               |          main
+               |          __libc_start_call_main
+               |          __libc_start_main_alias_2 (inlined)
+               |          _start
+               |          
+               |--0.80%--_addReplyPayloadToBuffer (inlined)
+               |          _addReplyPayloadToBuffer (inlined)
+               |          _addReplyToBuffer (inlined)
+               |          _addReplyToBufferOrList
+               |          _addReplyToBufferOrList
+               |          |          

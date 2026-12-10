@@ -6465,3 +6465,66 @@ TEST_F(FbtreeTest, PropertyMutationsWithInlineCompaction) {
         }
     }
 }
+
+/* ========== Bulk Load Tests ========== */
+
+/* Bulk-load sorted items with duplicates, then check invariants, order, rank
+ * lookups and that later inserts and deletes keep the tree valid. */
+TEST_F(FbtreeTest, BulkLoadRandom) {
+    unsigned int seed = 58;
+    std::vector<size_t> sizes = {0, 1, 2, 60, 61, 62, 122, 123, TEST_TWO_LEVEL_ITEMS - 1,
+                                 TEST_TWO_LEVEL_ITEMS, TEST_TWO_LEVEL_ITEMS + 1};
+    for (int i = 0; i < 30; i++) sizes.push_back(rand_r(&seed) % 5001);
+    auto less = [](sds a, sds b) {
+        return sdscmp(a, b) < 0;
+    };
+    char buf[32];
+
+    for (size_t n : sizes) {
+        /* Values from a range a third the size of n, so about a third of the
+         * items have a duplicate. */
+        std::vector<sds> items;
+        for (size_t i = 0; i < n; i++) {
+            snprintf(buf, sizeof(buf), "k%07u", rand_r(&seed) % (unsigned)(n / 3 + 1));
+            items.push_back(createString(buf));
+        }
+        std::stable_sort(items.begin(), items.end(), less);
+        fbtreeBulkLoad(fbt, items.data(), n);
+        expectValid();
+        ASSERT_EQ(fbtreeLength(fbt), n);
+        ASSERT_EQ(fbtreeNumLeaves(fbt), (n + NODE_SIZE - 1) / NODE_SIZE) << "n=" << n;
+
+        fbtreeIterator it;
+        fbtreeInitIterator(&it, fbt);
+        for (size_t i = 0; i < n; i++) ASSERT_EQ(fbtreeNext(&it), items[i]) << "n=" << n << " i=" << i;
+        ASSERT_EQ(fbtreeNext(&it), nullptr);
+        std::vector<std::string> backward = collectBackward();
+        ASSERT_EQ(backward.size(), n);
+        for (size_t i = 0; i < n; i++) {
+            ASSERT_EQ(fbtreeGetAtRank(fbt, i), items[i]) << "n=" << n << " i=" << i;
+            ASSERT_EQ(fbtreeGetIndexOfItem(fbt, items[i]), (long)i) << "n=" << n << " i=" << i;
+            ASSERT_EQ(backward[n - 1 - i], std::string(items[i], sdslen(items[i])));
+        }
+
+        /* Mixed inserts and deletes against a sorted reference. */
+        std::vector<std::string> ref;
+        for (sds s : items) ref.emplace_back(s, sdslen(s));
+        for (int op = 0; op < 400; op++) {
+            if (ref.empty() || rand_r(&seed) % 2) {
+                snprintf(buf, sizeof(buf), "k%07u", rand_r(&seed) % (unsigned)(n / 3 + 2));
+                sds s = createString(buf);
+                ref.insert(std::upper_bound(ref.begin(), ref.end(), std::string(s, sdslen(s))), std::string(s, sdslen(s)));
+                fbtreeInsert(fbt, s);
+            } else {
+                size_t r = rand_r(&seed) % ref.size();
+                const_sds victim = fbtreeGetAtRank(fbt, r);
+                ASSERT_EQ(std::string(victim, sdslen(victim)), ref[r]);
+                ASSERT_TRUE(fbtreeDelete(fbt, victim));
+                ref.erase(ref.begin() + r);
+            }
+        }
+        expectValid();
+        ASSERT_EQ(collectForward(), ref) << "n=" << n;
+        fbtreeEmpty(fbt);
+    }
+}
