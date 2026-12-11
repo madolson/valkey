@@ -188,7 +188,7 @@ Valkey loads the OpenSSL configuration file at startup, so TLS settings that
 Valkey has no directive for can be set there. Settings in the `system_default`
 section apply to every TLS connection the server makes, including replication
 and cluster bus connections. The available settings are listed in the OpenSSL
-[`SSL_CONF_cmd`](https://docs.openssl.org/3.5/man3/SSL_CONF_cmd/) documentation.
+[`SSL_CONF_cmd(3)`](https://docs.openssl.org/3.5/man3/SSL_CONF_cmd/) documentation.
 
 ```
 openssl_conf = openssl_init
@@ -248,8 +248,7 @@ Negotiated TLS1.3 group: X25519MLKEM768
 
 A server that does not support it prints `<NULL>` as the group.
 
-Use `tls-groups` to change the key exchange groups.
-<!-- TODO: name the first release with tls-groups (valkey-io/valkey#4502). A 9.2.x backport is planned but not released. -->
+Use `tls-groups`, added in Valkey 9.2.2, to change the key exchange groups.
 It takes a colon-separated list in order of preference, applies to every TLS
 connection the server accepts or makes, including replication and cluster bus
 connections, and can be changed at runtime with `CONFIG SET`. This example
