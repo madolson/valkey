@@ -139,3 +139,7 @@ kit/bin/prof_summary.py perf/pv-bacd-1211-1940/prof-<variant>-zrange100[-post].f
 ```
 
 Correctness: none (no code change). Spend: worst case $6.48 (3 h), actual $4.74 per `vph cost`.
+
+## Follow-up: bacd-fill (row 93)
+
+Fill placement vs layout, `fill/README.md` (pre-registration, outcome).

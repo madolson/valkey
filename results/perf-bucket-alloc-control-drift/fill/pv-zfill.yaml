@@ -1,0 +1,59 @@
+# bacd-fill (row 93): copy of ../pv-zsord.yaml (row 92), same topology, server config, durations, client
+# shape and fill_zr.py. Changes: ttl 2.5 h; workloads are zrange100-fill and
+# smembers-fill on the filled server, then memstep.py steps (not measurements, ops_per_sec 1.0):
+# snap-fill (INFO memory, MEMORY MALLOC-STATS) and reload (DUMP all keys, FLUSHALL SYNC, RESTORE all
+# keys through rdbLoadObject, same captures; stands in for DEBUG RELOAD because vph reserves
+# enable-debug-command), then zrange100-reload and smembers-reload. Union workloads dropped.
+# Base e0f56bca2, cand 8165e4a08 (row 89's pair).
+name: pv-zfill
+topology:
+  ttl_hours: 2.5
+  az: us-west-2a
+  placement: cluster
+  ami: al2023
+  hosts:
+    server:  {type: c7i.4xlarge}
+    loadgen: {type: c7i.8xlarge}
+build:
+  variants:
+    base: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+    cand: {valkey: {repo: https://github.com/valkey-io/valkey.git, ref: unstable}}
+  packages:
+    server: [perf]
+benchmark:
+  name: zs
+  tool: valkey-benchmark
+  warmup_s: 5
+  duration_s: 30
+  repetitions: 1
+  server:
+    cpus: "0-7"
+    config:
+      io-threads: 1
+      maxmemory: 24gb
+      maxmemory-policy: noeviction
+      loglevel: warning
+  loadgen:
+    cpus: null
+  prepare:
+    - name: fill-zr
+      tool: custom
+      script: fill_zr.py
+      timeout_s: 1200
+  workloads:
+    - name: zrange100-fill
+      args: [-c, 50, --threads, 4, -P, 1, -r, 10000, ZRANGE, "z:__rand_int__", "0", "99"]
+    - name: smembers-fill
+      args: [-c, 50, --threads, 4, -P, 1, -r, 4000, SMEMBERS, "s:__rand_int__"]
+    - name: snap-fill
+      tool: custom
+      script: memstep.py
+      args: [snap]
+    - name: reload
+      tool: custom
+      script: memstep.py
+      args: [reload]
+    - name: zrange100-reload
+      args: [-c, 50, --threads, 4, -P, 1, -r, 10000, ZRANGE, "z:__rand_int__", "0", "99"]
+    - name: smembers-reload
+      args: [-c, 50, --threads, 4, -P, 1, -r, 4000, SMEMBERS, "s:__rand_int__"]
