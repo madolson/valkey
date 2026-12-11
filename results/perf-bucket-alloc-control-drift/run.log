@@ -1,0 +1,31 @@
+launching 2 instance(s) for pv-bacd-1210-2100: worst case $6.49 over 3h; 24h total would be $227.60 of $1000
+  i-02d92c23b29a3304f loadgen0 c7i.8xlarge x86_64 ami-0cb7a42a30025871f expires 2026-12-11T00:00:23Z
+  i-07d92232c878c9bea server0 c7i.4xlarge x86_64 ami-0cb7a42a30025871f expires 2026-12-11T00:00:24Z
+waiting for 2 instance(s) to run and register with SSM
+  facts on i-02d92c23b29a3304f, i-07d92232c878c9bea
+loadgen0  i-02d92c23b29a3304f  c7i.8xlarge  10.86.15.32  us-west-2a  6.18.65-133.195.amzn2023.x86_64  expires 2026-12-11T00:00:23Z
+server0  i-07d92232c878c9bea  c7i.4xlarge  10.86.6.143  us-west-2a  6.18.65-133.195.amzn2023.x86_64  expires 2026-12-11T00:00:24Z
+run id: pv-bacd-1210-2100
+  packaging https://github.com/valkey-io/valkey.git@fde92dbe4b50
+building on 2 host(s)
+  setup on i-02d92c23b29a3304f, i-07d92232c878c9bea
+Traceback (most recent call last):
+  File "/home/matolson/.local/bin/vph", line 6, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/local/home/matolson/.local/share/vph/src/vph/cli.py", line 189, in main
+    args.fn(aws, args)
+  File "/local/home/matolson/.local/share/vph/src/vph/cli.py", line 56, in cmd_setup
+    st = setup(aws, run, _spec(args, run))
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/local/home/matolson/.local/share/vph/src/vph/setup.py", line 79, in setup
+    run.save()
+  File "/local/home/matolson/.local/share/vph/src/vph/runs.py", line 43, in save
+    (self.dir / "state.json").write_text(json.dumps(self.state, indent=2, sort_keys=True))
+  File "/local/home/matolson/ext-valkey/tools/python/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12/pathlib.py", line 1048, in write_text
+    return f.write(data)
+           ^^^^^^^^^^^^^
+OSError: [Errno 28] No space left on device
+terminating i-07d92232c878c9bea, i-02d92c23b29a3304f
+run pv-bacd-1210-2100 is down; it cost about $0.09
+terminated 2 instance(s)

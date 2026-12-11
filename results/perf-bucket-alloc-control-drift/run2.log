@@ -1,0 +1,486 @@
+launching 2 instance(s) for pv-bacd-1211-1940: worst case $6.49 over 3h; 24h total would be $22.97 of $1000
+  i-00c996ddd6a8809b9 loadgen0 c7i.8xlarge x86_64 ami-0a2eca9ccbfc264a8 expires 2026-12-11T22:40:20Z
+  i-0744629809b0bf309 server0 c7i.4xlarge x86_64 ami-0a2eca9ccbfc264a8 expires 2026-12-11T22:40:21Z
+waiting for 2 instance(s) to run and register with SSM
+  facts on i-00c996ddd6a8809b9, i-0744629809b0bf309
+loadgen0  i-00c996ddd6a8809b9  c7i.8xlarge  10.86.10.5  us-west-2a  6.18.65-133.195.amzn2023.x86_64  expires 2026-12-11T22:40:20Z
+server0  i-0744629809b0bf309  c7i.4xlarge  10.86.13.209  us-west-2a  6.18.65-133.195.amzn2023.x86_64  expires 2026-12-11T22:40:21Z
+run id: pv-bacd-1211-1940
+building on 2 host(s)
+  setup on i-00c996ddd6a8809b9, i-0744629809b0bf309
+i-00c996ddd6a8809b9  tool valkey-benchmark: /opt/vph/tools/valkey/dbae7fc85a81-831f4fdb/bin/valkey-benchmark
+i-0744629809b0bf309  base: Valkey server v=255.255.255 sha=00000000:0 malloc=jemalloc-5.3.0 bits=64 build=72e74778faa0cb3e
+i-0744629809b0bf309  cand: Valkey server v=255.255.255 sha=00000000:0 malloc=jemalloc-5.3.0 bits=64 build=1b77434ad9aeb79b
+variant base: valkey e0f56bca209b86899bb434ba7bdc18821fd050eb
+variant cand: valkey 8165e4a084ab57bf9b11fc983fd7bb02c26bbd3a
+SETUPDONE
+base: starting server
+  server-start on i-0744629809b0bf309
+  base/fill-zr (prepare) on i-00c996ddd6a8809b9
+  base/zrange100 (run) on i-00c996ddd6a8809b9
+  base/smembers (run) on i-00c996ddd6a8809b9
+  base/zunion2 (run) on i-00c996ddd6a8809b9
+  base/zunionstore2 (run) on i-00c996ddd6a8809b9
+  base/sunionstore2 (run) on i-00c996ddd6a8809b9
+  base/zrange100-post (run) on i-00c996ddd6a8809b9
+  base/smembers-post (run) on i-00c996ddd6a8809b9
+base: stopping server
+  server-stop on i-0744629809b0bf309
+cand: starting server
+  server-start on i-0744629809b0bf309
+  cand/fill-zr (prepare) on i-00c996ddd6a8809b9
+  cand/zrange100 (run) on i-00c996ddd6a8809b9
+  cand/smembers (run) on i-00c996ddd6a8809b9
+  cand/zunion2 (run) on i-00c996ddd6a8809b9
+  cand/zunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/sunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/zrange100-post (run) on i-00c996ddd6a8809b9
+  cand/smembers-post (run) on i-00c996ddd6a8809b9
+cand: stopping server
+  server-stop on i-0744629809b0bf309
+variant  workload        test                                              reps   ops/s     avg     p50  p90     p95     p99   p99.9  p99.99      max
+-------  --------------  ------------------------------------------------  ----  ------  ------  ------  ---  ------  ------  ------  ------  -------
+base     smembers        SMEMBERS s:__rand_int__                              1  23,847   1.688   1.695    -   2.423   2.767   3.087       -    3.455
+base     smembers-post   SMEMBERS s:__rand_int__                              1  23,924   1.695   1.703    -   2.423   2.759   3.071       -    3.583
+base     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,488  14.401  14.383    -  14.719  14.839  15.135       -   15.903
+base     zrange100       ZRANGE z:__rand_int__ 0 99                           1  81,443   0.585   0.575    -   0.855   0.983   1.159       -    1.599
+base     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  83,369   0.568   0.559    -   0.839   0.967   1.135       -    1.535
+base     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,733  17.992  18.015    -  18.479  18.735  19.103       -   21.455
+base     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   2,975  16.884  16.879    -  17.151  17.311  17.471       -   17.759
+cand     smembers        SMEMBERS s:__rand_int__                              1  24,080   1.665   1.671    -   2.391   2.735   3.047       -    3.535
+cand     smembers-post   SMEMBERS s:__rand_int__                              1  24,371   1.650   1.655    -   2.375   2.703   3.015       -    3.591
+cand     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,780  13.281  13.247    -  13.663  13.799  13.951       -   14.167
+cand     zrange100       ZRANGE z:__rand_int__ 0 99                           1  86,585   0.549   0.543    -   0.815   0.935   1.103       -  220.799
+cand     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  87,546   0.541   0.535    -   0.807   0.927   1.095       -    1.495
+cand     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,807  17.510  17.535    -  17.967  18.191  18.479       -   19.087
+cand     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   3,061  16.409  16.399    -  16.687  16.799  16.943       -   17.055
+results: /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-w/results.json
+WARMUP-DONE
+base: starting server
+  server-start on i-0744629809b0bf309
+  base/fill-zr (prepare) on i-00c996ddd6a8809b9
+  base/zrange100 (run) on i-00c996ddd6a8809b9
+  base/smembers (run) on i-00c996ddd6a8809b9
+  base/zunion2 (run) on i-00c996ddd6a8809b9
+  base/zunionstore2 (run) on i-00c996ddd6a8809b9
+  base/sunionstore2 (run) on i-00c996ddd6a8809b9
+  base/zrange100-post (run) on i-00c996ddd6a8809b9
+  base/smembers-post (run) on i-00c996ddd6a8809b9
+base: stopping server
+  server-stop on i-0744629809b0bf309
+cand: starting server
+  server-start on i-0744629809b0bf309
+  cand/fill-zr (prepare) on i-00c996ddd6a8809b9
+  cand/zrange100 (run) on i-00c996ddd6a8809b9
+  cand/smembers (run) on i-00c996ddd6a8809b9
+  cand/zunion2 (run) on i-00c996ddd6a8809b9
+  cand/zunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/sunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/zrange100-post (run) on i-00c996ddd6a8809b9
+  cand/smembers-post (run) on i-00c996ddd6a8809b9
+cand: stopping server
+  server-stop on i-0744629809b0bf309
+variant  workload        test                                              reps   ops/s     avg     p50  p90     p95     p99   p99.9  p99.99     max
+-------  --------------  ------------------------------------------------  ----  ------  ------  ------  ---  ------  ------  ------  ------  ------
+base     smembers        SMEMBERS s:__rand_int__                              1  23,893   1.686   1.695    -   2.423   2.759   3.071       -   3.431
+base     smembers-post   SMEMBERS s:__rand_int__                              1  23,818   1.696   1.703    -   2.431   2.775   3.079       -   3.575
+base     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,480  14.431  14.423    -  14.703  14.823  14.967       -  15.207
+base     zrange100       ZRANGE z:__rand_int__ 0 99                           1  80,385   0.591   0.575    -   0.863   0.991   1.159       -   1.551
+base     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  81,299   0.585   0.575    -   0.855   0.991   1.159       -   1.559
+base     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,741  17.807  17.839    -  18.415  18.687  19.103       -  19.743
+base     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   2,963  16.949  16.943    -  17.231  17.359  17.535       -  17.999
+cand     smembers        SMEMBERS s:__rand_int__                              1  24,280   1.659   1.663    -   2.391   2.719   3.023       -   3.623
+cand     smembers-post   SMEMBERS s:__rand_int__                              1  24,022   1.665   1.671    -   2.399   2.735   3.063       -   3.495
+cand     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,767  13.329  13.303    -  13.687  13.831  13.975       -  14.183
+cand     zrange100       ZRANGE z:__rand_int__ 0 99                           1  87,072   0.544   0.543    -   0.823   0.943   1.119       -   1.455
+cand     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  85,111   0.558   0.551    -   0.823   0.943   1.111       -   1.535
+cand     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,805  17.515  17.535    -  17.983  18.191  18.463       -  19.375
+cand     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   3,051  16.468  16.463    -  16.751  16.879  17.023       -  17.295
+results: /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r1/results.json
+cand: starting server
+  server-start on i-0744629809b0bf309
+  cand/fill-zr (prepare) on i-00c996ddd6a8809b9
+  cand/zrange100 (run) on i-00c996ddd6a8809b9
+  cand/smembers (run) on i-00c996ddd6a8809b9
+  cand/zunion2 (run) on i-00c996ddd6a8809b9
+  cand/zunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/sunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/zrange100-post (run) on i-00c996ddd6a8809b9
+  cand/smembers-post (run) on i-00c996ddd6a8809b9
+cand: stopping server
+  server-stop on i-0744629809b0bf309
+base: starting server
+  server-start on i-0744629809b0bf309
+  base/fill-zr (prepare) on i-00c996ddd6a8809b9
+  base/zrange100 (run) on i-00c996ddd6a8809b9
+  base/smembers (run) on i-00c996ddd6a8809b9
+  base/zunion2 (run) on i-00c996ddd6a8809b9
+  base/zunionstore2 (run) on i-00c996ddd6a8809b9
+  base/sunionstore2 (run) on i-00c996ddd6a8809b9
+  base/zrange100-post (run) on i-00c996ddd6a8809b9
+  base/smembers-post (run) on i-00c996ddd6a8809b9
+base: stopping server
+  server-stop on i-0744629809b0bf309
+variant  workload        test                                              reps   ops/s     avg     p50  p90     p95     p99   p99.9  p99.99     max
+-------  --------------  ------------------------------------------------  ----  ------  ------  ------  ---  ------  ------  ------  ------  ------
+base     smembers        SMEMBERS s:__rand_int__                              1  23,017   1.803   1.823    -   2.455   2.823   3.143       -   3.591
+base     smembers-post   SMEMBERS s:__rand_int__                              1  23,275   1.746   1.759    -   2.471   2.815   3.119       -   3.535
+base     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,450  14.557  14.551    -  14.855  14.991  15.127       -  15.391
+base     zrange100       ZRANGE z:__rand_int__ 0 99                           1  78,097   0.611   0.599    -   0.879   1.015   1.175       -   1.615
+base     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  75,483   0.633   0.623    -   0.903   1.039   1.199       -   1.663
+base     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,700  18.175  18.207    -  18.719  18.959  19.311       -  19.823
+base     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   2,941  17.077  17.071    -  17.375  17.503  17.695       -  17.887
+cand     smembers        SMEMBERS s:__rand_int__                              1  24,291   1.652   1.655    -   2.383   2.719   3.023       -   3.591
+cand     smembers-post   SMEMBERS s:__rand_int__                              1  24,089   1.686   1.695    -   2.399   2.735   3.047       -   3.559
+cand     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,768  13.325  13.295    -  13.695  13.863  14.039       -  14.447
+cand     zrange100       ZRANGE z:__rand_int__ 0 99                           1  84,536   0.563   0.559    -   0.831   0.951   1.119       -   1.551
+cand     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  85,002   0.559   0.551    -   0.823   0.943   1.119       -   1.615
+cand     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,789  17.617  17.647    -  18.127  18.367  18.735       -  19.135
+cand     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   3,036  16.539  16.527    -  16.831  16.975  17.119       -  17.423
+results: /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r2/results.json
+base: starting server
+  server-start on i-0744629809b0bf309
+  base/fill-zr (prepare) on i-00c996ddd6a8809b9
+  base/zrange100 (run) on i-00c996ddd6a8809b9
+  base/smembers (run) on i-00c996ddd6a8809b9
+  base/zunion2 (run) on i-00c996ddd6a8809b9
+  base/zunionstore2 (run) on i-00c996ddd6a8809b9
+  base/sunionstore2 (run) on i-00c996ddd6a8809b9
+  base/zrange100-post (run) on i-00c996ddd6a8809b9
+  base/smembers-post (run) on i-00c996ddd6a8809b9
+base: stopping server
+  server-stop on i-0744629809b0bf309
+cand: starting server
+  server-start on i-0744629809b0bf309
+  cand/fill-zr (prepare) on i-00c996ddd6a8809b9
+  cand/zrange100 (run) on i-00c996ddd6a8809b9
+  cand/smembers (run) on i-00c996ddd6a8809b9
+  cand/zunion2 (run) on i-00c996ddd6a8809b9
+  cand/zunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/sunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/zrange100-post (run) on i-00c996ddd6a8809b9
+  cand/smembers-post (run) on i-00c996ddd6a8809b9
+cand: stopping server
+  server-stop on i-0744629809b0bf309
+variant  workload        test                                              reps   ops/s     avg     p50  p90     p95     p99   p99.9  p99.99     max
+-------  --------------  ------------------------------------------------  ----  ------  ------  ------  ---  ------  ------  ------  ------  ------
+base     smembers        SMEMBERS s:__rand_int__                              1  23,759   1.690   1.695    -   2.431   2.767   3.071       -  12.967
+base     smembers-post   SMEMBERS s:__rand_int__                              1  23,709   1.698   1.703    -   2.439   2.775   3.103       -   3.527
+base     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,480  14.432  14.423    -  14.735  14.871  15.023       -  15.271
+base     zrange100       ZRANGE z:__rand_int__ 0 99                           1  77,848   0.613   0.599    -   0.863   0.999   1.167       -   1.823
+base     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  77,937   0.609   0.599    -   0.887   1.031   1.191       -   1.583
+base     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,725  17.998  18.031    -  18.591  18.863  19.263       -  19.871
+base     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   2,953  17.009  17.007    -  17.295  17.423  17.599       -  17.775
+cand     smembers        SMEMBERS s:__rand_int__                              1  24,000   1.691   1.703    -   2.415   2.767   3.063       -   3.535
+cand     smembers-post   SMEMBERS s:__rand_int__                              1  24,042   1.678   1.687    -   2.399   2.743   3.055       -   3.439
+cand     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,786  13.263  13.239    -  13.607  13.751  13.903       -  14.095
+cand     zrange100       ZRANGE z:__rand_int__ 0 99                           1  84,664   0.560   0.551    -   0.839   0.967   1.135       -   1.503
+cand     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  84,096   0.565   0.559    -   0.831   0.951   1.119       -   1.543
+cand     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,802  17.543  17.567    -  18.015  18.223  18.479       -  18.911
+cand     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   3,048  16.479  16.479    -  16.767  16.895  17.055       -  17.295
+results: /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r3/results.json
+cand: starting server
+  server-start on i-0744629809b0bf309
+  cand/fill-zr (prepare) on i-00c996ddd6a8809b9
+  cand/zrange100 (run) on i-00c996ddd6a8809b9
+  cand/smembers (run) on i-00c996ddd6a8809b9
+  cand/zunion2 (run) on i-00c996ddd6a8809b9
+  cand/zunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/sunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/zrange100-post (run) on i-00c996ddd6a8809b9
+  cand/smembers-post (run) on i-00c996ddd6a8809b9
+cand: stopping server
+  server-stop on i-0744629809b0bf309
+base: starting server
+  server-start on i-0744629809b0bf309
+  base/fill-zr (prepare) on i-00c996ddd6a8809b9
+  base/zrange100 (run) on i-00c996ddd6a8809b9
+  base/smembers (run) on i-00c996ddd6a8809b9
+  base/zunion2 (run) on i-00c996ddd6a8809b9
+  base/zunionstore2 (run) on i-00c996ddd6a8809b9
+  base/sunionstore2 (run) on i-00c996ddd6a8809b9
+  base/zrange100-post (run) on i-00c996ddd6a8809b9
+  base/smembers-post (run) on i-00c996ddd6a8809b9
+base: stopping server
+  server-stop on i-0744629809b0bf309
+variant  workload        test                                              reps   ops/s     avg     p50  p90     p95     p99   p99.9  p99.99     max
+-------  --------------  ------------------------------------------------  ----  ------  ------  ------  ---  ------  ------  ------  ------  ------
+base     smembers        SMEMBERS s:__rand_int__                              1  23,252   1.752   1.767    -   2.463   2.823   3.143       -   3.503
+base     smembers-post   SMEMBERS s:__rand_int__                              1  23,482   1.721   1.727    -   2.455   2.799   3.119       -   3.583
+base     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,477  14.441  14.431    -  14.727  14.847  14.975       -  15.271
+base     zrange100       ZRANGE z:__rand_int__ 0 99                           1  75,885   0.630   0.615    -   0.895   1.031   1.191       -   1.543
+base     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  79,181   0.605   0.591    -   0.855   0.983   1.127       -   1.583
+base     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,709  18.159  18.175    -  18.671  18.879  19.151       -  19.535
+base     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   2,954  17.003  17.007    -  17.279  17.423  17.599       -  17.791
+cand     smembers        SMEMBERS s:__rand_int__                              1  24,057   1.668   1.671    -   2.407   2.743   3.055       -   3.503
+cand     smembers-post   SMEMBERS s:__rand_int__                              1  23,600   1.732   1.751    -   2.423   2.783   3.095       -   3.487
+cand     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,765  13.335  13.303    -  13.735  13.887  14.063       -  14.239
+cand     zrange100       ZRANGE z:__rand_int__ 0 99                           1  83,652   0.568   0.559    -   0.839   0.967   1.135       -   1.639
+cand     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  82,114   0.579   0.567    -   0.847   0.967   1.135       -   1.495
+cand     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,796  17.578  17.599    -  18.063  18.287  18.591       -  19.279
+cand     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   3,044  16.499  16.495    -  16.799  16.975  17.231       -  17.551
+results: /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r4/results.json
+base: starting server
+  server-start on i-0744629809b0bf309
+  base/fill-zr (prepare) on i-00c996ddd6a8809b9
+  base/zrange100 (run) on i-00c996ddd6a8809b9
+  base/smembers (run) on i-00c996ddd6a8809b9
+  base/zunion2 (run) on i-00c996ddd6a8809b9
+  base/zunionstore2 (run) on i-00c996ddd6a8809b9
+  base/sunionstore2 (run) on i-00c996ddd6a8809b9
+  base/zrange100-post (run) on i-00c996ddd6a8809b9
+  base/smembers-post (run) on i-00c996ddd6a8809b9
+base: stopping server
+  server-stop on i-0744629809b0bf309
+cand: starting server
+  server-start on i-0744629809b0bf309
+  cand/fill-zr (prepare) on i-00c996ddd6a8809b9
+  cand/zrange100 (run) on i-00c996ddd6a8809b9
+  cand/smembers (run) on i-00c996ddd6a8809b9
+  cand/zunion2 (run) on i-00c996ddd6a8809b9
+  cand/zunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/sunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/zrange100-post (run) on i-00c996ddd6a8809b9
+  cand/smembers-post (run) on i-00c996ddd6a8809b9
+cand: stopping server
+  server-stop on i-0744629809b0bf309
+variant  workload        test                                              reps   ops/s     avg     p50  p90     p95     p99   p99.9  p99.99     max
+-------  --------------  ------------------------------------------------  ----  ------  ------  ------  ---  ------  ------  ------  ------  ------
+base     smembers        SMEMBERS s:__rand_int__                              1  23,525   1.718   1.727    -   2.447   2.791   3.111       -   3.527
+base     smembers-post   SMEMBERS s:__rand_int__                              1  23,650   1.709   1.719    -   2.423   2.775   3.087       -   3.599
+base     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,468  14.482  14.471    -  14.791  14.935  15.103       -  15.383
+base     zrange100       ZRANGE z:__rand_int__ 0 99                           1  79,525   0.602   0.591    -   0.831   0.959   1.111       -   1.455
+base     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  77,105   0.617   0.607    -   0.871   1.007   1.159       -   1.543
+base     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,717  18.007  18.047    -  18.559  18.799  19.103       -  19.743
+base     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   2,959  16.974  16.975    -  17.247  17.391  17.535       -  17.679
+cand     smembers        SMEMBERS s:__rand_int__                              1  24,157   1.668   1.679    -   2.383   2.727   3.047       -   3.703
+cand     smembers-post   SMEMBERS s:__rand_int__                              1  23,982   1.669   1.671    -   2.407   2.751   3.063       -   3.591
+cand     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,752  13.382  13.351    -  13.759  13.879  14.031       -  14.215
+cand     zrange100       ZRANGE z:__rand_int__ 0 99                           1  84,100   0.565   0.559    -   0.815   0.935   1.095       -   1.503
+cand     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  83,771   0.570   0.559    -   0.823   0.943   1.095       -  10.879
+cand     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,808  17.441  17.471    -  17.999  18.239  18.559       -  19.167
+cand     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   3,050  16.472  16.463    -  16.783  16.927  17.087       -  18.767
+results: /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r5/results.json
+cand: starting server
+  server-start on i-0744629809b0bf309
+  cand/fill-zr (prepare) on i-00c996ddd6a8809b9
+  cand/zrange100 (run) on i-00c996ddd6a8809b9
+  cand/smembers (run) on i-00c996ddd6a8809b9
+  cand/zunion2 (run) on i-00c996ddd6a8809b9
+  cand/zunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/sunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/zrange100-post (run) on i-00c996ddd6a8809b9
+  cand/smembers-post (run) on i-00c996ddd6a8809b9
+cand: stopping server
+  server-stop on i-0744629809b0bf309
+base: starting server
+  server-start on i-0744629809b0bf309
+  base/fill-zr (prepare) on i-00c996ddd6a8809b9
+  base/zrange100 (run) on i-00c996ddd6a8809b9
+  base/smembers (run) on i-00c996ddd6a8809b9
+  base/zunion2 (run) on i-00c996ddd6a8809b9
+  base/zunionstore2 (run) on i-00c996ddd6a8809b9
+  base/sunionstore2 (run) on i-00c996ddd6a8809b9
+  base/zrange100-post (run) on i-00c996ddd6a8809b9
+  base/smembers-post (run) on i-00c996ddd6a8809b9
+base: stopping server
+  server-stop on i-0744629809b0bf309
+variant  workload        test                                              reps   ops/s     avg     p50  p90     p95     p99   p99.9  p99.99     max
+-------  --------------  ------------------------------------------------  ----  ------  ------  ------  ---  ------  ------  ------  ------  ------
+base     smembers        SMEMBERS s:__rand_int__                              1  23,774   1.740   1.767    -   2.359   2.727   3.047       -   3.599
+base     smembers-post   SMEMBERS s:__rand_int__                              1  23,470   1.751   1.775    -   2.415   2.775   3.103       -   3.647
+base     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,481  14.424  14.415    -  14.711  14.839  15.023       -  15.303
+base     zrange100       ZRANGE z:__rand_int__ 0 99                           1  81,253   0.589   0.575    -   0.839   0.967   1.119       -   1.471
+base     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  78,146   0.613   0.599    -   0.863   0.999   1.151       -   1.543
+base     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,730  18.014  18.031    -  18.479  18.671  18.959       -  19.391
+base     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   2,959  16.968  16.975    -  17.231  17.359  17.503       -  17.679
+cand     smembers        SMEMBERS s:__rand_int__                              1  23,864   1.717   1.735    -   2.399   2.751   3.055       -   3.511
+cand     smembers-post   SMEMBERS s:__rand_int__                              1  24,272   1.666   1.679    -   2.375   2.719   3.015       -   3.335
+cand     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,772  13.314  13.287    -  13.695  13.847  13.999       -  14.199
+cand     zrange100       ZRANGE z:__rand_int__ 0 99                           1  83,262   0.571   0.559    -   0.823   0.951   1.103       -  11.703
+cand     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  83,068   0.575   0.559    -   0.831   0.951   1.111       -  11.799
+cand     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,785  17.626  17.663    -  18.143  18.335  18.607       -  27.215
+cand     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   3,034  16.553  16.543    -  16.863  17.007  17.183       -  19.167
+results: /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r6/results.json
+base: starting server
+  server-start on i-0744629809b0bf309
+  base/fill-zr (prepare) on i-00c996ddd6a8809b9
+  base/zrange100 (run) on i-00c996ddd6a8809b9
+  base/smembers (run) on i-00c996ddd6a8809b9
+  base/zunion2 (run) on i-00c996ddd6a8809b9
+  base/zunionstore2 (run) on i-00c996ddd6a8809b9
+  base/sunionstore2 (run) on i-00c996ddd6a8809b9
+  base/zrange100-post (run) on i-00c996ddd6a8809b9
+  base/smembers-post (run) on i-00c996ddd6a8809b9
+base: stopping server
+  server-stop on i-0744629809b0bf309
+cand: starting server
+  server-start on i-0744629809b0bf309
+  cand/fill-zr (prepare) on i-00c996ddd6a8809b9
+  cand/zrange100 (run) on i-00c996ddd6a8809b9
+  cand/smembers (run) on i-00c996ddd6a8809b9
+  cand/zunion2 (run) on i-00c996ddd6a8809b9
+  cand/zunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/sunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/zrange100-post (run) on i-00c996ddd6a8809b9
+  cand/smembers-post (run) on i-00c996ddd6a8809b9
+cand: stopping server
+  server-stop on i-0744629809b0bf309
+variant  workload        test                                              reps   ops/s     avg     p50  p90     p95     p99   p99.9  p99.99     max
+-------  --------------  ------------------------------------------------  ----  ------  ------  ------  ---  ------  ------  ------  ------  ------
+base     smembers        SMEMBERS s:__rand_int__                              1  23,846   1.712   1.727    -   2.415   2.759   3.047       -   3.791
+base     smembers-post   SMEMBERS s:__rand_int__                              1  23,753   1.719   1.735    -   2.407   2.751   3.063       -   3.559
+base     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,470  14.470  14.463    -  14.751  14.879  14.999       -  15.111
+base     zrange100       ZRANGE z:__rand_int__ 0 99                           1  80,123   0.596   0.583    -   0.847   0.975   1.127       -   1.487
+base     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  81,995   0.583   0.575    -   0.823   0.951   1.103       -   1.439
+base     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,726  18.032  18.063    -  18.495  18.703  18.959       -  19.583
+base     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   2,962  16.958  16.959    -  17.247  17.375  17.535       -  17.663
+cand     smembers        SMEMBERS s:__rand_int__                              1  24,020   1.669   1.679    -   2.391   2.727   3.047       -   3.447
+cand     smembers-post   SMEMBERS s:__rand_int__                              1  23,902   1.684   1.687    -   2.431   2.767   3.087       -   3.527
+cand     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,771  13.312  13.287    -  13.671  13.799  13.951       -  14.647
+cand     zrange100       ZRANGE z:__rand_int__ 0 99                           1  87,758   0.542   0.535    -   0.799   0.903   1.063       -   1.447
+cand     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  83,356   0.569   0.567    -   0.855   0.975   1.151       -   1.535
+cand     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,805  17.476  17.519    -  17.999  18.223  18.591       -  19.071
+cand     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   3,042  16.514  16.511    -  16.783  16.895  17.039       -  17.199
+results: /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r7/results.json
+cand: starting server
+  server-start on i-0744629809b0bf309
+  cand/fill-zr (prepare) on i-00c996ddd6a8809b9
+  cand/zrange100 (run) on i-00c996ddd6a8809b9
+  cand/smembers (run) on i-00c996ddd6a8809b9
+  cand/zunion2 (run) on i-00c996ddd6a8809b9
+  cand/zunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/sunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/zrange100-post (run) on i-00c996ddd6a8809b9
+  cand/smembers-post (run) on i-00c996ddd6a8809b9
+cand: stopping server
+  server-stop on i-0744629809b0bf309
+base: starting server
+  server-start on i-0744629809b0bf309
+  base/fill-zr (prepare) on i-00c996ddd6a8809b9
+  base/zrange100 (run) on i-00c996ddd6a8809b9
+  base/smembers (run) on i-00c996ddd6a8809b9
+  base/zunion2 (run) on i-00c996ddd6a8809b9
+  base/zunionstore2 (run) on i-00c996ddd6a8809b9
+  base/sunionstore2 (run) on i-00c996ddd6a8809b9
+  base/zrange100-post (run) on i-00c996ddd6a8809b9
+  base/smembers-post (run) on i-00c996ddd6a8809b9
+base: stopping server
+  server-stop on i-0744629809b0bf309
+variant  workload        test                                              reps   ops/s     avg     p50  p90     p95     p99   p99.9  p99.99     max
+-------  --------------  ------------------------------------------------  ----  ------  ------  ------  ---  ------  ------  ------  ------  ------
+base     smembers        SMEMBERS s:__rand_int__                              1  23,420   1.778   1.799    -   2.383   2.767   3.095       -   3.879
+base     smembers-post   SMEMBERS s:__rand_int__                              1  23,287   1.734   1.743    -   2.471   2.815   3.127       -   3.527
+base     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,476  14.445  14.431    -  14.743  14.871  15.031       -  15.255
+base     zrange100       ZRANGE z:__rand_int__ 0 99                           1  81,784   0.581   0.575    -   0.855   0.975   1.151       -   1.527
+base     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  81,252   0.584   0.575    -   0.871   0.999   1.175       -   1.583
+base     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,732  17.982  18.015    -  18.479  18.703  18.959       -  19.503
+base     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   2,968  16.924  16.911    -  17.199  17.343  17.551       -  18.111
+cand     smembers        SMEMBERS s:__rand_int__                              1  24,226   1.654   1.655    -   2.383   2.711   3.023       -   3.527
+cand     smembers-post   SMEMBERS s:__rand_int__                              1  23,454   1.741   1.759    -   2.455   2.807   3.111       -   3.527
+cand     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,709  13.537  13.503    -  13.935  14.095  14.303       -  14.615
+cand     zrange100       ZRANGE z:__rand_int__ 0 99                           1  85,695   0.552   0.551    -   0.815   0.943   1.111       -   1.559
+cand     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  84,128   0.565   0.559    -   0.831   0.951   1.119       -   1.471
+cand     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,790  17.558  17.599    -  18.095  18.319  18.639       -  19.391
+cand     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   3,037  16.543  16.543    -  16.831  16.959  17.199       -  17.503
+results: /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r8/results.json
+base: starting server
+  server-start on i-0744629809b0bf309
+  base/fill-zr (prepare) on i-00c996ddd6a8809b9
+  base/zrange100 (run) on i-00c996ddd6a8809b9
+  base/smembers (run) on i-00c996ddd6a8809b9
+  base/zunion2 (run) on i-00c996ddd6a8809b9
+  base/zunionstore2 (run) on i-00c996ddd6a8809b9
+  base/sunionstore2 (run) on i-00c996ddd6a8809b9
+  base/zrange100-post (run) on i-00c996ddd6a8809b9
+  base/smembers-post (run) on i-00c996ddd6a8809b9
+base: stopping server
+  server-stop on i-0744629809b0bf309
+cand: starting server
+  server-start on i-0744629809b0bf309
+  cand/fill-zr (prepare) on i-00c996ddd6a8809b9
+  cand/zrange100 (run) on i-00c996ddd6a8809b9
+  cand/smembers (run) on i-00c996ddd6a8809b9
+  cand/zunion2 (run) on i-00c996ddd6a8809b9
+  cand/zunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/sunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/zrange100-post (run) on i-00c996ddd6a8809b9
+  cand/smembers-post (run) on i-00c996ddd6a8809b9
+cand: stopping server
+  server-stop on i-0744629809b0bf309
+variant  workload        test                                              reps   ops/s     avg     p50  p90     p95     p99   p99.9  p99.99     max
+-------  --------------  ------------------------------------------------  ----  ------  ------  ------  ---  ------  ------  ------  ------  ------
+base     smembers        SMEMBERS s:__rand_int__                              1  23,989   1.678   1.687    -   2.431   2.767   3.071       -   3.791
+base     smembers-post   SMEMBERS s:__rand_int__                              1  23,747   1.703   1.711    -   2.439   2.783   3.087       -   3.559
+base     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,464  14.502  14.495    -  14.775  14.895  15.039       -  15.287
+base     zrange100       ZRANGE z:__rand_int__ 0 99                           1  84,669   0.561   0.551    -   0.831   0.951   1.119       -   1.495
+base     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  83,526   0.569   0.567    -   0.847   0.967   1.135       -   1.591
+base     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,738  17.907  17.951    -  18.463  18.735  19.087       -  19.887
+base     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   2,975  16.889  16.895    -  17.151  17.295  17.455       -  17.743
+cand     smembers        SMEMBERS s:__rand_int__                              1  24,305   1.644   1.647    -   2.383   2.711   3.023       -   3.479
+cand     smembers-post   SMEMBERS s:__rand_int__                              1  23,946   1.686   1.695    -   2.431   2.759   3.071       -   3.471
+cand     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,780  13.284  13.255    -  13.663  13.807  13.951       -  14.191
+cand     zrange100       ZRANGE z:__rand_int__ 0 99                           1  86,447   0.549   0.543    -   0.831   0.951   1.119       -   1.511
+cand     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  83,327   0.568   0.567    -   0.855   0.975   1.151       -   1.527
+cand     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,800  17.514  17.551    -  18.015  18.207  18.463       -  18.895
+cand     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   3,051  16.464  16.463    -  16.751  16.879  16.991       -  17.167
+results: /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r9/results.json
+cand: starting server
+  server-start on i-0744629809b0bf309
+  cand/fill-zr (prepare) on i-00c996ddd6a8809b9
+  cand/zrange100 (run) on i-00c996ddd6a8809b9
+  cand/smembers (run) on i-00c996ddd6a8809b9
+  cand/zunion2 (run) on i-00c996ddd6a8809b9
+  cand/zunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/sunionstore2 (run) on i-00c996ddd6a8809b9
+  cand/zrange100-post (run) on i-00c996ddd6a8809b9
+  cand/smembers-post (run) on i-00c996ddd6a8809b9
+cand: stopping server
+  server-stop on i-0744629809b0bf309
+base: starting server
+  server-start on i-0744629809b0bf309
+  base/fill-zr (prepare) on i-00c996ddd6a8809b9
+  base/zrange100 (run) on i-00c996ddd6a8809b9
+  base/smembers (run) on i-00c996ddd6a8809b9
+  base/zunion2 (run) on i-00c996ddd6a8809b9
+  base/zunionstore2 (run) on i-00c996ddd6a8809b9
+  base/sunionstore2 (run) on i-00c996ddd6a8809b9
+  base/zrange100-post (run) on i-00c996ddd6a8809b9
+  base/smembers-post (run) on i-00c996ddd6a8809b9
+base: stopping server
+  server-stop on i-0744629809b0bf309
+variant  workload        test                                              reps   ops/s     avg     p50  p90     p95     p99   p99.9  p99.99     max
+-------  --------------  ------------------------------------------------  ----  ------  ------  ------  ---  ------  ------  ------  ------  ------
+base     smembers        SMEMBERS s:__rand_int__                              1  23,310   1.733   1.743    -   2.471   2.823   3.143       -   3.591
+base     smembers-post   SMEMBERS s:__rand_int__                              1  23,825   1.698   1.711    -   2.423   2.767   3.095       -   3.575
+base     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,460  14.510  14.503    -  14.783  14.903  15.079       -  15.271
+base     zrange100       ZRANGE z:__rand_int__ 0 99                           1  80,210   0.591   0.583    -   0.879   1.007   1.183       -   1.615
+base     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  80,895   0.588   0.583    -   0.871   0.999   1.167       -   1.647
+base     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,719  18.030  18.063    -  18.623  18.895  19.279       -  20.207
+base     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   2,956  16.993  16.991    -  17.263  17.423  17.551       -  17.903
+cand     smembers        SMEMBERS s:__rand_int__                              1  24,106   1.675   1.679    -   2.415   2.759   3.071       -   7.231
+cand     smembers-post   SMEMBERS s:__rand_int__                              1  23,722   1.697   1.703    -   2.439   2.775   3.095       -   3.983
+cand     sunionstore2    SUNIONSTORE sdst 2 s:__rand_int__ s:__rand_int__     1   3,775  13.298  13.263    -  13.695  13.855  13.999       -  14.487
+cand     zrange100       ZRANGE z:__rand_int__ 0 99                           1  88,114   0.538   0.535    -   0.807   0.919   1.087       -   1.479
+cand     zrange100-post  ZRANGE z:__rand_int__ 0 99                           1  85,659   0.552   0.551    -   0.839   0.959   1.135       -   1.631
+cand     zunion2         ZUNION 2 z:__rand_int__ z:__rand_int__               1   2,793  17.612  17.615    -  18.079  18.303  18.623       -  21.535
+cand     zunionstore2    ZUNIONSTORE zdst 2 z:__rand_int__ z:__rand_int__     1   3,041  16.515  16.511    -  16.815  16.943  17.119       -  17.343
+results: /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r10/results.json
+ABDONE
+PROFDONE
+prof: 14 cases -> /home/matolson/.vph/runs/pv-bacd-1211-1940/results/prof/results.json
+zsord-r1: 14 cases -> /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r1/results.json
+zsord-r10: 14 cases -> /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r10/results.json
+zsord-r2: 14 cases -> /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r2/results.json
+zsord-r3: 14 cases -> /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r3/results.json
+zsord-r4: 14 cases -> /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r4/results.json
+zsord-r5: 14 cases -> /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r5/results.json
+zsord-r6: 14 cases -> /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r6/results.json
+zsord-r7: 14 cases -> /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r7/results.json
+zsord-r8: 14 cases -> /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r8/results.json
+zsord-r9: 14 cases -> /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-r9/results.json
+zsord-w: 14 cases -> /home/matolson/.vph/runs/pv-bacd-1211-1940/results/zsord-w/results.json
+ALLDONE
+terminating i-0744629809b0bf309, i-00c996ddd6a8809b9
+run pv-bacd-1211-1940 is down; it cost about $4.74
+terminated 2 instance(s)
