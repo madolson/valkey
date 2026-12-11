@@ -41,3 +41,45 @@ moves the skiplist nodes and sds allocated between them; or (b) code/data layout
 - Anything else (including either target INCONCLUSIVE, a LOSS, or reload WIN under +3%): report as
   measured; INCONCLUSIVE if noise rules hit.
 - Row verdict: explanation row. NEUTRAL if it decides (a) or (b), INCONCLUSIVE otherwise. Not WIN.
+
+## Outcome (pv-bacdf-1211-2159): neither (a) nor (b). The fill gain did not reproduce on these hosts.
+
+Up 21:59, warm-up `zfill-w` discarded, `zfill-r1..r10`, down 23:13 UTC. verdict.py drift: none.
+`zrange100-fill` -1.13% (p=0.44, 3/10 paired), `zrange100-reload` -0.48% (p=0.85). Per the rules
+above this is "anything else", so the row is INCONCLUSIVE. Noise rules did not hit (CoV <= 3.1%).
+
+| workload | base ops/s | cand ops/s | delta | p | paired | cand>base | verdict |
+|---|---|---|---|---|---|---|---|
+| zrange100-fill (target) | 92,566 | 91,524 | -1.13% | 0.436 | -1.34% | 3/10 | NEUTRAL |
+| zrange100-reload (target) | 147,506 | 146,804 | -0.48% | 0.853 | +0.67% | 6/10 | NEUTRAL |
+| smembers-fill | 24,038 | 24,416 | +1.57% | 0.005 | +1.57% | 10/10 | NEUTRAL |
+| smembers-reload | 24,968 | 25,156 | +0.76% | 0.052 | +0.75% | 7/10 | NEUTRAL |
+
+Full tables: `zfill.verdict.md`, `zfill.paired.md` (the `reload` and `snap-fill` rows are steps, not
+measurements).
+
+What moved is base, not cand. Same SHAs, same fill, same first workload (zrange100 straight after
+fill) as row 92:
+
+| run | base zrange100 | cand zrange100 | delta |
+|---|---|---|---|
+| pv-bacd-1211-1940 (row 92) | 80,167 | 85,179 | +6.25% |
+| pv-bacdf-1211-2159 (this) | 92,566 | 91,524 | -1.13% |
+
+Hosts match on type, AMI, kernel, CPU model and THP. The loadgen's valkey-benchmark was built from
+unstable `8c22b98c7` here and `dbae7fc85` in row 92; the only `valkey-benchmark.c` change between
+them is `--precision 0` handling (#5011), which these args do not use. So the +6% was specific to the
+host pairs of pv-baun-1210-1755 and pv-bacd-1211-1940 (two of three pairs). The cause is unknown:
+physical placement or a host-specific front-end effect, inferred and not measured.
+
+Memory after fill is the same for both variants (medians over 10 rounds: used_memory 556.9 MB,
+allocator_active 584.8 MB, frag 27.5 MB both). After reload: 498.3 MB both, frag 0.3 MB,
+3.13 s per reload. So calloc vs malloc+memset does not change heap shape measurably at this
+granularity. Raw `INFO memory` and `MEMORY MALLOC-STATS` per round are in
+`~/.vph/runs/pv-bacdf-1211-2159/results/zfill-r*/{base,cand}/{snap-fill,reload}/rep1/*/raw.txt`.
+
+Reload raises zrange100 by about 59% for both variants (92.6k to 147.5k base). RESTORE lays each
+skiplist out in score order; the fill interleaves 10,000 zsets 50 members at a time. ZRANGE on a
+filled server is bound by element-load misses that come from fill order, for either variant.
+
+#290: no edit. Its body already makes no ZRANGE claim (row 92), and this run gives no reason to add one.
