@@ -1807,11 +1807,7 @@ void commitDeferredReplyBuffer(client *c, int skip_if_blocked) {
 
     resetDeferredReplyBuffer(c);
     replyBlockingApplyDeferredReplyBoundary(c);
-    /* The deferred output was checked by prepareClientToWrite() when it was added. */
-    unsigned long long early_reply_unsafe_epoch = c->early_reply_unsafe_epoch;
-    int prepared = prepareClientToWrite(c);
-    c->early_reply_unsafe_epoch = early_reply_unsafe_epoch;
-    if (prepared != C_OK) {
+    if (prepareClientToWrite(c) != C_OK) {
         return;
     }
     /* We call it here because this function may affect the reply
