@@ -1662,6 +1662,113 @@ static int tryOffloadAofFlushToBio(void) {
     return C_OK;
 }
 
+/* Replies written before the AOF fsync.
+ *
+ * With appendfsync always, beforeSleep() fsyncs the AOF before it writes any
+ * reply, so that no reply reveals data a crash could lose. A reply that only
+ * holds data whose last change was already fsynced reveals nothing the
+ * coming fsync adds, so it does not need to wait for it.
+ *
+ * Every keyspace change since the AOF was last fully fsynced is recorded per
+ * key in aof_unsynced_keys, or as aof_unsynced_all when it is not about one
+ * key or was made while earlyReplyActive() was false. A client is unsafe for
+ * the current epoch once it gets output from anything but its own command, or
+ * runs a command that is not a plain read, reads a changed key, or changes
+ * anything. Its output from before the epoch advanced was produced before a
+ * completed fsync. */
+bool earlyReplyActive(void) {
+    return server.aof_state == AOF_ON && server.aof_fsync == AOF_FSYNC_ALWAYS && !server.bio_aof_offload_enabled &&
+           !(server.aof_no_fsync_on_rewrite && hasActiveChildProcess()) && server.active_io_threads_num <= 1;
+}
+
+void earlyReplyMarkUnsafe(client *c) {
+    if (c) c->early_reply_unsafe_epoch = server.early_reply_epoch;
+}
+
+static void aofForgetUnsyncedKeys(void) {
+    for (int j = 0; j < server.dbnum; j++) {
+        if (server.aof_unsynced_keys[j]) hashtableEmpty(server.aof_unsynced_keys[j], NULL);
+    }
+}
+
+void aofUnsyncedAll(void) {
+    earlyReplyMarkUnsafe(server.current_client);
+    if (server.aof_unsynced_all) return;
+    server.aof_unsynced_all = true;
+    aofForgetUnsyncedKeys();
+}
+
+void aofUnsyncedKey(int dbid, sds key) {
+    earlyReplyMarkUnsafe(server.current_client);
+    if (server.aof_unsynced_all) return;
+    if (!earlyReplyActive()) {
+        aofUnsyncedAll();
+        return;
+    }
+    if (server.aof_unsynced_keys[dbid] == NULL) server.aof_unsynced_keys[dbid] = hashtableCreate(&setHashtableType);
+    if (!hashtableFind(server.aof_unsynced_keys[dbid], key, NULL)) hashtableAdd(server.aof_unsynced_keys[dbid], sdsdup(key));
+}
+
+static bool aofKeyUnsynced(int dbid, sds key) {
+    hashtable *keys = server.aof_unsynced_keys[dbid];
+    return server.aof_unsynced_all || (keys && hashtableSize(keys) && hashtableFind(keys, key, NULL));
+}
+
+/* Called from lookupKey(), so hits and misses count, and so do keys a module
+ * opens and keys a command reads that are not in its key specs. */
+void earlyReplyKeyRead(int dbid, sds key) {
+    client *c = server.current_client;
+    if (c && c->early_reply_unsafe_epoch != server.early_reply_epoch && aofKeyUnsynced(dbid, key)) {
+        earlyReplyMarkUnsafe(c);
+    }
+}
+
+/* A read whose reply depends only on the keys it looks up. The excluded
+ * categories hold the commands that read the keyspace as a whole (KEYS, SCAN,
+ * DBSIZE, RANDOMKEY, INFO), scripts, and pubsub. */
+static bool earlyReplySafeCommand(struct serverCommand *cmd) {
+    if (!(cmd->flags & CMD_READONLY) || (cmd->flags & (CMD_WRITE | CMD_ADMIN))) return false;
+    return !(cmd->acl_categories & (ACL_CATEGORY_KEYSPACE | ACL_CATEGORY_ADMIN | ACL_CATEGORY_DANGEROUS |
+                                    ACL_CATEGORY_PUBSUB | ACL_CATEGORY_SCRIPTING));
+}
+
+/* Called from call() for every command, also the ones a module runs with
+ * VM_Call(), which count against the client whose command runs them. */
+void earlyReplyAfterCommand(client *c) {
+    client *owner = server.current_client;
+    if (owner == NULL || owner->early_reply_unsafe_epoch == server.early_reply_epoch) return;
+    if (!earlyReplySafeCommand(c->cmd) || server.aof_unsynced_all) {
+        earlyReplyMarkUnsafe(owner);
+        return;
+    }
+    /* Some commands find their keys without lookupKey(), e.g. MEMORY USAGE. */
+    hashtable *keys = server.aof_unsynced_keys[c->db->id];
+    if (keys == NULL || hashtableSize(keys) == 0) return;
+    getKeysResult result;
+    initGetKeysResult(&result);
+    int numkeys = getKeysFromCommandWithSpecs(c->cmd, c->argv, c->argc, GET_KEYSPEC_DEFAULT, &result);
+    for (int i = 0; i < numkeys; i++) {
+        if (hashtableFind(keys, objectGetVal(c->argv[result.keys[i].pos]), NULL)) {
+            earlyReplyMarkUnsafe(owner);
+            break;
+        }
+    }
+    getKeysFreeResult(&result);
+}
+
+/* Called from beforeSleep() after flushAppendOnlyFile(). Once everything
+ * written to the AOF is fsynced, no change made so far can be lost. */
+void earlyReplyAfterFlush(void) {
+    if (!earlyReplyActive() || sdslen(server.aof_buf) || sdslen(server.aof_retry_buf) ||
+        server.aof_last_incr_fsync_offset != server.aof_last_incr_size || aofFsyncInProgress() ||
+        aofIOFlushInProgress()) {
+        return;
+    }
+    server.aof_unsynced_all = false;
+    aofForgetUnsyncedKeys();
+    server.early_reply_epoch++;
+}
+
 /* Write the append only file buffer on disk.
  *
  * Since we are required to write the AOF before replying to the client,

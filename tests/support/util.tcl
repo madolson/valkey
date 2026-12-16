@@ -1596,3 +1596,27 @@ proc ldbl_overflow_operand {{level 0}} {
     r $level del __ldbl_probe
     error "no long double operand large enough to overflow on this platform"
 }
+
+# Run 'script', which sends commands on deferring clients, while DEBUG SLEEP
+# blocks the server, so that the server reads all of them in the same event
+# loop iteration.
+proc send_in_one_event_loop_iteration {script} {
+    set rd [valkey_deferring_client]
+    set from [count_log_lines 0]
+    $rd debug log one-event-loop-iteration
+    $rd debug sleep 1
+    $rd flush
+    wait_for_log_messages 0 {"*one-event-loop-iteration*"} $from 100 10
+    uplevel 1 $script
+    assert_equal {OK OK} [list [$rd read] [$rd read]]
+    $rd close
+}
+
+# Assert that nothing has arrived on a deferring client yet.
+proc assert_no_reply_yet {rd} {
+    set fd [$rd channel]
+    fconfigure $fd -blocking 0
+    set data [read $fd]
+    fconfigure $fd -blocking 1
+    assert_equal {} $data
+}

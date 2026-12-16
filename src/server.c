@@ -2058,6 +2058,9 @@ void beforeSleep(struct aeEventLoop *eventLoop) {
      * client side caching protocol in broadcasting (BCAST) mode. */
     trackingBroadcastInvalidationMessages();
 
+    /* Write the replies that cannot reveal anything the fsync below makes durable. */
+    if (sdslen(server.aof_buf) && earlyReplyActive()) handleClientsWithEarlyReplies();
+
     /* Record time consumption of AOF writing. */
     monotime aof_start_time = getMonotonicUs();
     /* Record cron time in beforeSleep. This does not include the time consumed by AOF writing and IO writing below. */
@@ -2069,6 +2072,7 @@ void beforeSleep(struct aeEventLoop *eventLoop) {
      * must be done before handleClientsWithPendingWrites,
      * in case of appendfsync=always. */
     if (server.aof_state == AOF_ON || server.aof_state == AOF_WAIT_REWRITE) flushAppendOnlyFile(0);
+    earlyReplyAfterFlush();
 
     /* Record time consumption of AOF writing. */
     monotime aof_duration = getMonotonicUs() - aof_start_time;
@@ -3269,6 +3273,9 @@ void initServer(void) {
     server.child_info_nread = 0;
     server.aof_buf = sdsempty();
     server.aof_retry_buf = sdsempty();
+    server.aof_unsynced_keys = zcalloc(sizeof(hashtable *) * server.dbnum);
+    server.aof_unsynced_all = true;
+    server.early_reply_epoch = 1;
     server.lastsave = time(NULL); /* At startup we consider the DB saved. */
     server.lastbgsave_try = 0;    /* At startup we never tried to BGSAVE. */
     server.rdb_save_time_last = -1;
@@ -4332,6 +4339,7 @@ void call(client *c, int flags) {
     }
 
     c->cmd->proc(c);
+    earlyReplyAfterCommand(c);
 
     if (c->flag.argv_borrowed && server.enable_debug_assert) {
         robj **argv = c->original_argv ? c->original_argv : c->argv;

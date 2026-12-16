@@ -199,3 +199,38 @@ start_server {tags {"modules durability external:skip"} overrides {appendonly ye
         $rd close
     }
 }
+
+source tests/support/aofmanifest.tcl
+
+# With appendfsync always and no offload, a read-only module command that only
+# reads keys not changed since the last fsync replies before the fsync.
+start_server {tags {"modules external:skip"} overrides {appendonly yes appendfsync always bio-aof-offload-enabled no}} {
+    r module load $rbwmodule
+
+    test "Read-only module command reading an unchanged key replies before the AOF fsync" {
+        r set rbw:k1 old
+        r set rbw:k2 clean
+        set aof [get_last_incr_aof_path r]
+        set size [file size $aof]
+        r debug aof-flush-sleep 2000000
+        test_defer {r debug aof-flush-sleep 0}
+        set writer [valkey_deferring_client]
+        set clean [valkey_deferring_client]
+        set dirty [valkey_deferring_client]
+        send_in_one_event_loop_iteration {
+            $writer set rbw:k1 new
+            $writer flush
+            $clean rbw.keyget rbw:k2
+            $clean flush
+            $dirty rbw.keyget rbw:k1
+            $dirty flush
+        }
+        assert_equal clean [$clean read]
+        assert_equal $size [file size $aof]
+        assert_no_reply_yet $writer
+        assert_no_reply_yet $dirty
+        assert_equal OK [$writer read]
+        assert_equal new [$dirty read]
+        foreach rd [list $writer $clean $dirty] { $rd close }
+    }
+}

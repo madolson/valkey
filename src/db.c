@@ -86,6 +86,7 @@ static robj *dbFindWithDictIndex(serverDb *db, sds key, int dict_index);
  * in the replication link. */
 robj *lookupKey(serverDb *db, robj *key, int flags) {
     if (server.bio_aof_offload_enabled) replyBlockingTrackKeyRead(db, key);
+    earlyReplyKeyRead(db->id, objectGetVal(key));
     int dict_index = getKVStoreIndexUsingCachedSlot(objectGetVal(key));
     robj *val = dbFindWithDictIndex(db, objectGetVal(key), dict_index);
     if (val) {
@@ -226,6 +227,7 @@ static void dbAddInternal(serverDb *db, robj *key, robj **valref, int update_if_
     }
 
     /* Not existing. Convert val to valkey object and insert. */
+    aofUnsyncedKey(db->id, objectGetVal(key));
     robj *val = *valref;
     val = objectSetKeyAndExpire(val, objectGetVal(key), -1);
     /* Track hash object if it has volatile fields (for active expiry).
@@ -302,6 +304,7 @@ int dbAddRDBLoad(serverDb *db, sds key, robj **valref) {
     if (!kvstoreHashtableFindPositionForInsert(db->keys, dict_index, key, &pos, NULL)) {
         return 0;
     }
+    aofUnsyncedKey(db->id, key);
     robj *val = *valref;
     val = objectSetKeyAndExpire(val, key, -1);
     kvstoreHashtableInsertAtPosition(db->keys, dict_index, val, &pos);
@@ -338,6 +341,8 @@ int dbAddRDBLoad(serverDb *db, sds key, robj **valref) {
  *
  * The program is aborted if the key was not already present. */
 static void dbSetValue(serverDb *db, robj *key, robj **valref, int overwrite, void **oldref) {
+    /* Without overwrite the value only changes representation, e.g. in dbUnshareStringValue(). */
+    if (overwrite) aofUnsyncedKey(db->id, objectGetVal(key));
     robj *val = *valref;
     if (oldref == NULL) {
         int dict_index = getKVStoreIndexUsingCachedSlot(objectGetVal(key));
@@ -499,6 +504,7 @@ int dbGenericDeleteWithDictIndex(serverDb *db, robj *key, int async, int flags, 
     hashtablePosition pos;
     void **ref = kvstoreHashtableTwoPhasePopFindRef(db->keys, dict_index, objectGetVal(key), &pos);
     if (ref != NULL) {
+        aofUnsyncedKey(db->id, objectGetVal(key));
         bgIteration_keyDelete(db->id, (sds)objectGetVal(key));
         hotkeysRecordDelete(key, db->id, flags);
 
@@ -655,6 +661,7 @@ long long emptyDbStructure(serverDb **dbarray, int dbnum, int async, void(callba
         if (dbarray[j] == NULL || kvstoreSize(dbarray[j]->keys) == 0) continue;
 
         removed += kvstoreSize(dbarray[j]->keys);
+        aofUnsyncedAll();
         if (async) {
             emptyDbAsync(dbarray[j]);
         } else {
@@ -796,6 +803,7 @@ long long dbTotalServerKeyCount(void) {
 /* Note that the 'c' argument may be NULL if the key was modified out of
  * a context of a client. */
 void signalModifiedKey(client *c, serverDb *db, robj *key) {
+    aofUnsyncedKey(db->id, objectGetVal(key));
     touchWatchedKey(db, key);
     bgIteration_keyModified(db->id, objectGetVal(key));
     /* Under reply blocking the tracking invalidation is held until the write
@@ -1854,6 +1862,7 @@ static void copyDbExpiry(serverDb *target, const serverDb *source) {
 int dbSwapDatabases(int id1, int id2) {
     if (id1 < 0 || id1 >= server.dbnum || id2 < 0 || id2 >= server.dbnum) return C_ERR;
     if (id1 == id2) return C_OK;
+    aofUnsyncedAll();
     bgIteration_swapdb(id1, id2);
     serverDb *db1 = createDatabaseIfNeeded(id1);
     serverDb *db2 = createDatabaseIfNeeded(id2);
@@ -1908,6 +1917,7 @@ int dbSwapDatabases(int id1, int id2) {
  * database (temp) as the main (active) database, the actual freeing of old database
  * (which will now be placed in the temp one) is done later. */
 void swapMainDbWithTempDb(serverDb **tempDb) {
+    aofUnsyncedAll();
     /* The old main DB stops being the active keyspace here. Synchronously tear
      * down any background iterators (e.g. a forkless save) borrowing live
      * references into it, before the old keyspace is handed off to be freed. */

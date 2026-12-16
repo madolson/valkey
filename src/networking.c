@@ -425,6 +425,7 @@ client *createClient(connection *conn) {
     c->net_input_bytes_curr_cmd = 0;
     c->net_output_bytes = 0;
     c->net_output_bytes_curr_cmd = 0;
+    c->early_reply_unsafe_epoch = 0;
     c->io_tracked_reply_len = 0;
     c->commands_processed = 0;
     c->io_last_reply_block = NULL;
@@ -522,6 +523,11 @@ int prepareClientToWrite(client *c) {
      * but has a connection to cache the response. */
     if (c->flag.fake && c->id != CLIENT_ID_CACHED_RESPONSE) return C_ERR;
     serverAssert(c->conn);
+
+    /* Only output of the client's own command can be written before the AOF
+     * fsync. Pushes, MONITOR, tracking invalidations and replies outside call()
+     * wait for it. */
+    if (c != server.current_client || !server.execution_nesting) earlyReplyMarkUnsafe(c);
 
     /* Schedule the client to write the output buffers to the socket, unless
      * it should already be setup to do so (it has already pending data). */
@@ -1801,7 +1807,11 @@ void commitDeferredReplyBuffer(client *c, int skip_if_blocked) {
 
     resetDeferredReplyBuffer(c);
     replyBlockingApplyDeferredReplyBoundary(c);
-    if (prepareClientToWrite(c) != C_OK) {
+    /* The deferred output was checked by prepareClientToWrite() when it was added. */
+    unsigned long long early_reply_unsafe_epoch = c->early_reply_unsafe_epoch;
+    int prepared = prepareClientToWrite(c);
+    c->early_reply_unsafe_epoch = early_reply_unsafe_epoch;
+    if (prepared != C_OK) {
         return;
     }
     /* We call it here because this function may affect the reply
@@ -3955,6 +3965,28 @@ int handleClientsWithPendingWrites(void) {
         }
     }
     return processed;
+}
+
+/* Like handleClientsWithPendingWrites(), but only for the clients whose
+ * pending output cannot reveal data the coming AOF fsync makes durable. See
+ * earlyReplyActive(). */
+void handleClientsWithEarlyReplies(void) {
+    listIter li;
+    listNode *ln;
+    listRewind(server.clients_pending_write, &li);
+    while ((ln = listNext(&li))) {
+        client *c = listNodeValue(ln);
+        if (c->early_reply_unsafe_epoch == server.early_reply_epoch) continue;
+        if (getClientType(c) != CLIENT_TYPE_NORMAL || c->flag.monitor) continue;
+        if (c->flag.protected || c->flag.close_asap) continue;
+        if (c->io_read_state != CLIENT_IDLE || c->io_write_state != CLIENT_IDLE) continue;
+
+        c->flag.pending_write = 0;
+        listUnlinkNode(server.clients_pending_write, ln);
+        if (!clientHasPendingReplies(c)) continue;
+        if (writeToClient(c) == C_ERR) continue;
+        if (clientHasPendingReplies(c)) installClientWriteHandler(c);
+    }
 }
 
 /* resetClient prepare the client to process the next command */

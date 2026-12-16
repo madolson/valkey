@@ -4412,6 +4412,8 @@ ValkeyModuleKey *VM_OpenKey(ValkeyModuleCtx *ctx, robj *keyname, int mode) {
     flags |= (mode & VALKEYMODULE_OPEN_KEY_NOEFFECTS ? LOOKUP_NOEFFECTS : 0);
 
     if (mode & VALKEYMODULE_WRITE) {
+        /* The module can change the key without signalling it. */
+        aofUnsyncedKey(ctx->client->db->id, objectGetVal(keyname));
         value = lookupKeyWriteWithFlags(ctx->client->db, keyname, flags);
         if (value && bgIteration_isEntryInuse(value)) return NULL;
     } else {
@@ -4621,11 +4623,13 @@ void VM_ResetDataset(int restart_aof, int async) {
 
 /* Returns the number of keys in the current db. */
 unsigned long long VM_DbSize(ValkeyModuleCtx *ctx) {
+    earlyReplyMarkUnsafe(server.current_client);
     return dbSize(ctx->client->db);
 }
 
 /* Returns a name of a random key, or NULL if current db is empty. */
 ValkeyModuleString *VM_RandomKey(ValkeyModuleCtx *ctx) {
+    earlyReplyMarkUnsafe(server.current_client);
     robj *key = dbRandomKey(ctx->client->db);
     autoMemoryAdd(ctx, VALKEYMODULE_AM_STRING, key);
     return key;
@@ -11593,6 +11597,7 @@ sds modulesCollectInfo(sds info, dict *sections_dict, int for_crash_report, int 
  * When done, it needs to be freed with ValkeyModule_FreeServerInfo or with the
  * automatic memory management mechanism if enabled. */
 ValkeyModuleServerInfoData *VM_GetServerInfo(ValkeyModuleCtx *ctx, const char *section) {
+    earlyReplyMarkUnsafe(server.current_client);
     struct ValkeyModuleServerInfoData *d = zmalloc(sizeof(*d));
     d->rax = raxNew();
     if (ctx != NULL) autoMemoryAdd(ctx, VALKEYMODULE_AM_INFO, d);
@@ -12393,6 +12398,7 @@ void VM_ScanCursorDestroy(ValkeyModuleScanCursor *cursor) {
  * memory, so it may make sense to just operate on the current key when
  * possible during the iteration, given that this is safe. */
 int VM_Scan(ValkeyModuleCtx *ctx, ValkeyModuleScanCursor *cursor, ValkeyModuleScanCB fn, void *privdata) {
+    earlyReplyMarkUnsafe(server.current_client);
     if (cursor->done) {
         errno = ENOENT;
         return 0;

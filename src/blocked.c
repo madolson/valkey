@@ -229,6 +229,7 @@ void queueClientForReprocessing(client *c) {
 /* Unblock a client calling the right function depending on the kind
  * of operation the client is blocking for. */
 void unblockClient(client *c, int queue_for_reprocessing) {
+    earlyReplyMarkUnsafe(c);
     switch (c->bstate->btype) {
     case BLOCKED_LIST:
     case BLOCKED_ZSET:
