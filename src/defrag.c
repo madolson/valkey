@@ -219,7 +219,12 @@ static robj *activeDefragStringObWithoutFree(robj *ob, size_t *allocation_size) 
     if (ob->type == OBJ_STRING && ob->encoding == OBJ_ENCODING_RAW) {
         // Try to defrag the linked sds, regardless of if robj will be moved
         sds newsds = activeDefragSds((sds)objectGetVal(ob));
-        if (newsds) objectSetVal(ob, newsds);
+        if (newsds) {
+            /* The move keeps the allocation size, so the hint still holds. */
+            unsigned smallstr = ob->smallstr;
+            objectSetVal(ob, newsds);
+            ob->smallstr = smallstr;
+        }
     }
 
     robj *new_robj = activeDefragAllocWithoutFree(ob, allocation_size);

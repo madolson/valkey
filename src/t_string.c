@@ -522,6 +522,7 @@ void setrangeCommand(client *c) {
     }
 
     objectSetVal(o, sdsgrowzero(objectGetVal(o), offset + sdslen(value)));
+    objectUpdateSmallStr(o);
     memcpy((char *)objectGetVal(o) + offset, value, sdslen(value));
     signalModifiedKey(c, c->db, c->argv[1]);
     notifyKeyspaceEvent(NOTIFY_STRING, "setrange", c->argv[1], c->db->id);
@@ -1146,6 +1147,7 @@ void appendCommand(client *c) {
         /* Append the value */
         o = dbUnshareStringValue(c->db, c->argv[1], o);
         objectSetVal(o, sdscatlen(objectGetVal(o), objectGetVal(append), sdslen(objectGetVal(append))));
+        objectUpdateSmallStr(o);
         totlen = sdslen(objectGetVal(o));
     }
     signalModifiedKey(c, c->db, c->argv[1]);

@@ -372,6 +372,7 @@ static void dbSetValue(serverDb *db, robj *key, robj **valref, int overwrite, vo
         old->type = val->type;
         old->encoding = val->encoding;
         objectSetVal(old, objectGetVal(val));
+        old->smallstr = val->smallstr;
         val->type = tmp_type;
         val->encoding = tmp_encoding;
         objectSetVal(val, tmp_ptr);

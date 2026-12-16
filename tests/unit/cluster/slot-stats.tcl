@@ -567,6 +567,67 @@ start_cluster 1 0 {tags {external:skip cluster}} {
     R 0 CONFIG RESETSTAT
     R 0 FLUSHALL
 
+    test "CLUSTER SLOT-STATS network-bytes-out, reply copy avoidance with slot stats enabled inside MULTI/EXEC" {
+        test_config_set {R 0} min-io-threads-avoid-copy-reply 1
+        test_config_set {R 0} cluster-slot-stats-enabled no
+        set value [string repeat A 1024]
+        R 0 set $key $value
+
+        R 0 multi
+        R 0 get $key
+        R 0 config set cluster-slot-stats-enabled yes
+        R 0 get $key
+        R 0 exec
+
+        # Each inner command and EXEC add the bytes of the transaction so far:
+        # *3\r\n$1024\r\nAA..AA\r\n+OK\r\n$1024\r\nAA..AA\r\n --> 4 + 1033 + 5 + 1033 bytes.
+        set expected_slot_stats [
+            dict create $key_slot [
+                dict create network-bytes-out [expr {(4 + 1033 + 5) + (4 + 1033 + 5 + 1033) + (4 + 1033 + 5 + 1033)}]
+            ]
+        ]
+        set slot_stats [R 0 CLUSTER SLOT-STATS SLOTSRANGE 0 16383]
+        assert_empty_slot_stats_with_exception $slot_stats $expected_slot_stats $metrics_to_assert
+    }
+    R 0 CONFIG RESETSTAT
+    R 0 FLUSHALL
+
+    test "CLUSTER SLOT-STATS network-bytes-out, reply copy avoidance with a sharded message to the executing client" {
+        test_config_set {R 0} min-io-threads-avoid-copy-reply 1
+        set channel ch
+        set channel_slot [R 0 cluster keyslot $channel]
+        set rd [valkey_deferring_client]
+        test_defer [list $rd close]
+        $rd hello 3
+        $rd read
+        $rd ssubscribe $channel
+        $rd read
+
+        # A cross-slot script leaves the transaction without a slot, so the ECHO reply is not
+        # counted exactly when it is added. The SPUBLISH push attributes it to the channel slot.
+        $rd multi
+        $rd read
+        $rd eval "#!lua flags=allow-cross-slot-keys\nserver.call('ping') return 1" 0
+        $rd read
+        $rd echo [string repeat A 20000]
+        $rd read
+        $rd spublish $channel m
+        $rd read
+        $rd exec
+        $rd read
+        $rd read
+
+        set expected_slot_stats [
+            dict create $channel_slot [
+                dict create network-bytes-out 20084
+            ]
+        ]
+        set slot_stats [R 0 CLUSTER SLOT-STATS SLOTSRANGE 0 16383]
+        assert_empty_slot_stats_with_exception $slot_stats $expected_slot_stats $metrics_to_assert
+    }
+    R 0 CONFIG RESETSTAT
+    R 0 FLUSHALL
+
     test "CLUSTER SLOT-STATS network-bytes-out, blocking commands." {
         set rd [valkey_deferring_client]
         test_defer [list $rd close]

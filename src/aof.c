@@ -2447,6 +2447,7 @@ respParseResult parseRespCommandFromReader(size_t (*read_fn)(void *ctx, void *bu
             goto err;
         }
         argv[j] = createObject(OBJ_STRING, argsds);
+        objectUpdateSmallStr(argv[j]);
 
         /* Discard the trailing \r\n, validating it is exactly \r\n. */
         char crlf[2];

@@ -163,6 +163,10 @@ void commandlogPushCurrentCommand(client *c, struct serverCommand *cmd) {
      * for the connection identity fields. */
     commandlogPushEntryIfNeeded(c, argv, argc, c->duration, COMMANDLOG_TYPE_SLOW);
     commandlogPushEntryIfNeeded(c, argv, argc, c->net_input_bytes_curr_cmd, COMMANDLOG_TYPE_LARGE_REQUEST);
+    /* Below the threshold the logged value is never read, so the bound is enough. */
+    long long threshold = server.commandlog[COMMANDLOG_TYPE_LARGE_REPLY].threshold;
+    if (threshold >= 0 && c->net_output_bytes_curr_cmd + c->unresolved_reply.bound >= (unsigned long long)threshold)
+        resolveUnresolvedReplyBytes(c);
     commandlogPushEntryIfNeeded(c, argv, argc, c->net_output_bytes_curr_cmd, COMMANDLOG_TYPE_LARGE_REPLY);
 }
 

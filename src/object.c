@@ -205,6 +205,7 @@ static robj *createUnembeddedObjectWithKeyAndExpire(int type, void *val, const_s
     objectSetLRU(o, 0);
     o->hasembkey = has_embkey;
     o->hasembval = 0;
+    o->smallstr = 0;
     o->val_ptr = val;
 
     /* If the allocation has enough space for an expire field, add it even if we
@@ -269,7 +270,9 @@ robj *makeObjectShared(robj *o) {
 /* Create a string object with encoding OBJ_ENCODING_RAW, that is a plain
  * string object where o->ptr points to a proper sds string. */
 robj *createRawStringObject(const char *ptr, size_t len) {
-    return createObject(OBJ_STRING, sdsnewlen(ptr, len));
+    robj *o = createObject(OBJ_STRING, sdsnewlen(ptr, len));
+    objectUpdateSmallStr(o);
+    return o;
 }
 
 
@@ -312,6 +315,7 @@ static robj *createEmbeddedStringObjectWithKeyAndExpire(const char *val_ptr,
     o->hasexpire = (expire != EXPIRY_NONE);
     o->hasembkey = has_embkey;
     o->hasembval = 1;
+    o->smallstr = 0;
 
     /* If the allocation has enough space for an expire field, add it even if we
      * don't need it now. Then we don't need to realloc if it's needed later. */
@@ -466,6 +470,16 @@ robj *objectSetExpire(robj *o, long long expire) {
 void objectSetVal(robj *o, void *val) {
     assert(!o->hasembval);
     o->val_ptr = val;
+    /* The new value may be a larger string, or not a string at all. */
+    o->smallstr = 0;
+}
+
+/* Sets the smallstr hint from the current value. Call it only while the value matches the type and
+ * encoding, and where the sds is already in cache. A string can only outgrow its allocation by being
+ * reallocated, which goes through objectSetVal() and clears the hint. */
+void objectUpdateSmallStr(robj *o) {
+    o->smallstr = objectGetType(o) == OBJ_STRING && objectGetEncoding(o) == OBJ_ENCODING_RAW &&
+                  sdsalloc(o->val_ptr) < OBJ_SMALLSTR_LIMIT;
 }
 
 /* Sometimes it's necessary to grow an object's value without reallocating it.
@@ -523,6 +537,11 @@ robj *objectSetKeyAndExpire(robj *o, const_sds key, long long expire) {
     }
     robj *new = createUnembeddedObjectWithKeyAndExpire(objectGetType(o), ptr, key, expire);
     objectSetEncoding(new, objectGetEncoding(o));
+    if (objectGetRefcount(o) == 1) {
+        new->smallstr = o->smallstr;
+    } else {
+        objectUpdateSmallStr(new);
+    }
     objectSetLRU(new, objectGetLRU(o));
     objectCopyMetadata(new, o);
     bgIteration_updateDbEntryPtr(o, new);
@@ -534,7 +553,9 @@ robj *objectSetKeyAndExpire(robj *o, const_sds key, long long expire) {
 robj *tryCreateRawStringObject(const char *ptr, size_t len) {
     sds str = sdstrynewlen(ptr, len);
     if (!str) return NULL;
-    return createObject(OBJ_STRING, str);
+    robj *o = createObject(OBJ_STRING, str);
+    objectUpdateSmallStr(o);
+    return o;
 }
 
 /* Same as createStringObject, can return NULL if allocation fails */

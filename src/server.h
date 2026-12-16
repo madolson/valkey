@@ -863,7 +863,7 @@ typedef struct ValkeyModuleType moduleType;
 #define OBJ_ENCODING_LISTPACK2 12 /* Encoded as a listpack with metadata tag */
 #define OBJ_ENCODING_PATH_HASH 13 /* Path hash backed by a radix tree */
 
-#define OBJ_REFCOUNT_BITS 29
+#define OBJ_REFCOUNT_BITS 28
 #define OBJ_SHARED_REFCOUNT ((1 << OBJ_REFCOUNT_BITS) - 1) /* Global object never destroyed. */
 #define OBJ_STATIC_REFCOUNT ((1 << OBJ_REFCOUNT_BITS) - 2) /* Object allocated in the stack. */
 #define OBJ_FIRST_SPECIAL_REFCOUNT OBJ_STATIC_REFCOUNT
@@ -913,11 +913,15 @@ struct serverObject {
     unsigned hasexpire : 1;
     unsigned hasembkey : 1;
     unsigned hasembval : 1;
+    unsigned smallstr : 1; /* RAW string whose sds allocation is below OBJ_SMALLSTR_LIMIT. 0 means unknown. */
     unsigned refcount : OBJ_REFCOUNT_BITS;
     void *val_ptr; /* Not always present. Use objectGetVal(obj) and
                     * objectSetVal(obj, val) instead. */
 };
 static_assert(sizeof(struct serverObject) <= 8 + sizeof(void *), "unexpected size - verify struct is packed correctly");
+
+/* Lets the main thread bound a reply to a small string without reading its sds, see addReplyBulk(). */
+#define OBJ_SMALLSTR_LIMIT (16 * 1024)
 
 /* The string name for an object's type as listed above
  * Native types are checked against the OBJ_STRING, OBJ_LIST, OBJ_* defines,
@@ -936,6 +940,7 @@ char *getObjectTypeName(robj *);
         _var.hasexpire = 0;                  \
         _var.hasembkey = 0;                  \
         _var.hasembval = 0;                  \
+        _var.smallstr = 0;                   \
         _var.val_ptr = _ptr;                 \
     } while (0)
 
@@ -1552,6 +1557,12 @@ typedef struct client {
     clientReqResInfo reqres;
 #endif
     struct clientReplyBlockingState reply_blocking_state;
+    /* Bulk string references whose bytes are not yet in net_output_bytes_curr_cmd, see addReplyBulk(). */
+    struct {
+        char *ref;                /* First such reference, or NULL if there are none. */
+        listNode *node;           /* Reply list node holding 'ref', or NULL if it is in buf. */
+        unsigned long long bound; /* Upper bound on their reply bytes. */
+    } unresolved_reply;
 } client;
 
 /* Forward declaration */
@@ -3247,6 +3258,7 @@ void addReplyProto(client *c, const char *s, size_t len);
 void AddReplyFromClient(client *c, client *src);
 void commitDeferredReplyBuffer(client *c, int skip_if_blocked);
 void addReplyBulk(client *c, robj *obj);
+void resolveUnresolvedReplyBytes(client *c);
 void addReplyBulkCString(client *c, const char *s);
 void addReplyBulkCBuffer(client *c, const void *p, size_t len);
 void addWritePreparedReplyBulkCBuffer(writePreparedClient *c, const void *p, size_t len);
@@ -3504,6 +3516,7 @@ void trimStringObjectIfNeeded(robj *o, int trim_small_values);
 robj *objectSetKeyAndExpire(robj *o, const_sds key, long long expire);
 robj *objectSetExpire(robj *o, long long expire);
 void objectSetVal(robj *o, void *val);
+void objectUpdateSmallStr(robj *o);
 void objectUnembedVal(robj *o);
 void *objectGetVal(const robj *o);
 sds objectGetKey(const robj *o);

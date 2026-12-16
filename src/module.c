@@ -3187,6 +3187,7 @@ int VM_StringAppendBuffer(ValkeyModuleCtx *ctx, ValkeyModuleString *str, const c
     str = moduleAssertUnsharedString(str);
     if (str == NULL) return VALKEYMODULE_ERR;
     objectSetVal(str, sdscatlen(objectGetVal(str), buf, len));
+    objectUpdateSmallStr(str);
     return VALKEYMODULE_OK;
 }
 
@@ -4748,7 +4749,7 @@ int VM_StringTruncate(ValkeyModuleKey *key, size_t newlen) {
 
     if (key->value == NULL) {
         /* Empty key: create it with the new size. */
-        robj *o = createObject(OBJ_STRING, sdsnewlen(NULL, newlen));
+        robj *o = createRawStringObject(NULL, newlen);
         setKey(key->ctx->client, key->db, key->key, &o, SETKEY_NO_SIGNAL | SETKEY_DOESNT_EXIST);
         key->value = o;
     } else {
@@ -4757,6 +4758,7 @@ int VM_StringTruncate(ValkeyModuleKey *key, size_t newlen) {
         size_t curlen = sdslen(objectGetVal(key->value));
         if (newlen > curlen) {
             objectSetVal(key->value, sdsgrowzero(objectGetVal(key->value), newlen));
+            objectUpdateSmallStr(key->value);
         } else if (newlen < curlen) {
             sdssubstr(objectGetVal(key->value), 0, newlen);
             /* If the string is too wasteful, reallocate it. */

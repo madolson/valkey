@@ -425,6 +425,9 @@ client *createClient(connection *conn) {
     c->net_input_bytes_curr_cmd = 0;
     c->net_output_bytes = 0;
     c->net_output_bytes_curr_cmd = 0;
+    c->unresolved_reply.ref = NULL;
+    c->unresolved_reply.node = NULL;
+    c->unresolved_reply.bound = 0;
     c->io_tracked_reply_len = 0;
     c->commands_processed = 0;
     c->io_last_reply_block = NULL;
@@ -1586,6 +1589,68 @@ static int tryAvoidBulkStrCopyToReply(client *c, robj *obj) {
     return C_OK;
 }
 
+/* RESP encodes bulk strings as $<length>\r\n<data>\r\n */
+static size_t bulkStrReplyLen(size_t str_len) {
+    return digits10(str_len) + 3 + str_len + 2;
+}
+
+/* Upper bound on bulkStrReplyLen() of a string with the smallstr hint. */
+#define SMALLSTR_REPLY_BOUND (OBJ_SMALLSTR_LIMIT + 32)
+
+/* Adds the reply bytes of the bulk string references from 'from' (NULL for the
+ * whole buffer) to the end of an encoded buffer. */
+static unsigned long long bulkStrRefsReplyLen(char *buf, size_t bufpos, char *from) {
+    unsigned long long total = 0;
+    char *ptr = buf;
+    while (ptr < buf + bufpos) {
+        payloadHeader *header = (payloadHeader *)ptr;
+        ptr += sizeof(payloadHeader);
+        char *end = ptr + header->payload_len;
+        if (header->payload_type == BULK_STR_REF && (!from || from < end)) {
+            if (from && from > ptr) ptr = from;
+            from = NULL;
+            for (bulkStrRef *str_ref = (bulkStrRef *)ptr; (char *)str_ref < end; str_ref++) {
+                total += bulkStrReplyLen(sdslen(str_ref->str));
+            }
+        }
+        ptr = end;
+    }
+    return total;
+}
+
+/* Adds the exact bytes of the references addReplyBulk() only bounded to net_output_bytes_curr_cmd.
+ * They are all still in the reply: the client is not written to while it executes a command,
+ * and a command that blocks resolves them before it can be. */
+void resolveUnresolvedReplyBytes(client *c) {
+    if (!c->unresolved_reply.ref) return;
+    listNode *ln = c->unresolved_reply.node;
+    char *from = c->unresolved_reply.ref;
+    unsigned long long total;
+    if (ln) {
+        clientReplyBlock *block = listNodeValue(ln);
+        total = bulkStrRefsReplyLen(block->buf, block->used, from);
+        ln = listNextNode(ln);
+    } else {
+        total = bulkStrRefsReplyLen(c->buf, c->bufpos, from);
+        ln = listFirst(c->reply);
+    }
+    for (; ln; ln = listNextNode(ln)) {
+        clientReplyBlock *block = listNodeValue(ln);
+        if (block && block->flag.buf_encoded) total += bulkStrRefsReplyLen(block->buf, block->used, NULL);
+    }
+    c->net_output_bytes_curr_cmd += total;
+    c->unresolved_reply.ref = NULL;
+    c->unresolved_reply.node = NULL;
+    c->unresolved_reply.bound = 0;
+}
+
+/* Called after adding a reference to obj that must not be counted by a later resolve. The resolve
+ * counts every reference after the first unresolved one, including the one just added. */
+static void resolveBeforeLastBulkStrRef(client *c, robj *obj) {
+    resolveUnresolvedReplyBytes(c);
+    if (!c->flag.close_after_reply) c->net_output_bytes_curr_cmd -= bulkStrReplyLen(sdslen(objectGetVal(obj)));
+}
+
 /* Add an Object as a bulk reply */
 void addReplyBulk(client *c, robj *obj) {
     if (tryAvoidBulkStrCopyToReply(c, obj) == C_OK) {
@@ -1593,12 +1658,30 @@ void addReplyBulk(client *c, robj *obj) {
          * We determine per-reply if tracking is enabled by checking the config in the main thread. */
         if (server.commandlog[COMMANDLOG_TYPE_LARGE_REPLY].threshold != -1) {
             serverAssert(obj->encoding == OBJ_ENCODING_RAW);
-            size_t str_len = sdslen(objectGetVal(obj));
-            uint32_t num_len = digits10(str_len);
-            /* RESP encodes bulk strings as $<length>\r\n<data>\r\n */
-            c->net_output_bytes_curr_cmd += (num_len + 3); /* $<length>\r\n */
-            c->net_output_bytes_curr_cmd += str_len;       /* <data> */
-            c->net_output_bytes_curr_cmd += 2;             /* \r\n */
+            /* While the client runs a command only the large reply check reads the count, and it only
+             * needs to know the reply cannot reach the threshold. So a small string adds a bound and
+             * leaves its sds untouched. Slot stats need exact bytes per command, so they still read it. */
+            if (c == server.executing_client && !c->flag.close_after_reply &&
+                !(server.cluster_slot_stats_enabled && clusterSlotStatsEnabled(c->slot))) {
+                if (!c->unresolved_reply.ref) {
+                    /* The reference just added is the last thing in the reply. */
+                    if (listLength(c->reply)) {
+                        clientReplyBlock *tail = listNodeValue(listLast(c->reply));
+                        c->unresolved_reply.node = listLast(c->reply);
+                        c->unresolved_reply.ref = tail->buf + tail->used - sizeof(bulkStrRef);
+                    } else {
+                        c->unresolved_reply.node = NULL;
+                        c->unresolved_reply.ref = c->buf + c->bufpos - sizeof(bulkStrRef);
+                    }
+                }
+                c->unresolved_reply.bound +=
+                    obj->smallstr ? SMALLSTR_REPLY_BOUND : bulkStrReplyLen(sdslen(objectGetVal(obj)));
+                return;
+            }
+            if (c->unresolved_reply.ref) resolveBeforeLastBulkStrRef(c, obj);
+            c->net_output_bytes_curr_cmd += bulkStrReplyLen(sdslen(objectGetVal(obj)));
+        } else if (c->unresolved_reply.ref) {
+            resolveBeforeLastBulkStrRef(c, obj);
         }
         return;
     }
@@ -3974,6 +4057,9 @@ void resetClient(client *c) {
     c->flag.keyspace_notified = 0;
     c->flag.throttle_checked = 0;
     c->net_output_bytes_curr_cmd = 0;
+    c->unresolved_reply.ref = NULL;
+    c->unresolved_reply.node = NULL;
+    c->unresolved_reply.bound = 0;
 
     /* Make sure the duration has been recorded to some command. */
     serverAssert(c->duration == 0);
@@ -4145,6 +4231,7 @@ void parseInlineBuffer(client *c) {
         /* Strings returned from sdssplitargs() may have unused capacity that we can trim. */
         argv[j] = sdsRemoveFreeSpace(argv[j], 1);
         c->argv[c->argc] = createObject(OBJ_STRING, argv[j]);
+        objectUpdateSmallStr(c->argv[c->argc]);
         c->argc++;
         c->argv_len_sum += sdslen(argv[j]);
     }

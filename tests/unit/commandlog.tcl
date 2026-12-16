@@ -465,6 +465,164 @@ start_server {tags {"commandlog"} overrides {commandlog-execution-slower-than 10
         r del testkey
     }
 
+    proc bulk_reply_len {n} {
+        expr {$n + [string length $n] + 5}
+    }
+
+    # With copy avoidance on for every string, a small value only adds an upper bound to the
+    # reply size. These fail if a value that outgrew the bound is still treated as small.
+    test {COMMANDLOG large-reply - copy avoidance logs strings grown in place} {
+        test_config_set r min-io-threads-avoid-copy-reply 1
+        test_config_set r commandlog-reply-larger-than 30000
+        test_defer {r del growkey}
+        set small [string repeat A 200]
+        foreach {grow len} {
+            {r append growkey [string repeat B 40000]} 40200
+            {r setrange growkey 39999 B} 40000
+            {r setbit growkey 319999 1} 40000
+            {r bitfield growkey set u8 319992 255} 40000
+            {r set growkey [string repeat B 40000]} 40000
+        } {
+            r set growkey $small
+            assert_encoding raw growkey
+            r commandlog reset large-reply
+            r get growkey
+            assert_equal [r commandlog len large-reply] 0
+
+            eval $grow
+            r commandlog reset large-reply
+            r get growkey
+            set e [lindex [r commandlog get -1 large-reply] 0]
+            assert_equal [lindex $e 3] {get growkey}
+            assert_equal [lindex $e 2] [bulk_reply_len $len]
+        }
+    }
+
+    test {COMMANDLOG large-reply - copy avoidance logs restored strings} {
+        test_config_set r min-io-threads-avoid-copy-reply 1
+        test_config_set r commandlog-reply-larger-than 30000
+        test_defer {r del restorekey}
+        # The first value compresses with LZF, the second does not.
+        foreach value [list [string repeat A 40000] [randstring 40000 40000 alpha]] {
+            r set restorekey $value
+            set dump [r dump restorekey]
+            r del restorekey
+            r restore restorekey 0 $dump
+            r commandlog reset large-reply
+            r get restorekey
+            set e [lindex [r commandlog get -1 large-reply] 0]
+            assert_equal [lindex $e 3] {get restorekey}
+            assert_equal [lindex $e 2] [bulk_reply_len 40000]
+        }
+    }
+
+    test {COMMANDLOG large-reply - copy avoidance with many small values in one reply} {
+        test_config_set r min-io-threads-avoid-copy-reply 1
+        test_config_set r commandlog-reply-larger-than 100000
+        set keys {}
+        for {set j 0} {$j < 7} {incr j} {
+            lappend keys mgetkey{t}$j
+        }
+        test_defer [list r del {*}$keys]
+
+        # The bounds of 7 small values cross the threshold, the exact reply does not.
+        foreach k $keys {
+            r set $k [string repeat A 100]
+        }
+        r commandlog reset large-reply
+        r mget {*}$keys
+        assert_equal [r commandlog len large-reply] 0
+
+        # Every value is below the hint limit, the exact reply crosses the threshold.
+        foreach k $keys {
+            r set $k [string repeat A 15000]
+        }
+        r commandlog reset large-reply
+        r mget {*}$keys
+        set e [lindex [r commandlog get -1 large-reply] 0]
+        assert_equal [lindex $e 3] [concat mget $keys]
+        assert_equal [lindex $e 2] [expr {4 + 7 * [bulk_reply_len 15000]}]
+    }
+
+    test {COMMANDLOG large-reply - copy avoidance in MULTI/EXEC and scripts} {
+        test_config_set r min-io-threads-avoid-copy-reply 1
+        test_config_set r commandlog-reply-larger-than 30000
+        test_defer {r del a{t} b{t} c{t} d{t}}
+        foreach k {a{t} b{t} c{t} d{t}} {
+            r set $k [string repeat A 10000]
+        }
+        set one [bulk_reply_len 10000]
+
+        # Inner commands are logged with the bytes of the transaction so far.
+        r commandlog reset large-reply
+        r multi
+        foreach k {a{t} b{t} c{t} d{t}} {
+            r get $k
+        }
+        r exec
+        set entries [r commandlog get -1 large-reply]
+        assert_equal [llength $entries] 3
+        assert_equal [lrange [lindex $entries 0] 2 3] [list [expr {4 + 4 * $one}] exec]
+        assert_equal [lrange [lindex $entries 1] 2 3] [list [expr {4 + 4 * $one}] {get d{t}}]
+        assert_equal [lrange [lindex $entries 2] 2 3] [list [expr {4 + 3 * $one}] {get c{t}}]
+
+        r commandlog reset large-reply
+        r eval {return {redis.call('get', KEYS[1]), redis.call('get', KEYS[2]),
+                        redis.call('get', KEYS[3]), redis.call('get', KEYS[4])}} 4 a{t} b{t} c{t} d{t}
+        set e [lindex [r commandlog get -1 large-reply] 0]
+        assert_equal [lindex $e 2] [expr {4 + 4 * $one}]
+        assert_match {eval *} [lindex $e 3]
+    }
+
+    test {COMMANDLOG large-reply - copy avoidance when tracking is toggled inside MULTI/EXEC} {
+        test_config_set r min-io-threads-avoid-copy-reply 1
+        test_config_set r commandlog-reply-larger-than 30000
+        test_defer {r del a{t} b{t} c{t} d{t}}
+        foreach k {a{t} b{t} c{t} d{t}} {
+            r set $k [string repeat A 10000]
+        }
+        set one [bulk_reply_len 10000]
+
+        # The reply to GET b{t} is not counted.
+        r commandlog reset large-reply
+        r multi
+        r get a{t}
+        r config set commandlog-reply-larger-than -1
+        r get b{t}
+        r config set commandlog-reply-larger-than 30000
+        r get c{t}
+        r get d{t}
+        r get a{t}
+        r exec
+        set entries [r commandlog get -1 large-reply]
+        assert_equal [llength $entries] 3
+        assert_equal [lrange [lindex $entries 0] 2 3] [list [expr {4 + 4 * $one + 10}] exec]
+        assert_equal [lrange [lindex $entries 1] 2 3] [list [expr {4 + 4 * $one + 10}] {get a{t}}]
+        assert_equal [lrange [lindex $entries 2] 2 3] [list [expr {4 + 3 * $one + 10}] {get d{t}}]
+    }
+
+    test {COMMANDLOG large-reply - copy avoidance with pushed messages} {
+        test_config_set r min-io-threads-avoid-copy-reply 1
+        test_config_set r commandlog-reply-larger-than 30000
+        set rd [valkey_deferring_client]
+        test_defer [list $rd close]
+        $rd subscribe ch
+        $rd read
+        r commandlog reset large-reply
+        set msg [string repeat M 10000]
+        for {set j 0} {$j < 4} {incr j} {
+            r publish ch $msg
+            $rd read
+        }
+        assert_equal [r commandlog len large-reply] 0
+
+        # Messages pushed to a client count toward its next command.
+        $rd ping
+        $rd read
+        set e [lindex [r commandlog get -1 large-reply] 0]
+        assert_equal [lrange $e 2 3] [list [expr {4 * (25 + [bulk_reply_len 10000]) + 20}] ping]
+    }
+
     test {COMMANDLOG - memory config with set / get / rewrite} {
         r config set commandlog-request-larger-than 10mb
         r config set commandlog-reply-larger-than 10mb

@@ -642,13 +642,14 @@ robj *lookupStringForBitCommand(client *c, uint64_t maxbit, int *dirty) {
     if (dirty) *dirty = 0;
 
     if (o == NULL) {
-        o = createObject(OBJ_STRING, sdsnewlen(NULL, byte + 1));
+        o = createRawStringObject(NULL, byte + 1);
         dbAdd(c->db, c->argv[1], &o);
         if (dirty) *dirty = 1;
     } else {
         o = dbUnshareStringValue(c->db, c->argv[1], o);
         size_t oldlen = sdslen(objectGetVal(o));
         objectSetVal(o, sdsgrowzero(objectGetVal(o), byte + 1));
+        objectUpdateSmallStr(o);
         if (dirty && oldlen != sdslen(objectGetVal(o))) *dirty = 1;
     }
     return o;

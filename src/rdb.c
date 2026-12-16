@@ -522,7 +522,9 @@ void *rdbLoadLzfStringObject(rio *rdb, int flags, size_t *lenptr) {
     if (plain || sds) {
         return val;
     } else {
-        return createObject(OBJ_STRING, val);
+        robj *o = createObject(OBJ_STRING, val);
+        objectUpdateSmallStr(o);
+        return o;
     }
 err:
     zfree(c);

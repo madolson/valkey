@@ -230,6 +230,8 @@ void clusterSlotStatsAddNetworkBytesOutForSlot(int slot, unsigned long long net_
 
 /* Accumulates egress bytes upon sending RESP responses back to user clients. */
 void clusterSlotStatsAddNetworkBytesOutForUserClient(client *c) {
+    if (!clusterSlotStatsEnabled(c->slot)) return;
+    resolveUnresolvedReplyBytes(c);
     clusterSlotStatsAddNetworkBytesOutForSlot(c->slot, c->net_output_bytes_curr_cmd);
 }
 
@@ -270,6 +272,7 @@ void clusterSlotStatsAddNetworkBytesOutForShardedPubSubInternalPropagation(clien
     if (!clusterSlotStatsEnabled(slot)) return;
 
     serverAssert(slot >= 0 && slot < CLUSTER_SLOTS);
+    resolveUnresolvedReplyBytes(c);
     server.cluster->slot_stats[slot].network_bytes_out += c->net_output_bytes_curr_cmd;
 
     /* For sharded pubsub, the client's network bytes metrics must be reset here,
