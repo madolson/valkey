@@ -50,6 +50,13 @@ start_server {tags {"aof external:skip"} overrides {appendonly yes appendfsync a
         $subscriber read
         $subscriber subscribe ch
         $subscriber read
+        set tracker [valkey_deferring_client]
+        $tracker hello 3
+        $tracker read
+        $tracker client tracking on
+        $tracker read
+        $tracker get k1
+        assert_equal old [$tracker read]
         r debug aof-flush-sleep 2000000
         test_defer {r debug aof-flush-sleep 0}
         set writer [valkey_deferring_client]
@@ -59,6 +66,7 @@ start_server {tags {"aof external:skip"} overrides {appendonly yes appendfsync a
         set dbsize [valkey_deferring_client]
         set keys [valkey_deferring_client]
         set multi [valkey_deferring_client]
+        set memory [valkey_deferring_client]
         send_in_one_event_loop_iteration {
             $writer set k1 new
             $writer publish ch msg
@@ -81,10 +89,14 @@ start_server {tags {"aof external:skip"} overrides {appendonly yes appendfsync a
             $multi flush
             $subscriber get k2
             $subscriber flush
+            $memory memory usage k1
+            $memory flush
+            $tracker get k2
+            $tracker flush
         }
         assert_equal clean [$clean read]
         assert_equal $size [file size $aof]
-        foreach rd [list $writer $later_dirty $earlier_write $dbsize $keys $multi $subscriber] {
+        foreach rd [list $writer $later_dirty $earlier_write $dbsize $keys $multi $subscriber $memory $tracker] {
             assert_no_reply_yet $rd
         }
         # MONITOR output from earlier iterations may arrive, this iteration's may not.
@@ -100,7 +112,9 @@ start_server {tags {"aof external:skip"} overrides {appendonly yes appendfsync a
         assert_equal k2 [$keys read]
         assert_equal {OK QUEUED clean} [list [$multi read] [$multi read] [$multi read]]
         assert_equal {{message ch msg} clean} [list [$subscriber read] [$subscriber read]]
-        foreach rd [list $writer $clean $later_dirty $earlier_write $dbsize $keys $multi $subscriber $monitor] {
+        assert_morethan [$memory read] 0
+        assert_equal {{invalidate k1} clean} [list [$tracker read] [$tracker read]]
+        foreach rd [list $writer $clean $later_dirty $earlier_write $dbsize $keys $multi $subscriber $memory $tracker $monitor] {
             $rd close
         }
         r debug aof-flush-sleep 0
