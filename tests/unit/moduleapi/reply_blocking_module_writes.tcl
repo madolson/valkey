@@ -199,3 +199,123 @@ start_server {tags {"modules durability external:skip"} overrides {appendonly ye
         $rd close
     }
 }
+
+source tests/support/aofmanifest.tcl
+
+# With appendfsync always and no offload, a read-only module command that only
+# reads keys not changed since the last fsync replies before the fsync.
+start_server {tags {"modules external:skip"} overrides {appendonly yes appendfsync always bio-aof-offload-enabled no}} {
+    r module load $rbwmodule
+
+    test "Read-only module command reading an unchanged key replies before the AOF fsync" {
+        r set rbw:k1 old
+        r set rbw:k2 clean
+        set aof [get_last_incr_aof_path r]
+        set size [file size $aof]
+        r debug aof-flush-sleep 2000000
+        test_defer {r debug aof-flush-sleep 0}
+        set writer [valkey_deferring_client]
+        set clean [valkey_deferring_client]
+        set dirty [valkey_deferring_client]
+        send_in_one_event_loop_iteration {
+            $writer set rbw:k1 new
+            $writer flush
+            $clean rbw.keyget rbw:k2
+            $clean flush
+            $dirty rbw.keyget rbw:k1
+            $dirty flush
+        }
+        assert_equal clean [$clean read]
+        assert_equal $size [file size $aof]
+        assert_no_reply_yet $writer
+        assert_no_reply_yet $dirty
+        assert_equal OK [$writer read]
+        assert_equal new [$dirty read]
+        foreach rd [list $writer $clean $dirty] { $rd close }
+    }
+}
+
+# keyspace.get_dels reads no key, it returns a counter the module's DEL
+# notification callback updates, so it may reveal an unsynced DEL.
+start_server {tags {"modules external:skip"} overrides {appendonly yes appendfsync always bio-aof-offload-enabled no}} {
+    r module load [file normalize tests/modules/keyspace_events.so]
+
+    test "Read-only module command waits for the AOF fsync after its module ran a notification callback" {
+        r set count_dels_x 1
+        r set plainkey v
+        assert_equal 0 [r keyspace.get_dels]
+        set aof [get_last_incr_aof_path r]
+        set size [file size $aof]
+        r debug aof-flush-sleep 2000000
+        test_defer {r debug aof-flush-sleep 0}
+        set writer [valkey_deferring_client]
+        set clean [valkey_deferring_client]
+        set reader [valkey_deferring_client]
+        send_in_one_event_loop_iteration {
+            $writer del count_dels_x
+            $writer flush
+            $clean get plainkey
+            $clean flush
+            $reader keyspace.get_dels
+            $reader flush
+        }
+        assert_equal v [$clean read]
+        assert_equal $size [file size $aof]
+        assert_no_reply_yet $writer
+        assert_no_reply_yet $reader
+        assert_equal 1 [$writer read]
+        assert_equal 1 [$reader read]
+        r debug aof-flush-sleep 0
+        foreach rd [list $writer $clean $reader] { $rd close }
+    }
+}
+
+# In one iteration a module write command changes rbw:a while other clients
+# read the unchanged rbw:b and the changed rbw:a with a read-only command of the
+# same module. Returns whether the read of rbw:b replied before the fsync.
+proc rbw_read_during_module_write {} {
+    r set rbw:a old
+    r set rbw:b clean
+    set aof [get_last_incr_aof_path r]
+    set size [file size $aof]
+    r debug aof-flush-sleep 2000000
+    set writer [valkey_deferring_client]
+    set clean [valkey_deferring_client]
+    set dirty [valkey_deferring_client]
+    send_in_one_event_loop_iteration {
+        $writer rbw.keyset rbw:a new
+        $writer flush
+        $clean rbw.keyget rbw:b
+        $clean flush
+        $dirty rbw.keyget rbw:a
+        $dirty flush
+    }
+    assert_equal clean [$clean read]
+    set early [expr {[file size $aof] == $size}]
+    # Only while the server is still before the AOF write does this show the
+    # read of the changed key is held.
+    if {$early} { assert_no_reply_yet $dirty }
+    assert_equal OK [$writer read]
+    assert_equal new [$dirty read]
+    r debug aof-flush-sleep 0
+    foreach rd [list $writer $clean $dirty] { $rd close }
+    return $early
+}
+
+start_server {tags {"modules external:skip"} overrides {appendonly yes appendfsync always bio-aof-offload-enabled no}} {
+    r module load $rbwmodule replies-from-keyspace
+
+    test "A module with REPLIES_FROM_KEYSPACE replies to a read of an unchanged key while its write command runs" {
+        test_defer {r debug aof-flush-sleep 0}
+        assert_equal 1 [rbw_read_during_module_write]
+    }
+}
+
+start_server {tags {"modules external:skip"} overrides {appendonly yes appendfsync always bio-aof-offload-enabled no}} {
+    r module load $rbwmodule
+
+    test "Without REPLIES_FROM_KEYSPACE a module's reads wait for the fsync while its write command runs" {
+        test_defer {r debug aof-flush-sleep 0}
+        assert_equal 0 [rbw_read_during_module_write]
+    }
+}

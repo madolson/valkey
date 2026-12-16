@@ -1512,6 +1512,7 @@ typedef struct client {
     unsigned long long net_output_bytes;          /* Total network output bytes sent to this client. */
     unsigned long long commands_processed;        /* Total count of commands this client executed. */
     unsigned long long net_output_bytes_curr_cmd; /* Total network output bytes sent to this client, by the current command. */
+    unsigned long long early_reply_unsafe_epoch;  /* Output added in this epoch must wait for the AOF fsync. */
     _Atomic(size_t) io_tracked_reply_len;         /* Total size of BULK_STR_REF replies tracked by I/O threads. */
     size_t buf_peak;                              /* Peak used size of buffer in last 5 sec interval. */
     int nwritten;                                 /* Number of bytes of the last write. */
@@ -2203,6 +2204,9 @@ struct valkeyServer {
     off_t aof_last_incr_fsync_offset;          /* AOF offset which is already requested to be synced to disk.
                                                 * Compare with the aof_last_incr_size. */
     int aof_flush_sleep;                       /* Micros to sleep before flush. (used by tests) */
+    hashtable **aof_unsynced_keys;             /* Per db, keys changed since the AOF was last fsynced. */
+    bool aof_unsynced_all;                     /* A change aof_unsynced_keys does not describe. */
+    unsigned long long early_reply_epoch;      /* Advances when the AOF is fully fsynced. */
     int aof_rewrite_scheduled;                 /* Rewrite once BGSAVE terminates. */
     sds aof_buf;                               /* AOF buffer, written before entering the event loop */
     int aof_fd;                                /* File descriptor of currently selected AOF file */
@@ -3318,6 +3322,7 @@ void whileBlockedCron(void);
 void blockingOperationStarts(void);
 void blockingOperationEnds(void);
 int handleClientsWithPendingWrites(void);
+void handleClientsWithEarlyReplies(void);
 void adjustThreadedIOIfNeeded(void);
 int clientHasPendingReplies(client *c);
 int clientHasUnsentOutput(client *c);
@@ -3636,6 +3641,16 @@ int aofDelHistoryFiles(void);
 int aofRewriteLimited(void);
 int rewriteSlotToAppendOnlyFileRio(rio *aof, int db_num, int hashslot, size_t *key_count);
 int aofIOFlushInProgress(void);
+bool earlyReplyActive(void);
+void earlyReplyMarkUnsafe(client *c);
+void aofUnsyncedKey(int dbid, sds key);
+void aofUnsyncedAll(void);
+void earlyReplyKeyRead(int dbid, sds key);
+void earlyReplyAfterCommand(client *c);
+void earlyReplyAfterFlush(void);
+void earlyReplyMarkModuleUnsafe(struct ValkeyModule *module);
+bool earlyReplyModuleUnsafe(struct serverCommand *cmd);
+void earlyReplyModuleCommandWrote(struct serverCommand *cmd);
 long long aofOffloadFlushInFlightMs(void);
 void aofSyncNextFlush(void);
 void aofOffloadFlushCheckStuck(void);

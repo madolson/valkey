@@ -4,6 +4,8 @@
 
 #include "valkeymodule.h"
 
+#include <strings.h>
+
 /* RBW.CALLSET key value: SET through VM_Call. */
 static int rbw_callset(ValkeyModuleCtx *ctx, ValkeyModuleString **argv,
                        int argc) {
@@ -86,11 +88,13 @@ static int rbw_keyget(ValkeyModuleCtx *ctx, ValkeyModuleString **argv,
 
 int ValkeyModule_OnLoad(ValkeyModuleCtx *ctx, ValkeyModuleString **argv,
                         int argc) {
-  VALKEYMODULE_NOT_USED(argv);
-  VALKEYMODULE_NOT_USED(argc);
   if (ValkeyModule_Init(ctx, "rbw", 1, VALKEYMODULE_APIVER_1) ==
       VALKEYMODULE_ERR)
     return VALKEYMODULE_ERR;
+  if (argc == 1 && !strcasecmp(ValkeyModule_StringPtrLen(argv[0], NULL),
+                               "replies-from-keyspace"))
+    ValkeyModule_SetModuleOptions(ctx,
+                                  VALKEYMODULE_OPTIONS_REPLIES_FROM_KEYSPACE);
   /* firstkey/lastkey/step are 0: these commands declare no keys. */
   if (ValkeyModule_CreateCommand(ctx, "rbw.callset", rbw_callset, "write", 0, 0,
                                  0) == VALKEYMODULE_ERR)
