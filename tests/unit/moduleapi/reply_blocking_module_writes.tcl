@@ -234,3 +234,38 @@ start_server {tags {"modules external:skip"} overrides {appendonly yes appendfsy
         foreach rd [list $writer $clean $dirty] { $rd close }
     }
 }
+
+# keyspace.get_dels reads no key, it returns a counter the module's DEL
+# notification callback updates, so it may reveal an unsynced DEL.
+start_server {tags {"modules external:skip"} overrides {appendonly yes appendfsync always bio-aof-offload-enabled no}} {
+    r module load [file normalize tests/modules/keyspace_events.so]
+
+    test "Read-only module command waits for the AOF fsync after its module ran a notification callback" {
+        r set count_dels_x 1
+        r set plainkey v
+        assert_equal 0 [r keyspace.get_dels]
+        set aof [get_last_incr_aof_path r]
+        set size [file size $aof]
+        r debug aof-flush-sleep 2000000
+        test_defer {r debug aof-flush-sleep 0}
+        set writer [valkey_deferring_client]
+        set clean [valkey_deferring_client]
+        set reader [valkey_deferring_client]
+        send_in_one_event_loop_iteration {
+            $writer del count_dels_x
+            $writer flush
+            $clean get plainkey
+            $clean flush
+            $reader keyspace.get_dels
+            $reader flush
+        }
+        assert_equal v [$clean read]
+        assert_equal $size [file size $aof]
+        assert_no_reply_yet $writer
+        assert_no_reply_yet $reader
+        assert_equal 1 [$writer read]
+        assert_equal 1 [$reader read]
+        r debug aof-flush-sleep 0
+        foreach rd [list $writer $clean $reader] { $rd close }
+    }
+}

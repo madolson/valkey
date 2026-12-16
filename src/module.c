@@ -1045,6 +1045,12 @@ void moduleCreateContext(ValkeyModuleCtx *out_ctx, ValkeyModule *module, int ctx
     out_ctx->getapifuncptr = (void *)(unsigned long)&VM_GetApi;
     out_ctx->module = module;
     out_ctx->flags = ctx_flags;
+    /* Module code running outside its commands, e.g. a keyspace notification
+     * callback, may derive module state from writes that are not fsynced. */
+    if (module && !(ctx_flags & (VALKEYMODULE_CTX_COMMAND | VALKEYMODULE_CTX_KEYS_POS_REQUEST |
+                                 VALKEYMODULE_CTX_CHANNELS_POS_REQUEST))) {
+        earlyReplyMarkModuleUnsafe(module);
+    }
     if (ctx_flags & VALKEYMODULE_CTX_TEMP_CLIENT)
         out_ctx->client = moduleAllocTempClient();
     else if (ctx_flags & VALKEYMODULE_CTX_NEW_CLIENT) {
@@ -2489,6 +2495,7 @@ void VM_SetModuleAttribs(ValkeyModuleCtx *ctx, const char *name, int ver, int ap
 
     if (ctx->module != NULL) return;
     module = zmalloc(sizeof(*module));
+    module->early_reply_unsafe_epoch = 0;
     module->name = sdsnew(name);
     module->ver = ver;
     module->apiver = apiver;
@@ -3818,6 +3825,8 @@ int VM_ReplyWithLongDouble(ValkeyModuleCtx *ctx, long double ld) {
  * paused for replica traffic (e.g. during CLIENT PAUSE WRITE or CLUSTER
  * FAILOVER). */
 int VM_Replicate(ValkeyModuleCtx *ctx, const char *cmdname, const char *fmt, ...) {
+    earlyReplyMarkModuleUnsafe(ctx->module);
+    earlyReplyMarkUnsafe(server.current_client);
     struct serverCommand *cmd = NULL;
     robj **argv = NULL;
     int argc = 0, flags = 0, j;
@@ -3884,6 +3893,8 @@ int VM_Replicate(ValkeyModuleCtx *ctx, const char *cmdname, const char *fmt, ...
  * replica traffic (e.g. during CLIENT PAUSE WRITE or CLUSTER FAILOVER),
  * otherwise VALKEYMODULE_OK is returned. */
 int VM_ReplicateVerbatim(ValkeyModuleCtx *ctx) {
+    earlyReplyMarkModuleUnsafe(ctx->module);
+    earlyReplyMarkUnsafe(server.current_client);
     /* Reject replication when the server is paused for replica traffic. */
     if (isPausedActions(PAUSE_ACTION_REPLICA)) return VALKEYMODULE_ERR;
 
@@ -4619,6 +4630,19 @@ void VM_ResetDataset(int restart_aof, int async) {
     if (restart_aof && server.aof_state != AOF_OFF) stopAppendOnly();
     flushAllDataAndResetRDB((async ? EMPTYDB_ASYNC : EMPTYDB_NO_FLAGS) | EMPTYDB_NOFUNCTIONS);
     if (server.aof_enabled && restart_aof) restartAOFAfterSYNC();
+}
+
+void earlyReplyMarkModuleUnsafe(ValkeyModule *module) {
+    if (module) module->early_reply_unsafe_epoch = server.early_reply_epoch;
+}
+
+void earlyReplyModuleCommandWrote(struct serverCommand *cmd) {
+    if (cmd->module_cmd) earlyReplyMarkModuleUnsafe(cmd->module_cmd->module);
+}
+
+/* True when the module of a module command may hold unsynced state. */
+bool earlyReplyModuleUnsafe(struct serverCommand *cmd) {
+    return cmd->module_cmd && cmd->module_cmd->module->early_reply_unsafe_epoch == server.early_reply_epoch;
 }
 
 /* Returns the number of keys in the current db. */

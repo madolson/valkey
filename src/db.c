@@ -341,7 +341,8 @@ int dbAddRDBLoad(serverDb *db, sds key, robj **valref) {
  *
  * The program is aborted if the key was not already present. */
 static void dbSetValue(serverDb *db, robj *key, robj **valref, int overwrite, void **oldref) {
-    /* Without overwrite the value only changes representation, e.g. in dbUnshareStringValue(). */
+    /* Without overwrite, callers that change the value signal the key, and
+     * dbUnshareStringValue() only changes its representation. */
     if (overwrite) aofUnsyncedKey(db->id, objectGetVal(key));
     robj *val = *valref;
     if (oldref == NULL) {

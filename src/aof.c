@@ -1735,9 +1735,12 @@ static bool earlyReplySafeCommand(struct serverCommand *cmd) {
 /* Called from call() for every command, also the ones a module runs with
  * VM_Call(), which count against the client whose command runs them. */
 void earlyReplyAfterCommand(client *c) {
+    bool safe = earlyReplySafeCommand(c->cmd);
+    /* A module command that is not a plain read may change module state. */
+    if (!safe) earlyReplyModuleCommandWrote(c->cmd);
     client *owner = server.current_client;
     if (owner == NULL || owner->early_reply_unsafe_epoch == server.early_reply_epoch) return;
-    if (!earlyReplySafeCommand(c->cmd) || server.aof_unsynced_all) {
+    if (!safe || earlyReplyModuleUnsafe(c->cmd) || server.aof_unsynced_all) {
         earlyReplyMarkUnsafe(owner);
         return;
     }
