@@ -3916,7 +3916,7 @@ int clusterProcessPingExtensions(clusterMsg *hdr, clusterLink *link) {
     char *ext_clientipv6 = NULL;
     int ext_clientport = 0;
     int ext_clienttlsport = 0;
-    char *ext_shardid = NULL;
+    const char *ext_shardid = NULL;
     unsigned int ext_replica_priority = 0;
     uint16_t extensions = ntohs(hdr->extensions);
     /* Loop through all the extensions and process them */
@@ -3969,19 +3969,7 @@ int clusterProcessPingExtensions(clusterMsg *hdr, clusterLink *link) {
                 clusterDoBeforeSleep(CLUSTER_TODO_UPDATE_STATE | CLUSTER_TODO_SAVE_CONFIG);
             }
         } else if (type == CLUSTERMSG_EXT_TYPE_SHARDID) {
-            clusterMsgPingExtShardId *shardid_ext = (clusterMsgPingExtShardId *)&(ext->ext[0].shard_id);
-            ext_shardid = shardid_ext->shard_id;
-            /* Validate the shard_id received from the network before applying it.
-             * A corrupted shard_id indicates either memory corruption or a bug on
-             * the sender side, so we drop the link to protect cluster state. */
-            if (ext_shardid && verifyClusterNodeId(ext_shardid, CLUSTER_NAMELEN) != C_OK) {
-                serverLog(LL_WARNING,
-                          "Received invalid shard_id from node %.40s (%s) via ping extension. "
-                          "Dropping the link to protect cluster state.",
-                          sender->name, humanNodename(sender));
-                freeClusterLink(link);
-                return 0;
-            }
+            /* Read and validated by getMessageAdvertisedShardId() below. */
         } else if (type == CLUSTERMSG_EXT_TYPE_AVAILABILITY_ZONE) {
             clusterMsgPingExtAvailabilityZone *availability_zone_ext =
                 (clusterMsgPingExtAvailabilityZone *)&(ext->ext[0].availability_zone);
@@ -3997,6 +3985,8 @@ int clusterProcessPingExtensions(clusterMsg *hdr, clusterLink *link) {
         /* We know this will be valid since we validated it ahead of time */
         ext = getNextPingExt(ext);
     }
+
+    if (!getMessageAdvertisedShardId(hdr, sender, link, &ext_shardid)) return 0;
 
     /* If the node did not send us a hostname extension, assume
      * they don't have an announced hostname. Otherwise, we'll
