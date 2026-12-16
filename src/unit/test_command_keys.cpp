@@ -11,6 +11,8 @@ extern "C" {
 #include "server.h"
 void createSharedObjects(void);
 }
+/* The asserts under test only exist in DEBUG_ASSERTIONS builds. */
+#ifdef DEBUG_ASSERTIONS
 extern hashtableType commandSetType;
 extern hashtableType originalCommandSetType;
 extern dictType keylistDictType;
@@ -170,3 +172,4 @@ TEST_F(CommandKeysTest, DeclaredKeysAcceptStackObjectKey) {
     decrRefCount(argv[0]);
     sdsfree(name);
 }
+#endif

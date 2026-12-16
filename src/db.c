@@ -55,7 +55,9 @@ static int keyIsExpiredWithDictIndex(serverDb *db, robj *key, int dict_index);
 static int objectIsExpired(robj *val);
 static void dbSetValue(serverDb *db, robj *key, robj **valref, int overwrite, void **oldref);
 static robj *dbFindWithDictIndex(serverDb *db, sds key, int dict_index);
+#ifdef DEBUG_ASSERTIONS
 static void debugAssertKeyDeclared(sds key);
+#endif
 
 
 /* Lookup a key for read or write operations, or return NULL if the key is not
@@ -251,7 +253,7 @@ int getKVStoreIndexForKey(sds key) {
 /* Same as getKVStoreIndexForKey(), but reuses the slot cached on the client rather than hashing the key.
  * Only valid for keys the currently executing command declared, since the cached slot is that command's. */
 int getKVStoreIndexUsingCachedSlot(sds key) {
-    if (server.command_keys_check) debugAssertKeyDeclared(key);
+    DEBUG_ASSERTION(if (server.command_keys_check) debugAssertKeyDeclared(key));
     return server.cluster_enabled ? getCachedKeySlot(key) : 0;
 }
 
@@ -2789,6 +2791,7 @@ void getKeysFreeResult(getKeysResult *result) {
     if (result && result->keys != result->keysbuf) zfree(result->keys);
 }
 
+#ifdef DEBUG_ASSERTIONS
 /* Returns true if a native command has keys that getKeysFromCommand() can't find. The key
  * specs need a search the legacy range can't express, so the command needs a getkeys_proc,
  * or cluster routing, slot migration and prefetch miss those keys. */
@@ -2846,7 +2849,8 @@ static bool keyExtractorsAgree(client *c, getKeysResult *routing) {
 void debugCommandKeysCheckBegin(client *c) {
     getKeysResult routing;
     initGetKeysResult(&routing);
-    bool exempt = c->cmd->flags & (CMD_MODULE | CMD_TOUCHES_ARBITRARY_KEYS);
+    /* DEBUG POPULATE, RELOAD and LOADAOF touch keys they don't declare. */
+    bool exempt = (c->cmd->flags & (CMD_MODULE | CMD_TOUCHES_ARBITRARY_KEYS)) || c->cmd->proc == debugCommand;
     if (!exempt) getKeysFromCommand(c->cmd, c->argv, c->argc, &routing);
     struct commandKeysCheck *check = zmalloc(sizeof(*check) + sizeof(robj *) * routing.numkeys);
     check->outer = server.command_keys_check;
@@ -2895,6 +2899,7 @@ static void debugAssertKeyDeclared(sds key) {
     for (int i = 0; !key_declared && i < check->numkeys; i++) key_declared = !sdscmp(objectGetVal(check->keys[i]), key);
     serverAssertWithInfo(server.executing_client, NULL, key_declared);
 }
+#endif
 
 /* Helper function to extract keys from following commands:
  * COMMAND [destkey] <num-keys> <key> [...] <key> [...] ... <options>
