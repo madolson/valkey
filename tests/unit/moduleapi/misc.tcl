@@ -232,6 +232,13 @@ start_server {overrides {save {900 1}} tags {"modules"}} {
     }
 
     foreach cmd {rm_call vm_call_argv} {
+        test "$cmd of a command whose key extractors disagree on an error" {
+            # With a bad numkeys, only the key specs find keys, and MSETEX replies with an error.
+            assert_error {*syntax error*} {r test.$cmd MSETEX 2 a{t} 1 b{t}}
+        }
+    }
+
+    foreach cmd {rm_call vm_call_argv} {
         test "publish to self inside $cmd" {
             r hello 3
             r subscribe foo

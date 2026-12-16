@@ -1987,6 +1987,8 @@ struct valkeyServer {
                                             * RDB transfer until their main channel establishes partial synchronization. */
     client *current_client;                /* The client that triggered the command execution (External or AOF). */
     client *executing_client;              /* The client executing the current command (possibly script or module). */
+    /* Declared keys of the native command call() is running, only when debug asserts are on. */
+    struct commandKeysCheck *command_keys_check;
 
 #ifdef LOG_REQ_RES
     char *req_res_logfile; /* Path of log file for logging all requests and their replies. If NULL, no logging will be
@@ -4202,6 +4204,10 @@ int doesCommandHaveKeys(struct serverCommand *cmd);
 int getChannelsFromCommand(struct serverCommand *cmd, robj **argv, int argc, getKeysResult *result);
 int doesCommandHaveChannelsWithFlags(struct serverCommand *cmd, int flags);
 void getKeysFreeResult(getKeysResult *result);
+bool commandKeysNeedGetKeysProc(struct serverCommand *cmd);
+void verifyCommandKeySpecs(hashtable *commands);
+struct commandKeysCheck *debugCommandKeysCheckBegin(client *c);
+void debugCommandKeysCheckEnd(client *c, struct commandKeysCheck *outer);
 int sintercardGetKeys(struct serverCommand *cmd, robj **argv, int argc, getKeysResult *result);
 int msetexGetKeys(struct serverCommand *cmd, robj **argv, int argc, getKeysResult *result);
 int zunionInterDiffGetKeys(struct serverCommand *cmd, robj **argv, int argc, getKeysResult *result);

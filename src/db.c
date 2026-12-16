@@ -55,6 +55,7 @@ static int keyIsExpiredWithDictIndex(serverDb *db, robj *key, int dict_index);
 static int objectIsExpired(robj *val);
 static void dbSetValue(serverDb *db, robj *key, robj **valref, int overwrite, void **oldref);
 static robj *dbFindWithDictIndex(serverDb *db, sds key, int dict_index);
+static void debugAssertKeyDeclared(sds key);
 
 
 /* Lookup a key for read or write operations, or return NULL if the key is not
@@ -250,6 +251,7 @@ int getKVStoreIndexForKey(sds key) {
 /* Same as getKVStoreIndexForKey(), but reuses the slot cached on the client rather than hashing the key.
  * Only valid for keys the currently executing command declared, since the cached slot is that command's. */
 int getKVStoreIndexUsingCachedSlot(sds key) {
+    if (server.command_keys_check) debugAssertKeyDeclared(key);
     return server.cluster_enabled ? getCachedKeySlot(key) : 0;
 }
 
@@ -2785,6 +2787,102 @@ int getKeysFromCommand(struct serverCommand *cmd, robj **argv, int argc, getKeys
 /* Free the result of getKeysFromCommand. */
 void getKeysFreeResult(getKeysResult *result) {
     if (result && result->keys != result->keysbuf) zfree(result->keys);
+}
+
+/* Returns true if a native command has keys that getKeysFromCommand() can't find. The key
+ * specs need a search the legacy range can't express, so the command needs a getkeys_proc,
+ * or cluster routing, slot migration and prefetch miss those keys. */
+bool commandKeysNeedGetKeysProc(struct serverCommand *cmd) {
+    return !(cmd->flags & CMD_MODULE) && (cmd->flags & CMD_MOVABLE_KEYS) && !cmd->getkeys_proc &&
+           (getAllKeySpecsFlags(cmd, 1) & CMD_KEY_NOT_KEY);
+}
+
+/* The keys getKeysFromCommand() declared for the native command call() is running. */
+struct commandKeysCheck {
+    bool key_extractors_agree;
+    long long error_replies;
+    int numkeys;
+    robj *keys[];
+};
+
+/* RM_Call() clients don't count their errors in stat_total_error_replies. */
+static long long errorReplies(client *c) {
+    return server.stat_total_error_replies + (c->deferred_reply_errors ? listLength(c->deferred_reply_errors) : 0);
+}
+
+static int compareKeyReferencePos(const void *a, const void *b) {
+    return ((const keyReference *)a)->pos - ((const keyReference *)b)->pos;
+}
+
+/* Returns true if getKeysFromCommandWithSpecs(), which ACL and COMMAND GETKEYS use, finds
+ * the same keys as getKeysFromCommand(), which cluster routing and slot migration use. */
+static bool keyExtractorsAgree(client *c, getKeysResult *routing) {
+    /* Commands whose key specs are all NOT_KEY, like shard channels, only use
+     * getKeysFromCommand() to route. */
+    if (!(getAllKeySpecsFlags(c->cmd, 1) & CMD_KEY_NOT_KEY)) return true;
+
+    getKeysResult specs;
+    initGetKeysResult(&specs);
+    getKeysFromCommandWithSpecs(c->cmd, c->argv, c->argc, GET_KEYSPEC_INCLUDE_NOT_KEYS, &specs);
+    bool agree = specs.numkeys == routing->numkeys;
+    if (agree) {
+        qsort(routing->keys, routing->numkeys, sizeof(keyReference), compareKeyReferencePos);
+        qsort(specs.keys, specs.numkeys, sizeof(keyReference), compareKeyReferencePos);
+        for (int i = 0; agree && i < specs.numkeys; i++) agree = specs.keys[i].pos == routing->keys[i].pos;
+    }
+    getKeysFreeResult(&specs);
+    return agree;
+}
+
+/* Debug asserts on the keys a native command declares, run around its proc by call():
+ *
+ * 1. Both key extractors find the same keys, unless the command replies with an error.
+ * 2. The command only touches keys that getKeysFromCommand() declared. Module commands and
+ *    commands that touch arbitrary keys are exempt.
+ *
+ * Returns the check of the outer command, which debugCommandKeysCheckEnd() restores. */
+struct commandKeysCheck *debugCommandKeysCheckBegin(client *c) {
+    struct commandKeysCheck *outer = server.command_keys_check;
+    server.command_keys_check = NULL;
+    if (c->cmd->flags & (CMD_MODULE | CMD_TOUCHES_ARBITRARY_KEYS)) return outer;
+
+    getKeysResult routing;
+    initGetKeysResult(&routing);
+    getKeysFromCommand(c->cmd, c->argv, c->argc, &routing);
+    struct commandKeysCheck *check = zmalloc(sizeof(*check) + sizeof(robj *) * routing.numkeys);
+    check->key_extractors_agree = keyExtractorsAgree(c, &routing);
+    check->error_replies = errorReplies(c);
+    /* Hold the keys, since the command can rewrite its argv. A module can pass a stack object. */
+    check->numkeys = routing.numkeys;
+    for (int i = 0; i < routing.numkeys; i++) {
+        robj *key = c->argv[routing.keys[i].pos];
+        if (objectGetRefcount(key) == OBJ_STATIC_REFCOUNT) {
+            key = dupStringObject(key);
+        } else {
+            incrRefCount(key);
+        }
+        check->keys[i] = key;
+    }
+    getKeysFreeResult(&routing);
+    server.command_keys_check = check;
+    return outer;
+}
+
+void debugCommandKeysCheckEnd(client *c, struct commandKeysCheck *outer) {
+    struct commandKeysCheck *check = server.command_keys_check;
+    server.command_keys_check = outer;
+    if (!check) return;
+    serverAssertWithInfo(c, NULL,
+                         check->key_extractors_agree || errorReplies(c) != check->error_replies);
+    for (int i = 0; i < check->numkeys; i++) decrRefCount(check->keys[i]);
+    zfree(check);
+}
+
+static void debugAssertKeyDeclared(sds key) {
+    struct commandKeysCheck *check = server.command_keys_check;
+    bool key_declared = false;
+    for (int i = 0; !key_declared && i < check->numkeys; i++) key_declared = !sdscmp(objectGetVal(check->keys[i]), key);
+    serverAssertWithInfo(server.executing_client, NULL, key_declared);
 }
 
 /* Helper function to extract keys from following commands:
