@@ -2797,8 +2797,12 @@ bool commandKeysNeedGetKeysProc(struct serverCommand *cmd) {
            (getAllKeySpecsFlags(cmd, 1) & CMD_KEY_NOT_KEY);
 }
 
-/* The keys getKeysFromCommand() declared for the native command call() is running. */
+/* The keys getKeysFromCommand() declared for the native command call() is running. call()
+ * nests, so the checks form a stack. */
 struct commandKeysCheck {
+    struct commandKeysCheck *outer;
+    int suspended; /* Module code or SORT patterns are running, which can touch any key. */
+    bool exempt;   /* The command doesn't declare all the keys it touches. */
     bool key_extractors_agree;
     long long error_replies;
     int numkeys;
@@ -2838,19 +2842,17 @@ static bool keyExtractorsAgree(client *c, getKeysResult *routing) {
  *
  * 1. Both key extractors find the same keys, unless the command replies with an error.
  * 2. The command only touches keys that getKeysFromCommand() declared. Module commands and
- *    commands that touch arbitrary keys are exempt.
- *
- * Returns the check of the outer command, which debugCommandKeysCheckEnd() restores. */
-struct commandKeysCheck *debugCommandKeysCheckBegin(client *c) {
-    struct commandKeysCheck *outer = server.command_keys_check;
-    server.command_keys_check = NULL;
-    if (c->cmd->flags & (CMD_MODULE | CMD_TOUCHES_ARBITRARY_KEYS)) return outer;
-
+ *    commands that touch arbitrary keys are exempt. */
+void debugCommandKeysCheckBegin(client *c) {
     getKeysResult routing;
     initGetKeysResult(&routing);
-    getKeysFromCommand(c->cmd, c->argv, c->argc, &routing);
+    bool exempt = c->cmd->flags & (CMD_MODULE | CMD_TOUCHES_ARBITRARY_KEYS);
+    if (!exempt) getKeysFromCommand(c->cmd, c->argv, c->argc, &routing);
     struct commandKeysCheck *check = zmalloc(sizeof(*check) + sizeof(robj *) * routing.numkeys);
-    check->key_extractors_agree = keyExtractorsAgree(c, &routing);
+    check->outer = server.command_keys_check;
+    check->suspended = 0;
+    check->exempt = exempt;
+    check->key_extractors_agree = exempt || keyExtractorsAgree(c, &routing);
     check->error_replies = errorReplies(c);
     /* Hold the keys, since the command can rewrite its argv. A module can pass a stack object. */
     check->numkeys = routing.numkeys;
@@ -2865,21 +2867,30 @@ struct commandKeysCheck *debugCommandKeysCheckBegin(client *c) {
     }
     getKeysFreeResult(&routing);
     server.command_keys_check = check;
-    return outer;
 }
 
-void debugCommandKeysCheckEnd(client *c, struct commandKeysCheck *outer) {
+void debugCommandKeysCheckEnd(client *c) {
     struct commandKeysCheck *check = server.command_keys_check;
-    server.command_keys_check = outer;
-    if (!check) return;
-    serverAssertWithInfo(c, NULL,
-                         check->key_extractors_agree || errorReplies(c) != check->error_replies);
+    server.command_keys_check = check->outer;
+    serverAssertWithInfo(c, NULL, check->key_extractors_agree || errorReplies(c) != check->error_replies);
     for (int i = 0; i < check->numkeys; i++) decrRefCount(check->keys[i]);
     zfree(check);
 }
 
+/* Stops the check while code that can touch any key runs, until the returned check is resumed. */
+struct commandKeysCheck *debugSuspendCommandKeysCheck(void) {
+    struct commandKeysCheck *check = server.command_keys_check;
+    if (check) check->suspended++;
+    return check;
+}
+
+void debugResumeCommandKeysCheck(struct commandKeysCheck *check) {
+    if (check) check->suspended--;
+}
+
 static void debugAssertKeyDeclared(sds key) {
     struct commandKeysCheck *check = server.command_keys_check;
+    if (check->exempt || check->suspended) return;
     bool key_declared = false;
     for (int i = 0; !key_declared && i < check->numkeys; i++) key_declared = !sdscmp(objectGetVal(check->keys[i]), key);
     serverAssertWithInfo(server.executing_client, NULL, key_declared);

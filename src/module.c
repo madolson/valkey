@@ -188,7 +188,7 @@ struct ValkeyModuleCtx {
     const struct ValkeyModuleUser *user; /* ValkeyModuleUser commands executed via
                                            VM_Call should be executed as, if set */
 
-    struct commandKeysCheck *outer_keys_check; /* Restored when the context is freed. */
+    struct commandKeysCheck *keys_check; /* Suspended until the context is freed. */
 };
 typedef struct ValkeyModuleCtx ValkeyModuleCtx;
 
@@ -936,7 +936,7 @@ void moduleFreeContext(ValkeyModuleCtx *ctx) {
     if (!(ctx->flags & (VALKEYMODULE_CTX_THREAD_SAFE | VALKEYMODULE_CTX_COMMAND))) {
         exitExecutionUnit();
         postExecutionUnitOperations();
-        server.command_keys_check = ctx->outer_keys_check;
+        debugResumeCommandKeysCheck(ctx->keys_check);
     }
     autoMemoryCollect(ctx);
     poolAllocRelease(ctx);
@@ -1069,8 +1069,7 @@ void moduleCreateContext(ValkeyModuleCtx *out_ctx, ValkeyModule *module, int ctx
         enterExecutionUnit(1, 0);
         /* Module code can open any key, like a module command, even when a native command's
          * keyspace notification or server event runs it. */
-        out_ctx->outer_keys_check = server.command_keys_check;
-        server.command_keys_check = NULL;
+        out_ctx->keys_check = debugSuspendCommandKeysCheck();
     }
 }
 

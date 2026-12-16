@@ -4344,10 +4344,9 @@ void call(client *c, int flags) {
         }
     }
 
-    struct commandKeysCheck *outer_keys_check = NULL;
-    if (server.enable_debug_assert) outer_keys_check = debugCommandKeysCheckBegin(c);
+    if (server.enable_debug_assert) debugCommandKeysCheckBegin(c);
     c->cmd->proc(c);
-    if (server.enable_debug_assert) debugCommandKeysCheckEnd(c, outer_keys_check);
+    if (server.enable_debug_assert) debugCommandKeysCheckEnd(c);
 
     if (c->flag.argv_borrowed && server.enable_debug_assert) {
         robj **argv = c->original_argv ? c->original_argv : c->argv;

@@ -69,9 +69,9 @@ class CommandKeysTest : public ::testing::Test {
     /* Runs the command the way call() does with debug asserts on. */
     void runCommand(struct serverCommand *cmd) {
         c->cmd = c->lastcmd = c->realcmd = cmd;
-        struct commandKeysCheck *outer = debugCommandKeysCheckBegin(c);
+        debugCommandKeysCheckBegin(c);
         cmd->proc(c);
-        debugCommandKeysCheckEnd(c, outer);
+        debugCommandKeysCheckEnd(c);
     }
 
     client *c;
@@ -108,15 +108,15 @@ TEST_F(CommandKeysDeathTest, KeyExtractorsAgreeFindsMsetexWithoutGetKeysProc) {
     const char *argv[] = {"msetex", "2", "a", "1", "b", "2"};
     setArgv(6, argv);
     c->cmd = &msetex;
-    struct commandKeysCheck *outer = debugCommandKeysCheckBegin(c);
-    debugCommandKeysCheckEnd(c, outer);
+    debugCommandKeysCheckBegin(c);
+    debugCommandKeysCheckEnd(c);
 
     /* No command body runs here, so the declared keys assert can't fire first. */
     msetex.getkeys_proc = NULL;
     EXPECT_DEATH(
         {
-            outer = debugCommandKeysCheckBegin(c);
-            debugCommandKeysCheckEnd(c, outer);
+            debugCommandKeysCheckBegin(c);
+            debugCommandKeysCheckEnd(c);
         },
         "key_extractors_agree");
 }
