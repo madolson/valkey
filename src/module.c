@@ -2721,6 +2721,14 @@ void VM_Yield(ValkeyModuleCtx *ctx, int flags, const char *busy_reply) {
  *   operation).
  * When forkless background saving is configured, if any loaded module does not
  * set this flag, the server falls back to fork-based saving.
+ *
+ * VALKEYMODULE_OPTIONS_REPLIES_FROM_KEYSPACE:
+ * Declare that the replies of the module's commands depend only on the keys
+ * they open or read with VM_Call(), and on no module state derived from writes.
+ * With appendfsync always, a read-only command of the module whose keys were
+ * not changed since the last fsync can then reply before the fsync of its
+ * event loop iteration, even if the module's write commands, callbacks or
+ * timers ran in that iteration.
  */
 void VM_SetModuleOptions(ValkeyModuleCtx *ctx, int options) {
     ctx->module->options = options;
@@ -4633,7 +4641,9 @@ void VM_ResetDataset(int restart_aof, int async) {
 }
 
 void earlyReplyMarkModuleUnsafe(ValkeyModule *module) {
-    if (module) module->early_reply_unsafe_epoch = server.early_reply_epoch;
+    if (module && !(module->options & VALKEYMODULE_OPTIONS_REPLIES_FROM_KEYSPACE)) {
+        module->early_reply_unsafe_epoch = server.early_reply_epoch;
+    }
 }
 
 void earlyReplyModuleCommandWrote(struct serverCommand *cmd) {

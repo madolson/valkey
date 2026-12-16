@@ -352,10 +352,17 @@ typedef uint64_t ValkeyModuleTimerID;
  * does not set this, forkless operations are blocked. */
 #define VALKEYMODULE_OPTIONS_HANDLE_FORKLESS (1 << 6)
 
+/* Declare that the replies of the module's commands depend only on the keys
+ * they open or read with VM_Call, and on no module state derived from writes.
+ * With appendfsync always, its read-only commands that read keys not changed
+ * since the last fsync can then reply before the fsync, also when its other
+ * code runs in the same event loop iteration. */
+#define VALKEYMODULE_OPTIONS_REPLIES_FROM_KEYSPACE (1 << 7)
+
 /* Next option flag, must be updated when adding new module flags above!
  * This flag should not be used directly by the module.
  * Use ValkeyModule_GetModuleOptionsAll instead. */
-#define _VALKEYMODULE_OPTIONS_FLAGS_NEXT (1 << 7)
+#define _VALKEYMODULE_OPTIONS_FLAGS_NEXT (1 << 8)
 
 /* Definitions for ValkeyModule_SetCommandInfo. */
 

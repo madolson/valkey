@@ -269,3 +269,53 @@ start_server {tags {"modules external:skip"} overrides {appendonly yes appendfsy
         foreach rd [list $writer $clean $reader] { $rd close }
     }
 }
+
+# In one iteration a module write command changes rbw:a while other clients
+# read the unchanged rbw:b and the changed rbw:a with a read-only command of the
+# same module. Returns whether the read of rbw:b replied before the fsync.
+proc rbw_read_during_module_write {} {
+    r set rbw:a old
+    r set rbw:b clean
+    set aof [get_last_incr_aof_path r]
+    set size [file size $aof]
+    r debug aof-flush-sleep 2000000
+    set writer [valkey_deferring_client]
+    set clean [valkey_deferring_client]
+    set dirty [valkey_deferring_client]
+    send_in_one_event_loop_iteration {
+        $writer rbw.keyset rbw:a new
+        $writer flush
+        $clean rbw.keyget rbw:b
+        $clean flush
+        $dirty rbw.keyget rbw:a
+        $dirty flush
+    }
+    assert_equal clean [$clean read]
+    set early [expr {[file size $aof] == $size}]
+    # Only while the server is still before the AOF write does this show the
+    # read of the changed key is held.
+    if {$early} { assert_no_reply_yet $dirty }
+    assert_equal OK [$writer read]
+    assert_equal new [$dirty read]
+    r debug aof-flush-sleep 0
+    foreach rd [list $writer $clean $dirty] { $rd close }
+    return $early
+}
+
+start_server {tags {"modules external:skip"} overrides {appendonly yes appendfsync always bio-aof-offload-enabled no}} {
+    r module load $rbwmodule replies-from-keyspace
+
+    test "A module with REPLIES_FROM_KEYSPACE replies to a read of an unchanged key while its write command runs" {
+        test_defer {r debug aof-flush-sleep 0}
+        assert_equal 1 [rbw_read_during_module_write]
+    }
+}
+
+start_server {tags {"modules external:skip"} overrides {appendonly yes appendfsync always bio-aof-offload-enabled no}} {
+    r module load $rbwmodule
+
+    test "Without REPLIES_FROM_KEYSPACE a module's reads wait for the fsync while its write command runs" {
+        test_defer {r debug aof-flush-sleep 0}
+        assert_equal 0 [rbw_read_during_module_write]
+    }
+}
