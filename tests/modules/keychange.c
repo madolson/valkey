@@ -83,6 +83,7 @@ static void *releaseThread(void *arg) {
  * Replies with the number released. */
 static int releaseCommand(ValkeyModuleCtx *ctx, ValkeyModuleString **argv,
                           int argc) {
+  VALKEYMODULE_NOT_USED(argv);
   if (argc > 2)
     return ValkeyModule_WrongArity(ctx);
   int n = holds_len;
