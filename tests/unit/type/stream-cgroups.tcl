@@ -2115,43 +2115,25 @@ start_server {
 
             set xnack_before [get_replica_calls $replica xnack]
 
-            # Create client where we can catch the XNACK on replica
-            set rd [valkey_deferring_client 0]
-            $rd MONITOR
-            assert_match {*OK*} [$rd read]
+            set repl [attach_to_replication_stream_on_connection -1]
+            test_defer_fail [list catch [list close $repl]]
 
-            # Run the XNACK on master
-            assert_equal 2 [$master XNACK stream grp FAIL IDS 3 1-0 2-0 3-0]
-            wait_for_ofs_sync $master $replica
-
-            # Read the replicated XNACK (skipping unrelated lines)
-            set line ""
-            set deadline [expr {[clock milliseconds] + 10000}]
-            while 1 {
-                set line [$rd read]
-                if {[string match {*XNACK*} $line]} break
-                if {[clock milliseconds] > $deadline} break
-            }
             # Only applied IDs are relayed: 3-0 is not pending and no FORCE
             # was given. The relative FAIL mode pins the final count.
-            assert_match {*"XNACK" "stream" "grp" "FAIL" "IDS" "2" "1-0" "2-0"} $line
+            assert_equal 2 [$master XNACK stream grp FAIL IDS 3 1-0 2-0 3-0]
 
-            # Run a second XNACK with the trailing options: FORCE creates
-            # 3-0's PEL entry and RETRYCOUNT sets its delivery count. Both
-            # must reach the replica verbatim, in order.
+            # The trailing options must reach the replica verbatim, in order:
+            # FORCE creates 3-0's PEL entry and RETRYCOUNT sets its delivery count.
             set xnack_mid [get_replica_calls $replica xnack]
             assert_equal 1 [$master XNACK stream grp FAIL IDS 1 3-0 RETRYCOUNT 42 FORCE]
             wait_for_ofs_sync $master $replica
 
-            set line ""
-            set deadline [expr {[clock milliseconds] + 10000}]
-            while 1 {
-                set line [$rd read]
-                if {[string match {*XNACK*FORCE*} $line]} break
-                if {[clock milliseconds] > $deadline} break
+            assert_replication_stream $repl {
+                {select *}
+                {xnack stream grp FAIL IDS 2 1-0 2-0}
+                {xnack stream grp FAIL IDS 1 3-0 RETRYCOUNT 42 FORCE}
             }
-            assert_match {*"XNACK"*"FAIL"*"IDS" "1" "3-0"*"RETRYCOUNT" "42"*"FORCE"*} $line
-            $rd close
+            close_replication_stream $repl
 
             # Only 1 XNACK replicated, not multiple
             assert_equal 2 [expr {[get_replica_calls $replica xnack] - $xnack_before}]

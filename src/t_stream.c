@@ -3381,9 +3381,7 @@ void xnackCommand(client *c) {
         return;
     }
 
-    /* Consume trailing arguments. For compatibility, only the latest option
-     * is used when multiple are present. ex. RETRYCOUNT 1 RETRYCOUNT 2 results
-     * in 2 being used and 1 is ignored. */
+    /* Consume trailing arguments. Each option may appear at most once. */
     bool force_mode = false;
     long long retrycount = -1;
     size_t arg_endi = c->argc - 1;
@@ -4555,7 +4553,6 @@ void xinfoReplyWithStreamInfo(client *c, stream *s) {
                 raxSeek(&ri_consumers, "^", NULL, 0);
                 while (raxNext(&ri_consumers)) {
                     streamConsumer *consumer = ri_consumers.data;
-
                     addReplyMapLen(c, 5);
 
                     /* Consumer name */
@@ -4654,7 +4651,6 @@ void xinfoCommand(client *c) {
             return;
         }
 
-        /* Return list of consumers */
         addReplyArrayLen(c, raxSize(cg->consumers));
         raxIterator ri;
         raxStart(&ri, cg->consumers);
@@ -4662,7 +4658,6 @@ void xinfoCommand(client *c) {
         mstime_t now = commandTimeSnapshot();
         while (raxNext(&ri)) {
             streamConsumer *consumer = ri.data;
-
             mstime_t inactive = consumer->active_time != -1 ? now - consumer->active_time : consumer->active_time;
             mstime_t idle = now - consumer->seen_time;
             if (idle < 0) idle = 0;
