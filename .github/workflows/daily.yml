@@ -1793,6 +1793,10 @@ jobs:
           ref: b9e40069c0b47a722286b94eb5231f7f05c08713
           path: libbacktrace
       - run: cd libbacktrace && ./configure && make && sudo make install
+      - name: Install Tcl 8.6
+        run: |
+          brew install tcl-tk@8
+          echo "$(brew --prefix tcl-tk@8)/bin" >> $GITHUB_PATH
       - name: make
         run: make SERVER_CFLAGS='-Werror' USE_LIBBACKTRACE=yes
       - name: test
@@ -1840,6 +1844,10 @@ jobs:
           ref: b9e40069c0b47a722286b94eb5231f7f05c08713
           path: libbacktrace
       - run: cd libbacktrace && ./configure && make && sudo make install
+      - name: Install Tcl 8.6
+        run: |
+          brew install tcl-tk@8
+          echo "$(brew --prefix tcl-tk@8)/bin" >> $GITHUB_PATH
       - name: make
         run: make SERVER_CFLAGS='-Werror' USE_LIBBACKTRACE=yes
       - name: sentinel tests

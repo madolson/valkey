@@ -281,11 +281,6 @@ proc tags_acceptable {tags err_return} {
         return 0
     }
 
-    if {$::tcl_version < 8.6 && [lsearch -exact $tags "ipv6"] >= 0} {
-        set err "TCL version is too low and does not support this"
-        return 0
-    }
-
     if {[lsearch -exact $tags "ipv6"] >= 0 && ![is_ipv6_available]} {
         set err "IPv6 not available on this system"
         return 0
