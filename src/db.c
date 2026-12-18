@@ -795,7 +795,7 @@ long long dbTotalServerKeyCount(void) {
 
 /* Note that the 'c' argument may be NULL if the key was modified out of
  * a context of a client. */
-void signalModifiedKey(client *c, serverDb *db, robj *key) {
+static void keyModified(client *c, serverDb *db, robj *key) {
     touchWatchedKey(db, key);
     bgIteration_keyModified(db->id, objectGetVal(key));
     /* Under reply blocking the tracking invalidation is held until the write
@@ -806,8 +806,22 @@ void signalModifiedKey(client *c, serverDb *db, robj *key) {
     trackingInvalidateKey(c, key, 1);
 }
 
+void signalModifiedKey(client *c, serverDb *db, robj *key) {
+    keyModified(c, db, key);
+    moduleNotifyKeyChange(db->id, key, -1, NULL);
+}
+
+/* RENAME and MOVE: the value of `key` in `db` is now the value of `dstkey`
+ * in `dstdb`. Both keys are modified; modules see one change carrying both. */
+static void signalMovedKey(client *c, serverDb *db, robj *key, serverDb *dstdb, robj *dstkey) {
+    keyModified(c, db, key);
+    keyModified(c, dstdb, dstkey);
+    moduleNotifyKeyChange(dstdb->id, dstkey, db->id, key);
+}
+
 void signalFlushedDb(int dbid, int async) {
     int startdb, enddb;
+    moduleNotifyFlushDbChange(dbid);
     if (dbid == -1) {
         startdb = 0;
         enddb = server.dbnum - 1;
@@ -1603,8 +1617,7 @@ void renameGenericCommand(client *c, int nx) {
     dbDelete(c->db, c->argv[1]);
     dbAdd(c->db, c->argv[2], &o);
     if (expire != -1) o = setExpire(c, c->db, c->argv[2], expire);
-    signalModifiedKey(c, c->db, c->argv[1]);
-    signalModifiedKey(c, c->db, c->argv[2]);
+    signalMovedKey(c, c->db, c->argv[1], c->db, c->argv[2]);
     notifyKeyspaceEvent(NOTIFY_GENERIC, "rename_from", c->argv[1], c->db->id);
     notifyKeyspaceEvent(NOTIFY_GENERIC, "rename_to", c->argv[2], c->db->id);
     server.dirty++;
@@ -1683,8 +1696,7 @@ void moveCommand(client *c) {
     if (expire != -1) o = setExpire(c, dst, c->argv[1], expire);
 
     /* OK! key moved */
-    signalModifiedKey(c, src, c->argv[1]);
-    signalModifiedKey(c, dst, c->argv[1]);
+    signalMovedKey(c, src, c->argv[1], dst, c->argv[1]);
     notifyKeyspaceEvent(NOTIFY_GENERIC, "move_from", c->argv[1], src->id);
     notifyKeyspaceEvent(NOTIFY_GENERIC, "move_to", c->argv[1], dst->id);
 
@@ -1863,6 +1875,7 @@ int dbSwapDatabases(int id1, int id2) {
      * client watching keys */
     touchAllWatchedKeysInDb(db1, db2);
     touchAllWatchedKeysInDb(db2, db1);
+    moduleNotifySwapDbChange(id1, id2);
 
     /* Try to unblock any XREADGROUP clients if the key no longer exists. */
     scanDatabaseForDeletedKeys(db1, db2);
