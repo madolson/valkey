@@ -3712,6 +3712,21 @@ void populateCommandTable(void) {
     }
 }
 
+#ifdef DEBUG_ASSERTIONS
+/* Debug check that getKeysFromCommand() finds the keys of every native command. */
+void verifyCommandKeySpecs(hashtable *commands) {
+    hashtableIterator iter;
+    void *next;
+    hashtableInitIterator(&iter, commands, 0);
+    while (hashtableNext(&iter, &next)) {
+        struct serverCommand *c = next;
+        if (commandKeysNeedGetKeysProc(c)) serverPanic("%s has movable key specs but no getkeys_proc", c->fullname);
+        if (c->subcommands_ht) verifyCommandKeySpecs(c->subcommands_ht);
+    }
+    hashtableCleanupIterator(&iter);
+}
+#endif
+
 void resetCommandTableStats(hashtable *commands) {
     hashtableIterator iter;
     void *next;
@@ -4351,7 +4366,9 @@ void call(client *c, int flags) {
         }
     }
 
+    DEBUG_ASSERTION(if (server.enable_debug_assert) debugCommandKeysCheckBegin(c));
     c->cmd->proc(c);
+    DEBUG_ASSERTION(if (server.enable_debug_assert) debugCommandKeysCheckEnd(c));
 
     if (c->flag.argv_borrowed && server.enable_debug_assert) {
         robj **argv = c->original_argv ? c->original_argv : c->argv;
@@ -8360,6 +8377,7 @@ __attribute__((weak)) int main(int argc, char **argv) {
         serverLog(LL_NOTICE, "Configuration loaded");
     }
 
+    DEBUG_ASSERTION(if (server.enable_debug_assert) verifyCommandKeySpecs(server.orig_commands));
     initServer();
     if (background || server.pidfile) createPidFile();
     if (server.set_proc_title) serverSetProcTitle(NULL);

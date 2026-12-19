@@ -258,6 +258,7 @@ endif ()
 if (VALKEY_DEBUG_BUILD)
     # Debug build, use enable "-fno-omit-frame-pointer"
     add_valkey_server_compiler_options("-fno-omit-frame-pointer")
+    add_valkey_server_compiler_options("-DDEBUG_ASSERTIONS")
 endif ()
 
 # Check for Atomic
