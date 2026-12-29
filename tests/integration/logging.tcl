@@ -95,6 +95,28 @@ tags {"valgrind:skip"} {
         }
     }
 
+    # crash-log-enabled no, at startup and at runtime: the server dies from the
+    # signal without a crash report
+    foreach when {startup runtime} {
+        set server_path [tmpdir server-nocrashlog-$when.log]
+        set overrides [list dir $server_path crash-memcheck-enabled no]
+        if {$when eq "startup"} { lappend overrides crash-log-enabled no }
+        start_server [list overrides $overrides] {
+            test "No crash report on DEBUG SEGFAULT with crash-log-enabled no ($when)" {
+                if {$when eq "runtime"} {
+                    r config set crash-log-enabled yes
+                    r config set crash-log-enabled no
+                }
+                set pid [srv 0 pid]
+                catch {r debug segfault}
+                wait_for_condition 50 100 {![is_alive $pid]} else {
+                    fail "server did not die"
+                }
+                assert_equal 0 [count_log_message 0 "crashed by signal"]
+            }
+        }
+    }
+
     # test DEBUG SIGALRM being non-fatal
     set server_path [tmpdir server3.log]
     start_server [list overrides [list dir $server_path]] {

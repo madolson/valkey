@@ -2844,15 +2844,6 @@ static int updateExtendedRedisCompat(const char **err) {
     return 1;
 }
 
-static int updateSighandlerEnabled(const char **err) {
-    UNUSED(err);
-    if (server.crashlog_enabled)
-        setupSigSegvHandler();
-    else
-        removeSigSegvHandlers();
-    return 1;
-}
-
 static int updateMaxclients(const char **err) {
     unsigned int new_maxclients = server.maxclients;
     adjustOpenFilesLimit();
@@ -3565,7 +3556,7 @@ standardConfig static_configs[] = {
     createBoolConfig("appendonly", NULL, MODIFIABLE_CONFIG | DENY_LOADING_CONFIG, server.aof_enabled, 0, NULL, updateAppendOnly),
     createBoolConfig("cluster-allow-reads-when-down", NULL, MODIFIABLE_CONFIG, server.cluster_allow_reads_when_down, 0, NULL, NULL),
     createBoolConfig("cluster-allow-pubsubshard-when-down", NULL, MODIFIABLE_CONFIG, server.cluster_allow_pubsubshard_when_down, 1, NULL, NULL),
-    createBoolConfig("crash-log-enabled", NULL, MODIFIABLE_CONFIG, server.crashlog_enabled, 1, NULL, updateSighandlerEnabled),
+    createBoolConfig("crash-log-enabled", NULL, MODIFIABLE_CONFIG, server.crashlog_enabled, 1, NULL, NULL),
     createBoolConfig("crash-memcheck-enabled", NULL, MODIFIABLE_CONFIG, server.memcheck_enabled, 1, NULL, NULL),
     createBoolConfig("use-exit-on-panic", NULL, MODIFIABLE_CONFIG | HIDDEN_CONFIG, server.use_exit_on_panic, 0, NULL, NULL),
     createBoolConfig("disable-thp", NULL, IMMUTABLE_CONFIG, server.disable_thp, 1, NULL, NULL),
