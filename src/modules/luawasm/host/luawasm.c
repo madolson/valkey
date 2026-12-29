@@ -70,6 +70,17 @@ static wasmtime_memory_t wt_memory;
  * it rather than through the store. */
 static wasmtime_context_t *cur;
 
+/* Linear memory base and size, cached. The engine is configured so memory
+ * never moves, so the base is fixed. Memory never shrinks either, so a cached
+ * size is a lower bound: an access past it re-reads the size before failing. */
+static uint8_t *mem_base;
+static size_t mem_size;
+
+static void memRefresh(void) {
+    mem_base = wasmtime_memory_data(cur, &wt_memory);
+    mem_size = wasmtime_memory_data_size(cur, &wt_memory);
+}
+
 static int poisoned = 0; /* Set after a guest trap; the guest state is no longer trusted. */
 static pthread_t main_thread;
 
@@ -149,19 +160,22 @@ static int gcall(int ex, wasmtime_val_raw_t *args, size_t nargs) {
 /* ------------------------------------------------------------------------- */
 
 static inline void *gp(uint32_t p, uint64_t len) {
-    uint8_t *base = wasmtime_memory_data(cur, &wt_memory);
-    size_t size = wasmtime_memory_data_size(cur, &wt_memory);
-    if (p == 0 || (uint64_t)p + len > size) return NULL;
-    return base + p;
+    if (p == 0) return NULL;
+    if ((uint64_t)p + len > mem_size) {
+        memRefresh();
+        if ((uint64_t)p + len > mem_size) return NULL;
+    }
+    return mem_base + p;
 }
 
 /* A NUL-terminated guest string, or NULL if it runs past linear memory. */
 static const char *gstr(uint32_t p) {
-    uint8_t *base = wasmtime_memory_data(cur, &wt_memory);
-    size_t size = wasmtime_memory_data_size(cur, &wt_memory);
-    if (p == 0 || p >= size) return NULL;
-    if (!memchr(base + p, '\0', size - p)) return NULL;
-    return (const char *)base + p;
+    if (p == 0) return NULL;
+    if (p >= mem_size || !memchr(mem_base + p, '\0', mem_size - p)) {
+        memRefresh();
+        if (p >= mem_size || !memchr(mem_base + p, '\0', mem_size - p)) return NULL;
+    }
+    return (const char *)mem_base + p;
 }
 
 static uint32_t gmalloc(size_t n) {
@@ -1250,6 +1264,8 @@ static int createRuntime(ValkeyModuleCtx *ctx, int64_t max_memory, int signals_b
      * own malloc arena (about 90 MB RSS on a 32 core box). */
     wasmtime_config_parallel_compilation_set(cfg, false);
     wasmtime_config_cranelift_opt_level_set(cfg, WASMTIME_OPT_LEVEL_SPEED);
+    /* Lets the host cache the linear memory base (see gp()). */
+    wasmtime_config_memory_may_move_set(cfg, false);
     /* Deep but legal recursion (e.g. converting a self-referencing table
      * until Lua reports its stack limit) needs more than the 512 KiB default. */
     wasmtime_config_max_wasm_stack_set(cfg, 4 << 20);
@@ -1310,6 +1326,7 @@ static int createRuntime(ValkeyModuleCtx *ctx, int64_t max_memory, int signals_b
         return -1;
     }
     wt_memory = ex.of.memory;
+    memRefresh();
     for (int i = 0; i < EX_COUNT; i++) {
         if (!wasmtime_instance_export_get(cur, &wt_instance, export_names[i], strlen(export_names[i]), &ex) ||
             ex.kind != WASMTIME_EXTERN_FUNC) {
