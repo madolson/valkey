@@ -200,10 +200,17 @@ static void gfree(uint32_t p) {
     gcall(EX_FREE, a, 1);
 }
 
+/* The guest's scratch buffers only change in vkw_scratch, so the host keeps
+ * their address and size and calls it only to grow one. */
+static uint32_t scratch_ptr[2], scratch_cap[2];
+
 static uint32_t gscratch(int which, size_t n) {
+    if (n <= scratch_cap[which]) return scratch_ptr[which];
     wasmtime_val_raw_t a[2] = {{.i32 = which}, {.i32 = (int32_t)n}};
     if (gcall(EX_SCRATCH, a, 2)) return 0;
-    return (uint32_t)a[0].i32;
+    scratch_ptr[which] = (uint32_t)a[0].i32;
+    scratch_cap[which] = scratch_ptr[which] ? n : 0;
+    return scratch_ptr[which];
 }
 
 /* Host copy of a guest ValkeyModuleString. */
