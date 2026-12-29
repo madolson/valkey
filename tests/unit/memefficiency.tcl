@@ -807,6 +807,83 @@ run_solo {defrag} {
         }
     }
 
+    # Returns the DEBUG DEFRAG-BINS entry with the given region size.
+    proc defrag_bin {reply size} {
+        foreach bin [dict get $reply bins] {
+            if {[dict get $bin size] == $size} {return $bin}
+        }
+        fail "no bin of size $size in [r debug defrag-bins]"
+    }
+
+    # Slabs a bin held at the end of the cycle beyond what its regions need.
+    proc defrag_bin_excess_slabs {bin} {
+        set nregs [dict get $bin nregs]
+        expr {[dict get $bin end_slabs] - ([dict get $bin end_regs] + $nregs - 1) / $nregs}
+    }
+
+    proc defrag_bins_setup {} {
+        r config set active-defrag-threshold-lower 5
+        r config set active-defrag-cycle-min 40
+        r config set active-defrag-cycle-max 60
+        r config set active-defrag-ignore-bytes 2500kb
+        r config set maxmemory 0
+    }
+
+    proc test_debug_defrag_bins {type} {
+        test "DEBUG DEFRAG-BINS reports the slabs a cycle emptied: $type" {
+            assert_equal none [dict get [r debug defrag-bins] cycle]
+            defrag_bins_setup
+            set n 100000
+            set rd [valkey_deferring_client]
+            for {set j 0} {$j < $n} {incr j} {$rd setrange $j 250 a}
+            for {set j 0} {$j < $n} {incr j} {$rd read}
+            for {set j 0} {$j < $n} {incr j 2} {$rd del $j}
+            for {set j 0} {$j < $n} {incr j 2} {$rd read}
+            $rd close
+
+            perform_defrag
+            set reply [r debug defrag-bins]
+            assert_equal completed [dict get $reply cycle]
+            # The 250 byte values live in the 256 byte bin.
+            set bin [defrag_bin $reply 256]
+            set end_slabs [dict get $bin end_slabs]
+            set checked [dict get $bin checked]
+            assert_equal $checked [expr {[dict get $bin moved] + [dict get $bin skip_full] +
+                                         [dict get $bin skip_one_nonfull] + [dict get $bin skip_above_avg]}]
+            assert_morethan_equal $checked [expr {$n / 2}]
+            assert_lessthan [defrag_bin_excess_slabs $bin] [expr {$end_slabs / 10}]
+        }
+    }
+
+    proc test_debug_defrag_bins_path_hash {type} {
+        test "DEBUG DEFRAG-BINS shows path hash payload slabs are left behind: $type" {
+            defrag_bins_setup
+            set n 100000
+            set val [string repeat A 250]
+            set rd [valkey_deferring_client]
+            for {set j 0} {$j < $n} {incr j} {$rd phset k$j /a fields 1 f $val}
+            for {set j 0} {$j < $n} {incr j} {$rd read}
+            for {set j 0} {$j < $n} {incr j 2} {$rd del k$j}
+            for {set j 0} {$j < $n} {incr j 2} {$rd read}
+            $rd close
+
+            # Defrag cannot fix this fragmentation and never stops, so check the first full cycle.
+            r config set activedefrag yes
+            wait_for_condition 100 100 {
+                [dict get [r debug defrag-bins] cycle] eq "completed"
+            } else {
+                fail "no defrag cycle completed"
+            }
+            set reply [r debug defrag-bins]
+            r config set activedefrag no
+
+            # Path hash payloads are not defragged so half the slabs of their bin stay empty, invert this once they are.
+            set bin [defrag_bin $reply 256]
+            assert_equal 0 [dict get $bin checked]
+            assert_morethan [defrag_bin_excess_slabs $bin] [expr {[dict get $bin end_slabs] / 3}]
+        }
+    }
+
     set standalone_tags [list defrag external:skip standalone]
     set cluster_tags [list defrag external:skip cluster]
     set aof_overrides [list appendonly yes auto-aof-rewrite-percentage 0 save "" lazyfree-lazy-user-del no]
@@ -825,6 +902,8 @@ run_solo {defrag} {
     lappend tests [list test_pubsub_pending_reply standalone $std_overrides]
     lappend tests [list test_tracking_table standalone $std_overrides]
     lappend tests [list test_defrag_later_type_change standalone $std_overrides]
+    lappend tests [list test_debug_defrag_bins standalone $std_overrides]
+    lappend tests [list test_debug_defrag_bins_path_hash standalone $std_overrides]
 
     lappend tests [list test_main_dictionary cluster $std_overrides]
     lappend tests [list test_eval_scripts cluster $std_overrides]

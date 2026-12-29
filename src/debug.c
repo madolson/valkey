@@ -420,6 +420,9 @@ void debugCommand(client *c) {
             "    keywords not listed in original configuration file or default values.",
             "CRASH-AND-RECOVER [<milliseconds>]",
             "    Hard crash and restart after a <milliseconds> delay (default 0).",
+            "DEFRAG-BINS",
+            "    Show per-bin slab usage at the start and end of the last active defrag",
+            "    cycle, and how many allocations the defrag hint moved or skipped and why.",
             "DIGEST",
             "    Output a hex signature representing the current DB content.",
             "DIGEST-VALUE <key> [<key> ...]",
@@ -1108,6 +1111,8 @@ void debugCommand(client *c) {
         addReplyVerbatim(c, bucket_info, sdslen(bucket_info), "txt");
         sdsfree(bucket_info);
 #ifdef USE_JEMALLOC
+    } else if (!strcasecmp(objectGetVal(c->argv[1]), "defrag-bins") && c->argc == 2) {
+        allocatorDefragDebugBins(c);
     } else if (!strcasecmp(objectGetVal(c->argv[1]), "mallctl") && c->argc >= 3) {
         mallctl_int(c, c->argv + 2, c->argc - 2);
         return;
