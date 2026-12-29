@@ -1081,21 +1081,15 @@ static _Atomic unsigned long long tls_config_generation = 1;
 static tlsPendingReload pending_reload = {0};
 static pthread_mutex_t pending_reload_mutex = PTHREAD_MUTEX_INITIALIZER;
 
-/* Caller must hold pending_reload_mutex. Use the unlocked wrapper unless the
- * lock is already held by the current code path. */
+/* Caller must hold pending_reload_mutex. */
 static void tlsDiscardPendingReloadLocked(const char *reason) {
     if (pending_reload.ctx) {
         SSL_CTX_free(pending_reload.ctx);
         SSL_CTX_free(pending_reload.client_ctx);
+        tlsClearServerCertInfo(&pending_reload.cert_info);
         memset(&pending_reload, 0, sizeof(pending_reload));
-        if (reason) serverLog(LL_DEBUG, "%s", reason);
+        serverLog(LL_DEBUG, "%s", reason);
     }
-}
-
-static void tlsDiscardPendingReload(const char *reason) {
-    pthread_mutex_lock(&pending_reload_mutex);
-    tlsDiscardPendingReloadLocked(reason);
-    pthread_mutex_unlock(&pending_reload_mutex);
 }
 
 /* Attempt to configure/reconfigure TLS. This operation is atomic and will
@@ -1141,12 +1135,7 @@ static int tlsConfigure(void *priv, int reconfigure, bool background) {
         }
 
         pthread_mutex_lock(&pending_reload_mutex);
-        if (pending_reload.ctx) {
-            SSL_CTX_free(pending_reload.ctx);
-            SSL_CTX_free(pending_reload.client_ctx);
-            tlsClearServerCertInfo(&pending_reload.cert_info);
-            serverLog(LL_DEBUG, "Replacing previous pending TLS reload");
-        }
+        tlsDiscardPendingReloadLocked("Replacing previous pending TLS reload");
         pending_reload.ctx = ctx;
         pending_reload.client_ctx = client_ctx;
         pending_reload.metadata = new_metadata;
@@ -1163,7 +1152,6 @@ static int tlsConfigure(void *priv, int reconfigure, bool background) {
 
         /* Synchronous reconfiguration wins over any staged background reloads. */
         atomic_fetch_add_explicit(&tls_config_generation, 1, memory_order_acq_rel);
-        tlsDiscardPendingReload("Discarding stale pending TLS reload after synchronous reconfiguration");
 
         SSL_CTX_free(valkey_tls_ctx);
         SSL_CTX_free(valkey_tls_client_ctx);
