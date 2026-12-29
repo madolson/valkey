@@ -75,9 +75,12 @@ locally. So a `server.call` costs one crossing regardless of reply size, plus a 
 results carry `VKW_ERRNO_*` codes that the guest maps back, both the errno seen by reply
 handlers and the final one.
 
-**Replies to the client.** Each `ValkeyModule_ReplyWith*` is one import call that reads the
-guest buffer in place. Converting a 10k-element Lua table is 10k+ crossings; see the
-optimization notes in the PR.
+**Replies to the client.** `ValkeyModule_ReplyWith*` and `ReplySet*Length` append a record
+(`vkwReplyOp` in `abi.h`) to a 64 KiB guest buffer. One `reply_batch` import replays the
+buffer through the real API. The guest flushes it when it fills or the context changes,
+before any import that runs server code (`Call`, `CallArgv`, execution state, debugger),
+and before the engine exports return. A string too large for the buffer flushes it and
+goes through its own import.
 
 **Variadic APIs** (`Log`, `ReplyWithErrorFormat`, `ReplyWithCustomErrorFormat`,
 `CreateStringPrintf`, `Call`) are formatted or parsed in the guest and cross as plain

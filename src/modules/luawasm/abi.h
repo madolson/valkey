@@ -47,6 +47,33 @@ typedef struct vkwCallResult {
     int32_t ret;            /* CallArgv return value */
 } vkwCallResult;
 
+/* One record of a reply_batch buffer: a ValkeyModule_ReplyWith* or
+ * ReplySet*Length call. String records are followed by len bytes and a NUL,
+ * padded to 8 bytes. */
+typedef struct vkwReplyOp {
+    uint32_t op;  /* VKW_REPLY_* */
+    int32_t arg;  /* aggregate kind, bool value, error mode or verbatim format */
+    int64_t num;  /* integer, double bits or aggregate length */
+    uint32_t len; /* string length */
+    uint32_t pad;
+} vkwReplyOp;
+
+#define VKW_REPLY_OP_SIZE(strlen) (sizeof(vkwReplyOp) + (((strlen) + 8) & ~(size_t)7))
+
+enum {
+    VKW_REPLY_LONGLONG = 1,
+    VKW_REPLY_NULL,
+    VKW_REPLY_BOOL,
+    VKW_REPLY_DOUBLE,
+    VKW_REPLY_AGGREGATE,  /* arg: 0 array, 1 map, 2 set */
+    VKW_REPLY_SET_LENGTH, /* arg as above */
+    VKW_REPLY_STRING,
+    VKW_REPLY_SIMPLE_STRING,
+    VKW_REPLY_ERROR, /* arg: -1 ReplyWithError, -2 ReplyWithErrorFormat, 0/1 custom */
+    VKW_REPLY_BIGNUMBER,
+    VKW_REPLY_VERBATIM, /* arg: the 3 format bytes and a NUL */
+};
+
 /* Guest layout of ValkeyModuleScriptingEngineCompiledFunction (wasm32). */
 typedef struct vkwCompiledFunction {
     uint64_t version;

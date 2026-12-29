@@ -651,36 +651,6 @@ IMPORT_FN(reply_string_buffer) {
     return NULL;
 }
 
-IMPORT_FN(reply_longlong) {
-    ENTER();
-    RET_I32(ValkeyModule_ReplyWithLongLong(CTXARG(0), a[1].i64));
-    LEAVE();
-    return NULL;
-}
-
-IMPORT_FN(reply_null) {
-    ENTER();
-    RET_I32(ValkeyModule_ReplyWithNull(CTXARG(0)));
-    LEAVE();
-    return NULL;
-}
-
-IMPORT_FN(reply_bool) {
-    ENTER();
-    RET_I32(ValkeyModule_ReplyWithBool(CTXARG(0), a[1].i32));
-    LEAVE();
-    return NULL;
-}
-
-IMPORT_FN(reply_double) {
-    ENTER();
-    double d;
-    memcpy(&d, &a[1].f64, sizeof(d));
-    RET_I32(ValkeyModule_ReplyWithDouble(CTXARG(0), d));
-    LEAVE();
-    return NULL;
-}
-
 IMPORT_FN(reply_bignumber) {
     ENTER();
     const char *buf = gp(A32(1), A32(2));
@@ -700,27 +670,70 @@ IMPORT_FN(reply_verbatim) {
     return NULL;
 }
 
-IMPORT_FN(reply_aggregate) {
-    ENTER();
-    ValkeyModuleCtx *ctx = CTXARG(0);
-    long len = a[2].i32;
-    switch (a[1].i32) {
-    case 0: RET_I32(ValkeyModule_ReplyWithArray(ctx, len)); break;
-    case 1: RET_I32(ValkeyModule_ReplyWithMap(ctx, len)); break;
-    default: RET_I32(ValkeyModule_ReplyWithSet(ctx, len)); break;
+static void replyAggregate(ValkeyModuleCtx *ctx, int kind, long len) {
+    switch (kind) {
+    case 0: ValkeyModule_ReplyWithArray(ctx, len); break;
+    case 1: ValkeyModule_ReplyWithMap(ctx, len); break;
+    default: ValkeyModule_ReplyWithSet(ctx, len); break;
     }
-    LEAVE();
-    return NULL;
 }
 
-IMPORT_FN(reply_set_length) {
-    ENTER();
-    ValkeyModuleCtx *ctx = CTXARG(0);
-    long len = a[2].i32;
-    switch (a[1].i32) {
+static void replySetLength(ValkeyModuleCtx *ctx, int kind, long len) {
+    switch (kind) {
     case 0: ValkeyModule_ReplySetArrayLength(ctx, len); break;
     case 1: ValkeyModule_ReplySetMapLength(ctx, len); break;
     default: ValkeyModule_ReplySetSetLength(ctx, len); break;
+    }
+}
+
+/* A buffer of vkwReplyOp records (see abi.h), replayed in order. */
+IMPORT_FN(reply_batch) {
+    ENTER();
+    ValkeyModuleCtx *ctx = CTXARG(0);
+    uint32_t len = A32(2);
+    const uint8_t *buf = gp(A32(1), len);
+    if (!buf) TRAP("reply_batch: bad pointer");
+    size_t off = 0;
+    while (off < len) {
+        if (len - off < sizeof(vkwReplyOp)) TRAP("reply_batch: truncated record");
+        const vkwReplyOp *r = (const vkwReplyOp *)(buf + off);
+        const char *str = (const char *)(r + 1);
+        int is_str = r->op >= VKW_REPLY_STRING;
+        size_t size = is_str ? VKW_REPLY_OP_SIZE((size_t)r->len) : sizeof(vkwReplyOp);
+        if (size > len - off || (is_str && str[r->len] != '\0')) TRAP("reply_batch: truncated record");
+        switch (r->op) {
+        case VKW_REPLY_LONGLONG: ValkeyModule_ReplyWithLongLong(ctx, r->num); break;
+        case VKW_REPLY_NULL: ValkeyModule_ReplyWithNull(ctx); break;
+        case VKW_REPLY_BOOL: ValkeyModule_ReplyWithBool(ctx, r->arg); break;
+        case VKW_REPLY_DOUBLE: {
+            double d;
+            memcpy(&d, &r->num, sizeof(d));
+            ValkeyModule_ReplyWithDouble(ctx, d);
+            break;
+        }
+        case VKW_REPLY_AGGREGATE: replyAggregate(ctx, r->arg, r->num); break;
+        case VKW_REPLY_SET_LENGTH: replySetLength(ctx, r->arg, r->num); break;
+        case VKW_REPLY_STRING: ValkeyModule_ReplyWithStringBuffer(ctx, str, r->len); break;
+        case VKW_REPLY_SIMPLE_STRING: ValkeyModule_ReplyWithSimpleString(ctx, str); break;
+        case VKW_REPLY_ERROR:
+            if (r->arg == -1)
+                ValkeyModule_ReplyWithError(ctx, str);
+            else if (r->arg == -2)
+                ValkeyModule_ReplyWithErrorFormat(ctx, "%s", str);
+            else
+                ValkeyModule_ReplyWithCustomErrorFormat(ctx, r->arg, "%s", str);
+            break;
+        case VKW_REPLY_BIGNUMBER: ValkeyModule_ReplyWithBigNumber(ctx, str, r->len); break;
+        case VKW_REPLY_VERBATIM: {
+            char ext[4];
+            memcpy(ext, &r->arg, 4);
+            ext[3] = '\0';
+            ValkeyModule_ReplyWithVerbatimStringType(ctx, str, r->len, ext);
+            break;
+        }
+        default: TRAP("reply_batch: bad record");
+        }
+        off += size;
     }
     LEAVE();
     return NULL;
@@ -808,14 +821,9 @@ static const struct {
     IMP(reply_error, "iiii>i"),
     IMP(reply_simple_string, "iii>i"),
     IMP(reply_string_buffer, "iii>i"),
-    IMP(reply_longlong, "iI>i"),
-    IMP(reply_null, "i>i"),
-    IMP(reply_bool, "ii>i"),
-    IMP(reply_double, "iF>i"),
     IMP(reply_bignumber, "iii>i"),
     IMP(reply_verbatim, "iiii>i"),
-    IMP(reply_aggregate, "iii>i"),
-    IMP(reply_set_length, "iii>"),
+    IMP(reply_batch, "iii>"),
     IMP(dbg_log, "iii>"),
     IMP(dbg_flush, ">"),
     IMP(dbg_log_resp, "i>"),
