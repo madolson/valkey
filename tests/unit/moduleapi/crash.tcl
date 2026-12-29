@@ -67,6 +67,20 @@ tags {"valgrind:skip"} {
         }
     }
 
+    start_server {tags {"modules"}} {
+        r module load $testmodule sigsegv_handler
+        test {Changing crash-log-enabled keeps a module's signal handler} {
+            set pid [srv 0 pid]
+            foreach val {no yes} {
+                r config set crash-log-enabled $val
+                exec kill -SEGV $pid
+                assert_equal PONG [r ping]
+            }
+            assert_match "*infocrash_sigsegv_handled:2*" [r info infocrash]
+            assert_equal 0 [count_log_message 0 "crashed by signal"]
+        }
+    }
+
     foreach hide {yes no} {
         start_server [list tags {"modules"} overrides [list crash-memcheck-enabled no hide-user-data-from-log $hide]] {
             r module load $testmodule keyspace_segfault

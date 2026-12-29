@@ -22,12 +22,13 @@
  * Module arguments:
  *   max-memory-mb <n>          Linear memory cap (default 0: the wasm32 limit, 4 GiB).
  *   signals-based-traps <yes|no>  Use guard pages and signal handlers for
- *                              bounds checks (default no, see README).
+ *                              bounds checks (default yes, see README).
  *   perfmap <yes|no>           Write /tmp/perf-<pid>.map so perf can name JIT code.
  */
 
 #include "../../../valkeymodule.h"
 #include "../abi.h"
+#include "config.h"
 
 #include <errno.h>
 #include <pthread.h>
@@ -35,11 +36,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/mman.h>
+#include <unistd.h>
 #include <wasi.h>
 #include <wasm.h>
 #include <wasmtime.h>
 
-/* The guest is linked into this object so loading the module is one file. */
+/* The guest, and the same guest precompiled by host/precompile.c, are linked
+ * into this object so loading the module is one file. */
 __asm__(".section .rodata\n"
         ".global luawasm_guest_start\n"
         ".global luawasm_guest_end\n"
@@ -47,9 +51,17 @@ __asm__(".section .rodata\n"
         "luawasm_guest_start:\n"
         ".incbin \"" LUAWASM_GUEST_PATH "\"\n"
         "luawasm_guest_end:\n"
+        ".global luawasm_cwasm_start\n"
+        ".global luawasm_cwasm_end\n"
+        ".balign 16\n"
+        "luawasm_cwasm_start:\n"
+        ".incbin \"" LUAWASM_CWASM_PATH "\"\n"
+        "luawasm_cwasm_end:\n"
         ".previous\n");
 extern const uint8_t luawasm_guest_start[];
 extern const uint8_t luawasm_guest_end[];
+extern const uint8_t luawasm_cwasm_start[];
+extern const uint8_t luawasm_cwasm_end[];
 
 #define ENGINE_NAME "LUA"
 
@@ -69,6 +81,17 @@ static wasmtime_memory_t wt_memory;
  * re-entrant calls (debugger commands, INFO during a busy script) go through
  * it rather than through the store. */
 static wasmtime_context_t *cur;
+
+/* Linear memory base and size, cached. The engine is configured so memory
+ * never moves, so the base is fixed. Memory never shrinks either, so a cached
+ * size is a lower bound: an access past it re-reads the size before failing. */
+static uint8_t *mem_base;
+static size_t mem_size;
+
+static void memRefresh(void) {
+    mem_base = wasmtime_memory_data(cur, &wt_memory);
+    mem_size = wasmtime_memory_data_size(cur, &wt_memory);
+}
 
 static int poisoned = 0; /* Set after a guest trap; the guest state is no longer trusted. */
 static pthread_t main_thread;
@@ -149,19 +172,22 @@ static int gcall(int ex, wasmtime_val_raw_t *args, size_t nargs) {
 /* ------------------------------------------------------------------------- */
 
 static inline void *gp(uint32_t p, uint64_t len) {
-    uint8_t *base = wasmtime_memory_data(cur, &wt_memory);
-    size_t size = wasmtime_memory_data_size(cur, &wt_memory);
-    if (p == 0 || (uint64_t)p + len > size) return NULL;
-    return base + p;
+    if (p == 0) return NULL;
+    if ((uint64_t)p + len > mem_size) {
+        memRefresh();
+        if ((uint64_t)p + len > mem_size) return NULL;
+    }
+    return mem_base + p;
 }
 
 /* A NUL-terminated guest string, or NULL if it runs past linear memory. */
 static const char *gstr(uint32_t p) {
-    uint8_t *base = wasmtime_memory_data(cur, &wt_memory);
-    size_t size = wasmtime_memory_data_size(cur, &wt_memory);
-    if (p == 0 || p >= size) return NULL;
-    if (!memchr(base + p, '\0', size - p)) return NULL;
-    return (const char *)base + p;
+    if (p == 0) return NULL;
+    if (p >= mem_size || !memchr(mem_base + p, '\0', mem_size - p)) {
+        memRefresh();
+        if (p >= mem_size || !memchr(mem_base + p, '\0', mem_size - p)) return NULL;
+    }
+    return (const char *)mem_base + p;
 }
 
 static uint32_t gmalloc(size_t n) {
@@ -176,10 +202,17 @@ static void gfree(uint32_t p) {
     gcall(EX_FREE, a, 1);
 }
 
+/* The guest's scratch buffers only change in vkw_scratch, so the host keeps
+ * their address and size and calls it only to grow one. */
+static uint32_t scratch_ptr[2], scratch_cap[2];
+
 static uint32_t gscratch(int which, size_t n) {
+    if (n <= scratch_cap[which]) return scratch_ptr[which];
     wasmtime_val_raw_t a[2] = {{.i32 = which}, {.i32 = (int32_t)n}};
     if (gcall(EX_SCRATCH, a, 2)) return 0;
-    return (uint32_t)a[0].i32;
+    scratch_ptr[which] = (uint32_t)a[0].i32;
+    scratch_cap[which] = scratch_ptr[which] ? n : 0;
+    return scratch_ptr[which];
 }
 
 /* Host copy of a guest ValkeyModuleString. */
@@ -224,29 +257,30 @@ static uint32_t marshalStrings(int which, ValkeyModuleString **v, size_t n) {
     return block;
 }
 
-/* Host strings for a guest argv array (array of vkwString pointers). The
- * caller frees them with freeHostArgv(). */
-static ValkeyModuleString **hostArgv(uint32_t argvp, int argc) {
+/* Host strings for a guest argv array (array of vkwString pointers), in buf
+ * when argc fits (ARGV_STACK) or in a new allocation. The caller frees them
+ * with freeHostArgv(). */
+#define ARGV_STACK 16
+
+static ValkeyModuleString **hostArgv(uint32_t argvp, int argc, ValkeyModuleString **buf) {
     if (argc < 0) return NULL;
     uint32_t *gv = gp(argvp, (uint64_t)argc * sizeof(uint32_t));
     if (!gv && argc) return NULL;
-    ValkeyModuleString **argv = ValkeyModule_Alloc(sizeof(*argv) * (argc ? argc : 1));
+    ValkeyModuleString **argv = argc <= ARGV_STACK ? buf : ValkeyModule_Alloc(sizeof(*argv) * argc);
     for (int i = 0; i < argc; i++) {
-        /* Re-read each time: gp() is the only safe way to touch guest memory. */
-        uint32_t sp = ((uint32_t *)gp(argvp, (uint64_t)argc * sizeof(uint32_t)))[i];
-        argv[i] = gstringToHost(sp);
+        argv[i] = gstringToHost(gv[i]);
         if (!argv[i]) {
             for (int j = 0; j < i; j++) ValkeyModule_FreeString(NULL, argv[j]);
-            ValkeyModule_Free(argv);
+            if (argv != buf) ValkeyModule_Free(argv);
             return NULL;
         }
     }
     return argv;
 }
 
-static void freeHostArgv(ValkeyModuleString **argv, int argc) {
+static void freeHostArgv(ValkeyModuleString **argv, int argc, ValkeyModuleString **buf) {
     for (int i = 0; i < argc; i++) ValkeyModule_FreeString(NULL, argv[i]);
-    ValkeyModule_Free(argv);
+    if (argv != buf) ValkeyModule_Free(argv);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -362,12 +396,13 @@ IMPORT_FN(call) {
     const char *flags = gstr(A32(2));
     int argc = a[4].i32;
     if (!cmd || !flags || strlen(flags) > 30) TRAP("call: bad pointer");
-    ValkeyModuleString **argv = hostArgv(A32(3), argc);
+    ValkeyModuleString *argv_buf[ARGV_STACK];
+    ValkeyModuleString **argv = hostArgv(A32(3), argc, argv_buf);
     if (!argv) TRAP("call: bad argv");
     char fmt[34];
     snprintf(fmt, sizeof(fmt), "v%s", flags);
     ValkeyModuleCallReply *r = ValkeyModule_Call(CTXARG(0), cmd, fmt, argv, (size_t)argc);
-    freeHostArgv(argv, argc);
+    freeHostArgv(argv, argc, argv_buf);
     RET_I32(hput(r));
     LEAVE();
     return NULL;
@@ -480,12 +515,13 @@ static ValkeyModuleReplyHandlers call_argv_handlers = {
 IMPORT_FN(call_argv) {
     ENTER();
     int argc = a[2].i32;
-    ValkeyModuleString **argv = hostArgv(A32(1), argc);
+    ValkeyModuleString *argv_buf[ARGV_STACK];
+    ValkeyModuleString **argv = hostArgv(A32(1), argc, argv_buf);
     if (!argv) TRAP("call_argv: bad argv");
     callArgvCtx c = {.res = A32(4), .failed = 0};
     vkwCallResult *r = gp(c.res, sizeof(*r));
     if (!r) {
-        freeHostArgv(argv, argc);
+        freeHostArgv(argv, argc, argv_buf);
         TRAP("call_argv: bad result pointer");
     }
     r->len = 0;
@@ -493,7 +529,7 @@ IMPORT_FN(call_argv) {
     errno = 0;
     int ret = ValkeyModule_CallArgv(CTXARG(0), argv, argc, a[3].i32, &call_argv_handlers, &c);
     int final_errno = errnoToCode(errno);
-    freeHostArgv(argv, argc);
+    freeHostArgv(argv, argc, argv_buf);
     if (c.failed || poisoned) TRAP("call_argv: failed to copy reply into guest");
     r = gp(c.res, sizeof(*r));
     if (!r) TRAP("call_argv: bad result pointer");
@@ -584,13 +620,14 @@ IMPORT_FN(free_user) {
 IMPORT_FN(acl_check) {
     ENTER();
     int argc = a[2].i32;
-    ValkeyModuleString **argv = hostArgv(A32(1), argc);
+    ValkeyModuleString *argv_buf[ARGV_STACK];
+    ValkeyModuleString **argv = hostArgv(A32(1), argc, argv_buf);
     if (!argv) TRAP("acl_check: bad argv");
     /* 0 on success, otherwise 1 + the VKW_ERRNO_* code the caller checks. */
     errno = 0;
     int r = ValkeyModule_ACLCheckPermissions(hget(A32(0)), argv, argc, a[3].i32, NULL);
     RET_I32(r == VALKEYMODULE_OK ? 0 : 1 + errnoToCode(errno));
-    freeHostArgv(argv, argc);
+    freeHostArgv(argv, argc, argv_buf);
     LEAVE();
     return NULL;
 }
@@ -637,36 +674,6 @@ IMPORT_FN(reply_string_buffer) {
     return NULL;
 }
 
-IMPORT_FN(reply_longlong) {
-    ENTER();
-    RET_I32(ValkeyModule_ReplyWithLongLong(CTXARG(0), a[1].i64));
-    LEAVE();
-    return NULL;
-}
-
-IMPORT_FN(reply_null) {
-    ENTER();
-    RET_I32(ValkeyModule_ReplyWithNull(CTXARG(0)));
-    LEAVE();
-    return NULL;
-}
-
-IMPORT_FN(reply_bool) {
-    ENTER();
-    RET_I32(ValkeyModule_ReplyWithBool(CTXARG(0), a[1].i32));
-    LEAVE();
-    return NULL;
-}
-
-IMPORT_FN(reply_double) {
-    ENTER();
-    double d;
-    memcpy(&d, &a[1].f64, sizeof(d));
-    RET_I32(ValkeyModule_ReplyWithDouble(CTXARG(0), d));
-    LEAVE();
-    return NULL;
-}
-
 IMPORT_FN(reply_bignumber) {
     ENTER();
     const char *buf = gp(A32(1), A32(2));
@@ -686,27 +693,70 @@ IMPORT_FN(reply_verbatim) {
     return NULL;
 }
 
-IMPORT_FN(reply_aggregate) {
-    ENTER();
-    ValkeyModuleCtx *ctx = CTXARG(0);
-    long len = a[2].i32;
-    switch (a[1].i32) {
-    case 0: RET_I32(ValkeyModule_ReplyWithArray(ctx, len)); break;
-    case 1: RET_I32(ValkeyModule_ReplyWithMap(ctx, len)); break;
-    default: RET_I32(ValkeyModule_ReplyWithSet(ctx, len)); break;
+static void replyAggregate(ValkeyModuleCtx *ctx, int kind, long len) {
+    switch (kind) {
+    case 0: ValkeyModule_ReplyWithArray(ctx, len); break;
+    case 1: ValkeyModule_ReplyWithMap(ctx, len); break;
+    default: ValkeyModule_ReplyWithSet(ctx, len); break;
     }
-    LEAVE();
-    return NULL;
 }
 
-IMPORT_FN(reply_set_length) {
-    ENTER();
-    ValkeyModuleCtx *ctx = CTXARG(0);
-    long len = a[2].i32;
-    switch (a[1].i32) {
+static void replySetLength(ValkeyModuleCtx *ctx, int kind, long len) {
+    switch (kind) {
     case 0: ValkeyModule_ReplySetArrayLength(ctx, len); break;
     case 1: ValkeyModule_ReplySetMapLength(ctx, len); break;
     default: ValkeyModule_ReplySetSetLength(ctx, len); break;
+    }
+}
+
+/* A buffer of vkwReplyOp records (see abi.h), replayed in order. */
+IMPORT_FN(reply_batch) {
+    ENTER();
+    ValkeyModuleCtx *ctx = CTXARG(0);
+    uint32_t len = A32(2);
+    const uint8_t *buf = gp(A32(1), len);
+    if (!buf) TRAP("reply_batch: bad pointer");
+    size_t off = 0;
+    while (off < len) {
+        if (len - off < sizeof(vkwReplyOp)) TRAP("reply_batch: truncated record");
+        const vkwReplyOp *r = (const vkwReplyOp *)(buf + off);
+        const char *str = (const char *)(r + 1);
+        int is_str = r->op >= VKW_REPLY_STRING;
+        size_t size = is_str ? VKW_REPLY_OP_SIZE((size_t)r->len) : sizeof(vkwReplyOp);
+        if (size > len - off || (is_str && str[r->len] != '\0')) TRAP("reply_batch: truncated record");
+        switch (r->op) {
+        case VKW_REPLY_LONGLONG: ValkeyModule_ReplyWithLongLong(ctx, r->num); break;
+        case VKW_REPLY_NULL: ValkeyModule_ReplyWithNull(ctx); break;
+        case VKW_REPLY_BOOL: ValkeyModule_ReplyWithBool(ctx, r->arg); break;
+        case VKW_REPLY_DOUBLE: {
+            double d;
+            memcpy(&d, &r->num, sizeof(d));
+            ValkeyModule_ReplyWithDouble(ctx, d);
+            break;
+        }
+        case VKW_REPLY_AGGREGATE: replyAggregate(ctx, r->arg, r->num); break;
+        case VKW_REPLY_SET_LENGTH: replySetLength(ctx, r->arg, r->num); break;
+        case VKW_REPLY_STRING: ValkeyModule_ReplyWithStringBuffer(ctx, str, r->len); break;
+        case VKW_REPLY_SIMPLE_STRING: ValkeyModule_ReplyWithSimpleString(ctx, str); break;
+        case VKW_REPLY_ERROR:
+            if (r->arg == -1)
+                ValkeyModule_ReplyWithError(ctx, str);
+            else if (r->arg == -2)
+                ValkeyModule_ReplyWithErrorFormat(ctx, "%s", str);
+            else
+                ValkeyModule_ReplyWithCustomErrorFormat(ctx, r->arg, "%s", str);
+            break;
+        case VKW_REPLY_BIGNUMBER: ValkeyModule_ReplyWithBigNumber(ctx, str, r->len); break;
+        case VKW_REPLY_VERBATIM: {
+            char ext[4];
+            memcpy(ext, &r->arg, 4);
+            ext[3] = '\0';
+            ValkeyModule_ReplyWithVerbatimStringType(ctx, str, r->len, ext);
+            break;
+        }
+        default: TRAP("reply_batch: bad record");
+        }
+        off += size;
     }
     LEAVE();
     return NULL;
@@ -794,14 +844,9 @@ static const struct {
     IMP(reply_error, "iiii>i"),
     IMP(reply_simple_string, "iii>i"),
     IMP(reply_string_buffer, "iii>i"),
-    IMP(reply_longlong, "iI>i"),
-    IMP(reply_null, "i>i"),
-    IMP(reply_bool, "ii>i"),
-    IMP(reply_double, "iF>i"),
     IMP(reply_bignumber, "iii>i"),
     IMP(reply_verbatim, "iiii>i"),
-    IMP(reply_aggregate, "iii>i"),
-    IMP(reply_set_length, "iii>"),
+    IMP(reply_batch, "iii>"),
     IMP(dbg_log, "iii>"),
     IMP(dbg_flush, ">"),
     IMP(dbg_log_resp, "i>"),
@@ -1242,29 +1287,37 @@ static int createRuntime(ValkeyModuleCtx *ctx, int64_t max_memory, int signals_b
     wasmtime_error_t *err = NULL;
     wasm_trap_t *trap = NULL;
 
-    wasm_config_t *cfg = wasm_config_new();
-    wasmtime_config_wasm_exceptions_set(cfg, true);
-    wasmtime_config_signals_based_traps_set(cfg, signals_based_traps);
+    wasm_config_t *cfg = luawasmConfig(signals_based_traps);
     if (perfmap) wasmtime_config_profiler_set(cfg, WASMTIME_PROFILING_STRATEGY_PERFMAP);
-    /* Parallel compilation leaves one idle thread per core, each holding its
-     * own malloc arena (about 90 MB RSS on a 32 core box). */
-    wasmtime_config_parallel_compilation_set(cfg, false);
-    wasmtime_config_cranelift_opt_level_set(cfg, WASMTIME_OPT_LEVEL_SPEED);
-    /* Deep but legal recursion (e.g. converting a self-referencing table
-     * until Lua reports its stack limit) needs more than the 512 KiB default. */
-    wasmtime_config_max_wasm_stack_set(cfg, 4 << 20);
-    wasmtime_config_async_stack_size_set(cfg, 8 << 20); /* must exceed max_wasm_stack; async is unused */
     wt_engine = wasm_engine_new_with_config(cfg);
     if (!wt_engine) {
         ValkeyModule_Log(ctx, "warning", "luawasm: failed to create wasmtime engine");
         return -1;
     }
 
-    err = wasmtime_module_new(wt_engine, luawasm_guest_start, luawasm_guest_end - luawasm_guest_start, &wt_module);
+    /* The build precompiles the guest for this host with the default
+     * configuration. wasmtime refuses the artifact if the configuration or
+     * the CPU features differ; then the guest is compiled here instead. */
+    err = wasmtime_module_deserialize(wt_engine, luawasm_cwasm_start, luawasm_cwasm_end - luawasm_cwasm_start,
+                                      &wt_module);
     if (err) {
-        logError("compile guest", err, NULL);
-        return -1;
+        wasm_byte_vec_t msg = {0};
+        wasmtime_error_message(err, &msg);
+        wasmtime_error_delete(err);
+        ValkeyModule_Log(ctx, "notice", "luawasm: not using the precompiled guest (%.*s), compiling it",
+                         (int)msg.size, msg.data);
+        wasm_byte_vec_delete(&msg);
+        err = wasmtime_module_new(wt_engine, luawasm_guest_start, luawasm_guest_end - luawasm_guest_start, &wt_module);
+        if (err) {
+            logError("compile guest", err, NULL);
+            return -1;
+        }
     }
+    /* wasmtime copied what it needs; drop the embedded images' pages from RSS. */
+    uintptr_t pg = (uintptr_t)sysconf(_SC_PAGESIZE);
+    uintptr_t from = ((uintptr_t)luawasm_guest_start + pg - 1) & ~(pg - 1);
+    uintptr_t to = (uintptr_t)luawasm_cwasm_end & ~(pg - 1);
+    if (to > from) madvise((void *)from, to - from, MADV_DONTNEED);
 
     wt_linker = wasmtime_linker_new(wt_engine);
     err = wasmtime_linker_define_wasi(wt_linker);
@@ -1310,6 +1363,7 @@ static int createRuntime(ValkeyModuleCtx *ctx, int64_t max_memory, int signals_b
         return -1;
     }
     wt_memory = ex.of.memory;
+    memRefresh();
     for (int i = 0; i < EX_COUNT; i++) {
         if (!wasmtime_instance_export_get(cur, &wt_instance, export_names[i], strlen(export_names[i]), &ex) ||
             ex.kind != WASMTIME_EXTERN_FUNC) {
@@ -1346,7 +1400,7 @@ int ValkeyModule_OnLoad(ValkeyModuleCtx *ctx, ValkeyModuleString **argv, int arg
     if (ValkeyModule_Init(ctx, "lua", 1, VALKEYMODULE_APIVER_1) == VALKEYMODULE_ERR) return VALKEYMODULE_ERR;
 
     long long max_memory_mb = 0;
-    int signals_based_traps = 0;
+    int signals_based_traps = 1;
     int perfmap = 0;
     for (int i = 0; i + 1 < argc; i += 2) {
         const char *k = ValkeyModule_StringPtrLen(argv[i], NULL);

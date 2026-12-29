@@ -12,9 +12,23 @@ host imports.
 ```sh
 cd src/modules/luawasm
 ./fetch-deps.sh   # pinned wasi-sdk 35 and wasmtime 52.0.1 C API into .deps/ (x86_64 Linux)
-make              # guest/lua.wasm, then libvalkeyluawasm.so with the guest embedded
+make              # guest/lua.wasm, guest/lua.cwasm, then libvalkeyluawasm.so with both embedded
 ../../valkey-server --loadmodule $PWD/libvalkeyluawasm.so
 ```
+
+On hosts with glibc older than 2.27 (Amazon Linux 2 has 2.26) the prebuilt wasi-sdk
+`clang` and `wasm-ld` do not start. They were run there by pointing them at a newer
+loader and libc with patchelf:
+
+```sh
+for b in .deps/wasi-sdk/bin/clang-[0-9]* .deps/wasi-sdk/bin/lld; do
+    patchelf --set-interpreter /opt/vsc-sysroot/lib64/ld-linux-x86-64.so.2 \
+             --set-rpath '$ORIGIN/../lib:/opt/vsc-sysroot/lib64' "$(readlink -f "$b")"
+done
+```
+
+`/opt/vsc-sysroot` is any directory holding glibc 2.27 or newer. The host side
+(`libvalkeyluawasm.so`, `host/precompile`) builds with the system compiler.
 
 The server initializes its built-in Lua only when no `lua` engine is registered yet
 (`src/server.c`, `scriptingEngineManagerFind("lua")`), so the same binary runs either engine.
@@ -25,7 +39,7 @@ Module arguments:
 | Argument | Default | Meaning |
 |---|---|---|
 | `max-memory-mb <n>` | 0 (wasm32 limit, 4 GiB) | Hard cap on the guest's linear memory. |
-| `signals-based-traps <yes\|no>` | no | Let wasmtime use guard pages and SIGSEGV/SIGILL handlers instead of explicit bounds checks. Faster, but `CONFIG SET crash-log-enabled` reinstalls the server's handlers over wasmtime's, after which a guest trap crashes the server. |
+| `signals-based-traps <yes\|no>` | yes | Let wasmtime use guard pages and SIGSEGV/SIGILL handlers instead of explicit bounds checks in JIT code. wasmtime installs its handlers when the module loads, on top of the server's crash handler, and passes faults outside guest code on to it. `no` costs about 25% on CPU-bound scripts. |
 | `perfmap <yes\|no>` | no | Write `/tmp/perf-<pid>.map` so `perf` can name JIT-compiled guest functions. |
 
 `INFO lua` reports `lua_poisoned` and `lua_linear_memory_bytes`.
@@ -36,9 +50,19 @@ Module arguments:
 |---|---|---|
 | `abi.h` | both | Layout of every struct that crosses the boundary, errno codes. |
 | `guest/guest_api.c` | guest | `ValkeyModule_*` implementations bound by `ValkeyModule_Init()`, imports, exports. |
+| `guest/guest_malloc.c` | guest | Slab allocator for objects up to 512 bytes in front of dlmalloc (`--wrap=malloc` etc.). |
 | `guest/guest_resp.c` | guest | `src/resp_parser.c` (included unchanged) plus the reply-handler dispatch from `src/call_reply.c`. |
 | `host/luawasm.c` | host | wasmtime setup, import implementations, engine callbacks. |
+| `host/config.h` | host | wasmtime engine configuration, shared with the precompiler. |
+| `host/precompile.c` | build | Compiles `guest/lua.wasm` to `guest/lua.cwasm` at build time. |
 | `bench/bench.sh` | - | Native vs WASM benchmark on one box. |
+
+**Precompiled guest.** The build runs `host/precompile` to compile the guest with
+Cranelift for the build machine and embeds the artifact next to `lua.wasm`. Loading it
+takes a few milliseconds instead of a few hundred and skips the compiler's memory.
+wasmtime rejects the artifact when the engine configuration or CPU features differ (for
+example `signals-based-traps no`, or a module built on a newer CPU); the module then logs
+that and compiles `lua.wasm` at load time as before.
 
 ## Boundary
 
@@ -75,9 +99,12 @@ locally. So a `server.call` costs one crossing regardless of reply size, plus a 
 results carry `VKW_ERRNO_*` codes that the guest maps back, both the errno seen by reply
 handlers and the final one.
 
-**Replies to the client.** Each `ValkeyModule_ReplyWith*` is one import call that reads the
-guest buffer in place. Converting a 10k-element Lua table is 10k+ crossings; see the
-optimization notes in the PR.
+**Replies to the client.** `ValkeyModule_ReplyWith*` and `ReplySet*Length` append a record
+(`vkwReplyOp` in `abi.h`) to a 64 KiB guest buffer. One `reply_batch` import replays the
+buffer through the real API. The guest flushes it when it fills or the context changes,
+before any import that runs server code (`Call`, `CallArgv`, execution state, debugger),
+and before the engine exports return. A string too large for the buffer flushes it and
+goes through its own import.
 
 **Variadic APIs** (`Log`, `ReplyWithErrorFormat`, `ReplyWithCustomErrorFormat`,
 `CreateStringPrintf`, `Call`) are formatted or parsed in the guest and cross as plain

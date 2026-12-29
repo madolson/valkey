@@ -2480,6 +2480,18 @@ typedef void (*invalidFunctionWasCalledType)(void);
 __attribute__((noinline)) static void sigsegvHandler(int sig, siginfo_t *info, void *secret) {
     UNUSED(secret);
     UNUSED(info);
+    /* crash-log-enabled is checked here instead of by installing and removing
+     * the handler, so that changing it never replaces a handler a module
+     * installed on top of this one and that chains to it. */
+    if (!server.crashlog_enabled) {
+        struct sigaction act;
+        sigemptyset(&act.sa_mask);
+        act.sa_flags = 0;
+        act.sa_handler = SIG_DFL;
+        sigaction(sig, &act, NULL);
+        raise(sig);
+        return;
+    }
     int print_full_crash_info = 1;
     /* Check if it is safe to enter the signal handler. second thread crashing at the same time will deadlock. */
     if (pthread_mutex_lock(&signal_handler_lock) == EDEADLK) {
@@ -2572,13 +2584,11 @@ void setupSigSegvHandler(void) {
      * Otherwise, sa_handler is used. */
     act.sa_flags = SA_NODEFER | SA_SIGINFO;
     act.sa_sigaction = sigsegvHandler;
-    if (server.crashlog_enabled) {
-        sigaction(SIGSEGV, &act, NULL);
-        sigaction(SIGBUS, &act, NULL);
-        sigaction(SIGFPE, &act, NULL);
-        sigaction(SIGILL, &act, NULL);
-        sigaction(SIGABRT, &act, NULL);
-    }
+    sigaction(SIGSEGV, &act, NULL);
+    sigaction(SIGBUS, &act, NULL);
+    sigaction(SIGFPE, &act, NULL);
+    sigaction(SIGILL, &act, NULL);
+    sigaction(SIGABRT, &act, NULL);
 }
 
 void removeSigSegvHandlers(void) {

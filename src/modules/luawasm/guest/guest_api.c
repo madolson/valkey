@@ -87,22 +87,12 @@ IMPORT(reply_simple_string)
 int host_reply_simple_string(h32 ctx, const char *msg, size_t len);
 IMPORT(reply_string_buffer)
 int host_reply_string_buffer(h32 ctx, const char *buf, size_t len);
-IMPORT(reply_longlong)
-int host_reply_longlong(h32 ctx, long long ll);
-IMPORT(reply_null)
-int host_reply_null(h32 ctx);
-IMPORT(reply_bool)
-int host_reply_bool(h32 ctx, int b);
-IMPORT(reply_double)
-int host_reply_double(h32 ctx, double d);
 IMPORT(reply_bignumber)
 int host_reply_bignumber(h32 ctx, const char *buf, size_t len);
 IMPORT(reply_verbatim)
 int host_reply_verbatim(h32 ctx, const char *buf, size_t len, const char *ext);
-IMPORT(reply_aggregate)
-int host_reply_aggregate(h32 ctx, int kind, long len);
-IMPORT(reply_set_length)
-void host_reply_set_length(h32 ctx, int kind, long len);
+IMPORT(reply_batch)
+void host_reply_batch(h32 ctx, const void *buf, size_t len);
 IMPORT(dbg_log)
 void host_dbg_log(const char *msg, size_t len, int truncate);
 IMPORT(dbg_flush)
@@ -111,6 +101,8 @@ IMPORT(dbg_log_resp)
 void host_dbg_log_resp(const char *reply);
 IMPORT(dbg_process)
 int host_dbg_process(int *client_disconnected, char *errdst, size_t errcap);
+
+static void replyFlush(void);
 
 /* ------------------------------------------------------------------------- */
 /* Contexts                                                                  */
@@ -182,14 +174,20 @@ struct ValkeyModuleString {
 };
 _Static_assert(sizeof(struct ValkeyModuleString) == sizeof(vkwString), "string layout");
 
-static ValkeyModuleString *strNew(const char *p, size_t len) {
-    ValkeyModuleString *s = gAlloc(sizeof(*s));
-    s->ptr = gAlloc(len + 1);
-    if (len) memcpy(s->ptr, p, len);
+/* A string whose bytes follow the struct in the same allocation. */
+static ValkeyModuleString *strAlloc(size_t len) {
+    ValkeyModuleString *s = gAlloc(sizeof(*s) + len + 1);
+    s->ptr = (char *)(s + 1);
     s->ptr[len] = '\0';
     s->len = len;
     s->cap = len;
-    s->flags = 0;
+    s->flags = VKW_STR_INLINE;
+    return s;
+}
+
+static ValkeyModuleString *strNew(const char *p, size_t len) {
+    ValkeyModuleString *s = strAlloc(len);
+    if (len) memcpy(s->ptr, p, len);
     return s;
 }
 
@@ -206,11 +204,8 @@ static ValkeyModuleString *strVPrintf(const char *fmt, va_list ap) {
     va_end(cp);
     if (n < 0) n = 0;
     if ((size_t)n < sizeof(buf)) return strNew(buf, n);
-    ValkeyModuleString *s = gAlloc(sizeof(*s));
-    s->ptr = gAlloc(n + 1);
+    ValkeyModuleString *s = strAlloc(n);
     vsnprintf(s->ptr, n + 1, fmt, ap);
-    s->len = s->cap = n;
-    s->flags = 0;
     return s;
 }
 
@@ -226,7 +221,7 @@ static ValkeyModuleString *gCreateStringPrintf(ValkeyModuleCtx *ctx, const char 
 static void gFreeString(ValkeyModuleCtx *ctx, ValkeyModuleString *s) {
     (void)ctx;
     if (!s || (s->flags & VKW_STR_BORROWED)) return;
-    free(s->ptr);
+    if (!(s->flags & VKW_STR_INLINE)) free(s->ptr);
     free(s);
 }
 
@@ -240,7 +235,14 @@ static int gStringAppendBuffer(ValkeyModuleCtx *ctx, ValkeyModuleString *s, cons
     if (s->flags & VKW_STR_BORROWED) return VALKEYMODULE_ERR;
     if (s->len + len > s->cap) {
         size_t ncap = (s->len + len) * 2;
-        s->ptr = gRealloc(s->ptr, ncap + 1);
+        if (s->flags & VKW_STR_INLINE) {
+            char *p = gAlloc(ncap + 1);
+            memcpy(p, s->ptr, s->len);
+            s->ptr = p;
+            s->flags &= ~VKW_STR_INLINE;
+        } else {
+            s->ptr = gRealloc(s->ptr, ncap + 1);
+        }
         s->cap = ncap;
     }
     memcpy(s->ptr + s->len, buf, len);
@@ -365,6 +367,7 @@ static ValkeyModuleCallReply *gCall(ValkeyModuleCtx *ctx, const char *cmd, const
     }
     va_end(ap);
     flags[nflags] = '\0';
+    replyFlush();
     h32 h = host_call(H(ctx), cmd, flags, argv, argc);
     for (int i = 0; i < argc; i++) gFreeString(NULL, argv[i]);
     return replyWrap(h, NULL);
@@ -445,6 +448,7 @@ static int gCallArgv(ValkeyModuleCtx *ctx,
                      const ValkeyModuleReplyHandlers *handlers,
                      void *reply_ctx) {
     vkwCallResult res = {.buf = (uint32_t)(uintptr_t)call_scratch, .cap = CALL_SCRATCH_SIZE};
+    replyFlush();
     host_call_argv(H(ctx), argv, argc, flags, &res);
     if (handlers && res.len) {
         char *buf = (char *)(uintptr_t)res.buf;
@@ -507,11 +511,9 @@ static ValkeyModuleString *gGetCurrentUserName(ValkeyModuleCtx *ctx) {
     char buf[512];
     size_t n = host_current_user_name(H(ctx), buf, sizeof(buf));
     if (n < sizeof(buf)) return strNew(buf, n);
-    ValkeyModuleString *s = strNew("", 0);
-    s->ptr = gRealloc(s->ptr, n + 1);
+    ValkeyModuleString *s = strAlloc(n);
     host_current_user_name(H(ctx), s->ptr, n + 1);
     s->ptr[n] = '\0';
-    s->len = s->cap = n;
     return s;
 }
 
@@ -534,6 +536,7 @@ static int gACLCheckPermissions(ValkeyModuleUser *u,
 }
 
 static ValkeyModuleScriptingEngineExecutionState gGetFunctionExecutionState(ValkeyModuleScriptingEngineServerRuntimeCtx *run) {
+    replyFlush();
     return host_exec_state(H(run));
 }
 
@@ -547,12 +550,61 @@ enum {
     AGG_SET = 2
 };
 
+/* Replies are encoded into a buffer and handed to the host in one crossing
+ * (host_reply_batch). The buffer is flushed when it fills, when the context
+ * changes, before any import that runs server code and before the exports
+ * that can reply return to the host. Records are vkwReplyOp plus, for
+ * strings, len bytes and a NUL. Larger strings go straight to their own
+ * import after a flush. */
+#define REPLY_BUF_SIZE (64 * 1024)
+static _Alignas(8) unsigned char reply_buf[REPLY_BUF_SIZE];
+static size_t reply_len = 0;
+static h32 reply_ctx = 0;
+
+static void replyFlush(void) {
+    if (!reply_len) return;
+    host_reply_batch(reply_ctx, reply_buf, reply_len);
+    reply_len = 0;
+}
+
+/* Room for one record with extra string bytes, or NULL if it never fits. */
+static vkwReplyOp *replyAdd(ValkeyModuleCtx *ctx, int op, size_t extra, int is_str) {
+    size_t need = is_str ? VKW_REPLY_OP_SIZE(extra) : sizeof(vkwReplyOp);
+    if (need > REPLY_BUF_SIZE) {
+        replyFlush();
+        return NULL;
+    }
+    h32 h = H(ctx);
+    if (h != reply_ctx || reply_len + need > REPLY_BUF_SIZE) {
+        replyFlush();
+        reply_ctx = h;
+    }
+    vkwReplyOp *r = (vkwReplyOp *)(reply_buf + reply_len);
+    reply_len += need;
+    r->op = op;
+    r->len = extra;
+    return r;
+}
+
+static int replyStr(ValkeyModuleCtx *ctx, int op, int32_t arg, const char *buf, size_t len) {
+    vkwReplyOp *r = replyAdd(ctx, op, len, 1);
+    if (!r) return -1;
+    r->arg = arg;
+    if (len) memcpy(r + 1, buf, len);
+    ((char *)(r + 1))[len] = '\0';
+    return VALKEYMODULE_OK;
+}
+
+static int replyError(ValkeyModuleCtx *ctx, int update_stats, const char *msg, size_t len) {
+    if (replyStr(ctx, VKW_REPLY_ERROR, update_stats, msg, len) == VALKEYMODULE_OK) return VALKEYMODULE_OK;
+    return host_reply_error(H(ctx), update_stats, msg, len);
+}
 static int gReplyWithError(ValkeyModuleCtx *ctx, const char *err) {
-    return host_reply_error(H(ctx), -1, err, strlen(err));
+    return replyError(ctx, -1, err, strlen(err));
 }
 static int replyErrorV(ValkeyModuleCtx *ctx, int update_stats, const char *fmt, va_list ap) {
     ValkeyModuleString *s = strVPrintf(fmt, ap);
-    int r = host_reply_error(H(ctx), update_stats, s->ptr, s->len);
+    int r = replyError(ctx, update_stats, s->ptr, s->len);
     gFreeString(NULL, s);
     return r;
 }
@@ -571,46 +623,62 @@ static int gReplyWithCustomErrorFormat(ValkeyModuleCtx *ctx, int update_error_st
     return r;
 }
 static int gReplyWithSimpleString(ValkeyModuleCtx *ctx, const char *msg) {
-    return host_reply_simple_string(H(ctx), msg, strlen(msg));
+    size_t len = strlen(msg);
+    if (replyStr(ctx, VKW_REPLY_SIMPLE_STRING, 0, msg, len) == VALKEYMODULE_OK) return VALKEYMODULE_OK;
+    return host_reply_simple_string(H(ctx), msg, len);
 }
 static int gReplyWithStringBuffer(ValkeyModuleCtx *ctx, const char *buf, size_t len) {
+    if (replyStr(ctx, VKW_REPLY_STRING, 0, buf, len) == VALKEYMODULE_OK) return VALKEYMODULE_OK;
     return host_reply_string_buffer(H(ctx), buf, len);
 }
-static int gReplyWithLongLong(ValkeyModuleCtx *ctx, long long ll) {
-    return host_reply_longlong(H(ctx), ll);
-}
-static int gReplyWithNull(ValkeyModuleCtx *ctx) {
-    return host_reply_null(H(ctx));
-}
-static int gReplyWithBool(ValkeyModuleCtx *ctx, int b) {
-    return host_reply_bool(H(ctx), b);
-}
-static int gReplyWithDouble(ValkeyModuleCtx *ctx, double d) {
-    return host_reply_double(H(ctx), d);
-}
 static int gReplyWithBigNumber(ValkeyModuleCtx *ctx, const char *b, size_t len) {
+    if (replyStr(ctx, VKW_REPLY_BIGNUMBER, 0, b, len) == VALKEYMODULE_OK) return VALKEYMODULE_OK;
     return host_reply_bignumber(H(ctx), b, len);
 }
 static int gReplyWithVerbatimStringType(ValkeyModuleCtx *ctx, const char *b, size_t len, const char *ext) {
+    int32_t e;
+    memcpy(&e, ext, 3);
+    ((char *)&e)[3] = '\0';
+    if (replyStr(ctx, VKW_REPLY_VERBATIM, e, b, len) == VALKEYMODULE_OK) return VALKEYMODULE_OK;
     return host_reply_verbatim(H(ctx), b, len, ext);
 }
+static int replyNum(ValkeyModuleCtx *ctx, int op, int32_t arg, int64_t num) {
+    vkwReplyOp *r = replyAdd(ctx, op, 0, 0);
+    r->arg = arg;
+    r->num = num;
+    return VALKEYMODULE_OK;
+}
+static int gReplyWithLongLong(ValkeyModuleCtx *ctx, long long ll) {
+    return replyNum(ctx, VKW_REPLY_LONGLONG, 0, ll);
+}
+static int gReplyWithNull(ValkeyModuleCtx *ctx) {
+    return replyNum(ctx, VKW_REPLY_NULL, 0, 0);
+}
+static int gReplyWithBool(ValkeyModuleCtx *ctx, int b) {
+    return replyNum(ctx, VKW_REPLY_BOOL, b, 0);
+}
+static int gReplyWithDouble(ValkeyModuleCtx *ctx, double d) {
+    int64_t bits;
+    memcpy(&bits, &d, sizeof(bits));
+    return replyNum(ctx, VKW_REPLY_DOUBLE, 0, bits);
+}
 static int gReplyWithArray(ValkeyModuleCtx *ctx, long len) {
-    return host_reply_aggregate(H(ctx), AGG_ARRAY, len);
+    return replyNum(ctx, VKW_REPLY_AGGREGATE, AGG_ARRAY, len);
 }
 static int gReplyWithMap(ValkeyModuleCtx *ctx, long len) {
-    return host_reply_aggregate(H(ctx), AGG_MAP, len);
+    return replyNum(ctx, VKW_REPLY_AGGREGATE, AGG_MAP, len);
 }
 static int gReplyWithSet(ValkeyModuleCtx *ctx, long len) {
-    return host_reply_aggregate(H(ctx), AGG_SET, len);
+    return replyNum(ctx, VKW_REPLY_AGGREGATE, AGG_SET, len);
 }
 static void gReplySetArrayLength(ValkeyModuleCtx *ctx, long len) {
-    host_reply_set_length(H(ctx), AGG_ARRAY, len);
+    replyNum(ctx, VKW_REPLY_SET_LENGTH, AGG_ARRAY, len);
 }
 static void gReplySetMapLength(ValkeyModuleCtx *ctx, long len) {
-    host_reply_set_length(H(ctx), AGG_MAP, len);
+    replyNum(ctx, VKW_REPLY_SET_LENGTH, AGG_MAP, len);
 }
 static void gReplySetSetLength(ValkeyModuleCtx *ctx, long len) {
-    host_reply_set_length(H(ctx), AGG_SET, len);
+    replyNum(ctx, VKW_REPLY_SET_LENGTH, AGG_SET, len);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -619,17 +687,21 @@ static void gReplySetSetLength(ValkeyModuleCtx *ctx, long len) {
 
 static void gDebuggerLog(ValkeyModuleString *msg, int truncate) {
     /* Native semantics: ownership of msg moves to the debugger log. */
+    replyFlush();
     host_dbg_log(msg->ptr, msg->len, truncate);
     gFreeString(NULL, msg);
 }
 static void gDebuggerFlushLogs(void) {
+    replyFlush();
     host_dbg_flush();
 }
 static void gDebuggerLogRespReplyStr(const char *reply) {
+    replyFlush();
     host_dbg_log_resp(reply);
 }
 static void gDebuggerProcessCommands(int *client_disconnected, ValkeyModuleString **err) {
     char buf[1024];
+    replyFlush();
     int n = host_dbg_process(client_disconnected, buf, sizeof(buf));
     if (n < 0) {
         *err = NULL;
@@ -805,6 +877,7 @@ void vkwCall(h32 ctx,
              size_t nargs) {
     engine_methods.call_function(CTX(ctx), engine_ctx, (void *)(uintptr_t)run_ctx, cf, type, argv, nkeys,
                                  argv + nkeys, nargs);
+    replyFlush();
 }
 
 EXPORT(vkw_free_function)
@@ -853,21 +926,26 @@ int vkwDebuggerEnable(h32 ctx, int type, const ValkeyModuleScriptingEngineDebugg
 EXPORT(vkw_debugger_disable)
 void vkwDebuggerDisable(h32 ctx, int type) {
     engine_methods.debugger_disable(CTX(ctx), engine_ctx, type);
+    replyFlush();
 }
 EXPORT(vkw_debugger_start)
 void vkwDebuggerStart(h32 ctx, int type, ValkeyModuleString *source) {
     engine_methods.debugger_start(CTX(ctx), engine_ctx, type, source);
+    replyFlush();
 }
 EXPORT(vkw_debugger_end)
 void vkwDebuggerEnd(h32 ctx, int type) {
     engine_methods.debugger_end(CTX(ctx), engine_ctx, type);
+    replyFlush();
 }
 EXPORT(vkw_debugger_cmd)
 int vkwDebuggerCmd(ValkeyModuleScriptingEngineDebuggerCommandHandlerFunc handler,
                    ValkeyModuleString **argv,
                    size_t argc,
                    void *context) {
-    return handler(argv, argc, context ? context : engine_ctx);
+    int r = handler(argv, argc, context ? context : engine_ctx);
+    replyFlush();
+    return r;
 }
 
 _Static_assert(sizeof(ValkeyModuleScriptingEngineCompiledFunction) == sizeof(vkwCompiledFunction), "cf layout");
