@@ -174,14 +174,20 @@ struct ValkeyModuleString {
 };
 _Static_assert(sizeof(struct ValkeyModuleString) == sizeof(vkwString), "string layout");
 
-static ValkeyModuleString *strNew(const char *p, size_t len) {
-    ValkeyModuleString *s = gAlloc(sizeof(*s));
-    s->ptr = gAlloc(len + 1);
-    if (len) memcpy(s->ptr, p, len);
+/* A string whose bytes follow the struct in the same allocation. */
+static ValkeyModuleString *strAlloc(size_t len) {
+    ValkeyModuleString *s = gAlloc(sizeof(*s) + len + 1);
+    s->ptr = (char *)(s + 1);
     s->ptr[len] = '\0';
     s->len = len;
     s->cap = len;
-    s->flags = 0;
+    s->flags = VKW_STR_INLINE;
+    return s;
+}
+
+static ValkeyModuleString *strNew(const char *p, size_t len) {
+    ValkeyModuleString *s = strAlloc(len);
+    if (len) memcpy(s->ptr, p, len);
     return s;
 }
 
@@ -198,11 +204,8 @@ static ValkeyModuleString *strVPrintf(const char *fmt, va_list ap) {
     va_end(cp);
     if (n < 0) n = 0;
     if ((size_t)n < sizeof(buf)) return strNew(buf, n);
-    ValkeyModuleString *s = gAlloc(sizeof(*s));
-    s->ptr = gAlloc(n + 1);
+    ValkeyModuleString *s = strAlloc(n);
     vsnprintf(s->ptr, n + 1, fmt, ap);
-    s->len = s->cap = n;
-    s->flags = 0;
     return s;
 }
 
@@ -218,7 +221,7 @@ static ValkeyModuleString *gCreateStringPrintf(ValkeyModuleCtx *ctx, const char 
 static void gFreeString(ValkeyModuleCtx *ctx, ValkeyModuleString *s) {
     (void)ctx;
     if (!s || (s->flags & VKW_STR_BORROWED)) return;
-    free(s->ptr);
+    if (!(s->flags & VKW_STR_INLINE)) free(s->ptr);
     free(s);
 }
 
@@ -232,7 +235,14 @@ static int gStringAppendBuffer(ValkeyModuleCtx *ctx, ValkeyModuleString *s, cons
     if (s->flags & VKW_STR_BORROWED) return VALKEYMODULE_ERR;
     if (s->len + len > s->cap) {
         size_t ncap = (s->len + len) * 2;
-        s->ptr = gRealloc(s->ptr, ncap + 1);
+        if (s->flags & VKW_STR_INLINE) {
+            char *p = gAlloc(ncap + 1);
+            memcpy(p, s->ptr, s->len);
+            s->ptr = p;
+            s->flags &= ~VKW_STR_INLINE;
+        } else {
+            s->ptr = gRealloc(s->ptr, ncap + 1);
+        }
         s->cap = ncap;
     }
     memcpy(s->ptr + s->len, buf, len);
@@ -501,11 +511,9 @@ static ValkeyModuleString *gGetCurrentUserName(ValkeyModuleCtx *ctx) {
     char buf[512];
     size_t n = host_current_user_name(H(ctx), buf, sizeof(buf));
     if (n < sizeof(buf)) return strNew(buf, n);
-    ValkeyModuleString *s = strNew("", 0);
-    s->ptr = gRealloc(s->ptr, n + 1);
+    ValkeyModuleString *s = strAlloc(n);
     host_current_user_name(H(ctx), s->ptr, n + 1);
     s->ptr[n] = '\0';
-    s->len = s->cap = n;
     return s;
 }
 

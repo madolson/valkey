@@ -255,29 +255,30 @@ static uint32_t marshalStrings(int which, ValkeyModuleString **v, size_t n) {
     return block;
 }
 
-/* Host strings for a guest argv array (array of vkwString pointers). The
- * caller frees them with freeHostArgv(). */
-static ValkeyModuleString **hostArgv(uint32_t argvp, int argc) {
+/* Host strings for a guest argv array (array of vkwString pointers), in buf
+ * when argc fits (ARGV_STACK) or in a new allocation. The caller frees them
+ * with freeHostArgv(). */
+#define ARGV_STACK 16
+
+static ValkeyModuleString **hostArgv(uint32_t argvp, int argc, ValkeyModuleString **buf) {
     if (argc < 0) return NULL;
     uint32_t *gv = gp(argvp, (uint64_t)argc * sizeof(uint32_t));
     if (!gv && argc) return NULL;
-    ValkeyModuleString **argv = ValkeyModule_Alloc(sizeof(*argv) * (argc ? argc : 1));
+    ValkeyModuleString **argv = argc <= ARGV_STACK ? buf : ValkeyModule_Alloc(sizeof(*argv) * argc);
     for (int i = 0; i < argc; i++) {
-        /* Re-read each time: gp() is the only safe way to touch guest memory. */
-        uint32_t sp = ((uint32_t *)gp(argvp, (uint64_t)argc * sizeof(uint32_t)))[i];
-        argv[i] = gstringToHost(sp);
+        argv[i] = gstringToHost(gv[i]);
         if (!argv[i]) {
             for (int j = 0; j < i; j++) ValkeyModule_FreeString(NULL, argv[j]);
-            ValkeyModule_Free(argv);
+            if (argv != buf) ValkeyModule_Free(argv);
             return NULL;
         }
     }
     return argv;
 }
 
-static void freeHostArgv(ValkeyModuleString **argv, int argc) {
+static void freeHostArgv(ValkeyModuleString **argv, int argc, ValkeyModuleString **buf) {
     for (int i = 0; i < argc; i++) ValkeyModule_FreeString(NULL, argv[i]);
-    ValkeyModule_Free(argv);
+    if (argv != buf) ValkeyModule_Free(argv);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -393,12 +394,13 @@ IMPORT_FN(call) {
     const char *flags = gstr(A32(2));
     int argc = a[4].i32;
     if (!cmd || !flags || strlen(flags) > 30) TRAP("call: bad pointer");
-    ValkeyModuleString **argv = hostArgv(A32(3), argc);
+    ValkeyModuleString *argv_buf[ARGV_STACK];
+    ValkeyModuleString **argv = hostArgv(A32(3), argc, argv_buf);
     if (!argv) TRAP("call: bad argv");
     char fmt[34];
     snprintf(fmt, sizeof(fmt), "v%s", flags);
     ValkeyModuleCallReply *r = ValkeyModule_Call(CTXARG(0), cmd, fmt, argv, (size_t)argc);
-    freeHostArgv(argv, argc);
+    freeHostArgv(argv, argc, argv_buf);
     RET_I32(hput(r));
     LEAVE();
     return NULL;
@@ -511,12 +513,13 @@ static ValkeyModuleReplyHandlers call_argv_handlers = {
 IMPORT_FN(call_argv) {
     ENTER();
     int argc = a[2].i32;
-    ValkeyModuleString **argv = hostArgv(A32(1), argc);
+    ValkeyModuleString *argv_buf[ARGV_STACK];
+    ValkeyModuleString **argv = hostArgv(A32(1), argc, argv_buf);
     if (!argv) TRAP("call_argv: bad argv");
     callArgvCtx c = {.res = A32(4), .failed = 0};
     vkwCallResult *r = gp(c.res, sizeof(*r));
     if (!r) {
-        freeHostArgv(argv, argc);
+        freeHostArgv(argv, argc, argv_buf);
         TRAP("call_argv: bad result pointer");
     }
     r->len = 0;
@@ -524,7 +527,7 @@ IMPORT_FN(call_argv) {
     errno = 0;
     int ret = ValkeyModule_CallArgv(CTXARG(0), argv, argc, a[3].i32, &call_argv_handlers, &c);
     int final_errno = errnoToCode(errno);
-    freeHostArgv(argv, argc);
+    freeHostArgv(argv, argc, argv_buf);
     if (c.failed || poisoned) TRAP("call_argv: failed to copy reply into guest");
     r = gp(c.res, sizeof(*r));
     if (!r) TRAP("call_argv: bad result pointer");
@@ -615,13 +618,14 @@ IMPORT_FN(free_user) {
 IMPORT_FN(acl_check) {
     ENTER();
     int argc = a[2].i32;
-    ValkeyModuleString **argv = hostArgv(A32(1), argc);
+    ValkeyModuleString *argv_buf[ARGV_STACK];
+    ValkeyModuleString **argv = hostArgv(A32(1), argc, argv_buf);
     if (!argv) TRAP("acl_check: bad argv");
     /* 0 on success, otherwise 1 + the VKW_ERRNO_* code the caller checks. */
     errno = 0;
     int r = ValkeyModule_ACLCheckPermissions(hget(A32(0)), argv, argc, a[3].i32, NULL);
     RET_I32(r == VALKEYMODULE_OK ? 0 : 1 + errnoToCode(errno));
-    freeHostArgv(argv, argc);
+    freeHostArgv(argv, argc, argv_buf);
     LEAVE();
     return NULL;
 }

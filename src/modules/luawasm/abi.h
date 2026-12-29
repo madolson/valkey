@@ -33,6 +33,7 @@ typedef struct vkwString {
 } vkwString;
 
 #define VKW_STR_BORROWED (1u << 0) /* Points into a host-written block; FreeString is a no-op. */
+#define VKW_STR_INLINE (1u << 1)   /* Guest only: ptr is the same allocation as the struct. */
 
 /* Out-parameter of the call_argv import. The guest fills buf/cap with a
  * scratch buffer; if the reply does not fit, the host allocates a new buffer
