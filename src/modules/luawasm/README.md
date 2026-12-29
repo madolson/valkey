@@ -25,7 +25,7 @@ Module arguments:
 | Argument | Default | Meaning |
 |---|---|---|
 | `max-memory-mb <n>` | 0 (wasm32 limit, 4 GiB) | Hard cap on the guest's linear memory. |
-| `signals-based-traps <yes\|no>` | no | Let wasmtime use guard pages and SIGSEGV/SIGILL handlers instead of explicit bounds checks. Faster, but `CONFIG SET crash-log-enabled` reinstalls the server's handlers over wasmtime's, after which a guest trap crashes the server. |
+| `signals-based-traps <yes\|no>` | yes | Let wasmtime use guard pages and SIGSEGV/SIGILL handlers instead of explicit bounds checks in JIT code. wasmtime installs its handlers when the module loads, on top of the server's crash handler, and passes faults outside guest code on to it. `no` costs about 25% on CPU-bound scripts. |
 | `perfmap <yes\|no>` | no | Write `/tmp/perf-<pid>.map` so `perf` can name JIT-compiled guest functions. |
 
 `INFO lua` reports `lua_poisoned` and `lua_linear_memory_bytes`.

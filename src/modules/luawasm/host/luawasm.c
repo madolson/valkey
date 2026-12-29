@@ -22,7 +22,7 @@
  * Module arguments:
  *   max-memory-mb <n>          Linear memory cap (default 0: the wasm32 limit, 4 GiB).
  *   signals-based-traps <yes|no>  Use guard pages and signal handlers for
- *                              bounds checks (default no, see README).
+ *                              bounds checks (default yes, see README).
  *   perfmap <yes|no>           Write /tmp/perf-<pid>.map so perf can name JIT code.
  */
 
@@ -1346,7 +1346,7 @@ int ValkeyModule_OnLoad(ValkeyModuleCtx *ctx, ValkeyModuleString **argv, int arg
     if (ValkeyModule_Init(ctx, "lua", 1, VALKEYMODULE_APIVER_1) == VALKEYMODULE_ERR) return VALKEYMODULE_ERR;
 
     long long max_memory_mb = 0;
-    int signals_based_traps = 0;
+    int signals_based_traps = 1;
     int perfmap = 0;
     for (int i = 0; i + 1 < argc; i += 2) {
         const char *k = ValkeyModule_StringPtrLen(argv[i], NULL);
