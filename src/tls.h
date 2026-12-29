@@ -27,9 +27,10 @@
 
 /* TLS reload functions - only available when TLS is built-in, not as a module */
 #if defined(USE_OPENSSL) && USE_OPENSSL == 1 /* BUILD_YES */
+struct tlsReloadSnapshot;
 void tlsReconfigureIfNeeded(void);
 void tlsApplyPendingReload(void);
-void tlsConfigureAsync(void);
+void tlsConfigureAsync(struct tlsReloadSnapshot *snapshot);
 #endif
 
 #endif /* __VALKEY_TLS_H */

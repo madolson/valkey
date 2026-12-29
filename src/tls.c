@@ -757,6 +757,9 @@ static SSL_CTX *createSSLContext(serverTLSContextConfig *ctx_config, int protoco
 #endif
     }
 
+    /* The passphrase belongs to ctx_config, which the context can outlive. */
+    SSL_CTX_set_default_passwd_cb_userdata(ctx, NULL);
+
     /* Loading the alternate certificate moved the current certificate to its slot,
      * and outgoing TLS 1.2 connections pick their client certificate from there.
      * Leave it on the lowest slot, which is where it sat before dual certificates. */
@@ -772,12 +775,18 @@ error:
     return NULL;
 }
 
+/* Whether the current settings can't work without a CA certificate. */
+static bool tlsNeedsCaCert(void) {
+    return server.tls_auth_clients != TLS_CLIENT_AUTH_NO || server.tls_cluster || server.tls_replication;
+}
+
 /* Helper function to create SSL contexts from config.
  * This does the CPU-intensive work of parsing certificates and creating SSL contexts.
  * Returns C_OK on success, C_ERR on failure.
  * On success, *ctx and *client_ctx are set (client_ctx may be NULL).
  * On failure, both are set to NULL. */
 static int tlsCreateContexts(serverTLSContextConfig *ctx_config,
+                             bool needs_ca_cert,
                              SSL_CTX **out_ctx,
                              SSL_CTX **out_client_ctx,
                              tlsServerCertInfo *out_info) {
@@ -805,8 +814,7 @@ static int tlsCreateContexts(serverTLSContextConfig *ctx_config,
         goto error;
     }
 
-    if (((server.tls_auth_clients != TLS_CLIENT_AUTH_NO) || server.tls_cluster || server.tls_replication) &&
-        !ctx_config->ca_cert_file && !ctx_config->ca_cert_dir) {
+    if (needs_ca_cert && !ctx_config->ca_cert_file && !ctx_config->ca_cert_dir) {
         serverLog(LL_WARNING, "Either tls-ca-cert-file or tls-ca-cert-dir must be specified when tls-cluster, "
                               "tls-replication or tls-auth-clients are enabled!");
         goto error;
@@ -934,6 +942,14 @@ typedef struct {
     time_t client_key_file_mtime;
 } tlsMaterialsMetadata;
 
+/* Everything a background reload reads that the main thread can change, copied on
+ * the main thread when the job is queued. */
+typedef struct tlsReloadSnapshot {
+    serverTLSContextConfig config;
+    tlsMaterialsMetadata active_metadata;
+    bool needs_ca_cert;
+} tlsReloadSnapshot;
+
 /* Pending TLS reload that holds both SSL contexts and their metadata.
  * Updated serially by BIO thread, applied atomically by main thread. */
 typedef struct {
@@ -941,6 +957,7 @@ typedef struct {
     SSL_CTX *client_ctx;
     tlsMaterialsMetadata metadata;
     tlsServerCertInfo cert_info;
+    tlsReloadSnapshot *snapshot;
 } tlsPendingReload;
 
 /* Last known (active) TLS materials metadata */
@@ -1079,17 +1096,58 @@ static _Atomic long long lastTlsConfigureTime = 0;
 static tlsPendingReload pending_reload = {0};
 static pthread_mutex_t pending_reload_mutex = PTHREAD_MUTEX_INITIALIZER;
 
+/* Every string in serverTLSContextConfig. */
+static const size_t tls_config_strings[] = {
+    offsetof(serverTLSContextConfig, cert_file),
+    offsetof(serverTLSContextConfig, key_file),
+    offsetof(serverTLSContextConfig, key_file_pass),
+    offsetof(serverTLSContextConfig, client_cert_file),
+    offsetof(serverTLSContextConfig, client_key_file),
+    offsetof(serverTLSContextConfig, client_key_file_pass),
+    offsetof(serverTLSContextConfig, alt_cert_file),
+    offsetof(serverTLSContextConfig, alt_key_file),
+    offsetof(serverTLSContextConfig, alt_key_file_pass),
+    offsetof(serverTLSContextConfig, dh_params_file),
+    offsetof(serverTLSContextConfig, ca_cert_file),
+    offsetof(serverTLSContextConfig, ca_cert_dir),
+    offsetof(serverTLSContextConfig, protocols),
+    offsetof(serverTLSContextConfig, ciphers),
+    offsetof(serverTLSContextConfig, ciphersuites),
+    offsetof(serverTLSContextConfig, groups),
+};
+
+static tlsReloadSnapshot *tlsCreateReloadSnapshot(void) {
+    tlsReloadSnapshot *snapshot = zmalloc(sizeof(*snapshot));
+    snapshot->config = server.tls_ctx_config;
+    for (size_t i = 0; i < sizeof(tls_config_strings) / sizeof(tls_config_strings[0]); i++) {
+        char **str = (char **)((char *)&snapshot->config + tls_config_strings[i]);
+        if (*str) *str = zstrdup(*str);
+    }
+    snapshot->active_metadata = active_metadata;
+    snapshot->needs_ca_cert = tlsNeedsCaCert();
+    return snapshot;
+}
+
+static void tlsFreeReloadSnapshot(tlsReloadSnapshot *snapshot) {
+    for (size_t i = 0; i < sizeof(tls_config_strings) / sizeof(tls_config_strings[0]); i++) {
+        zfree(*(char **)((char *)&snapshot->config + tls_config_strings[i]));
+    }
+    zfree(snapshot);
+}
+
 /* Attempt to configure/reconfigure TLS. This operation is atomic and will
  * leave the SSL_CTX unchanged if it fails.
  *
  * If reconfigure is true, always reconfigure; if false, only configure if
  * valkey_tls_ctx is NULL.
  *
- * If background is true, check for changes and do heavy work in background thread;
- * if false, do work synchronously and swap immediately.
+ * If snapshot is set, check for changes and do heavy work in background thread, reading
+ * only the snapshot, which this function takes ownership of; if NULL, do work
+ * synchronously and swap immediately.
  */
-static int tlsConfigure(void *priv, int reconfigure, bool background) {
-    serverTLSContextConfig *ctx_config = (serverTLSContextConfig *)priv;
+static int tlsConfigure(void *priv, int reconfigure, tlsReloadSnapshot *snapshot) {
+    const bool background = snapshot != NULL;
+    serverTLSContextConfig *ctx_config = background ? &snapshot->config : (serverTLSContextConfig *)priv;
     SSL_CTX *ctx = NULL;
     SSL_CTX *client_ctx = NULL;
 
@@ -1107,16 +1165,18 @@ static int tlsConfigure(void *priv, int reconfigure, bool background) {
         tlsMaterialsMetadata new_metadata;
         captureMetadata(ctx_config, &new_metadata);
 
-        if (!metadataChanged(&active_metadata, &new_metadata)) {
+        if (!metadataChanged(&snapshot->active_metadata, &new_metadata)) {
             serverLog(LL_DEBUG, "TLS reload skipped: materials unchanged");
+            tlsFreeReloadSnapshot(snapshot);
             atomic_store_explicit(&lastTlsConfigureTime, server.ustime, memory_order_relaxed);
             return C_OK;
         }
         serverLog(LL_NOTICE, "TLS materials changed, reloading in background");
 
         tlsServerCertInfo cert_info = {0};
-        if (tlsCreateContexts(ctx_config, &ctx, &client_ctx, &cert_info) == C_ERR) {
+        if (tlsCreateContexts(ctx_config, snapshot->needs_ca_cert, &ctx, &client_ctx, &cert_info) == C_ERR) {
             serverLog(LL_WARNING, "Background TLS reload failed");
+            tlsFreeReloadSnapshot(snapshot);
             return C_ERR;
         }
 
@@ -1125,18 +1185,20 @@ static int tlsConfigure(void *priv, int reconfigure, bool background) {
             SSL_CTX_free(pending_reload.ctx);
             SSL_CTX_free(pending_reload.client_ctx);
             tlsClearServerCertInfo(&pending_reload.cert_info);
+            tlsFreeReloadSnapshot(pending_reload.snapshot);
             serverLog(LL_DEBUG, "Replacing previous pending TLS reload");
         }
         pending_reload.ctx = ctx;
         pending_reload.client_ctx = client_ctx;
         pending_reload.metadata = new_metadata;
         pending_reload.cert_info = cert_info;
+        pending_reload.snapshot = snapshot;
         pthread_mutex_unlock(&pending_reload_mutex);
 
         serverLog(LL_DEBUG, "Background TLS reload parsed TLS materials successfully");
     } else {
         tlsServerCertInfo cert_info = {0};
-        if (tlsCreateContexts(ctx_config, &ctx, &client_ctx, &cert_info) == C_ERR) {
+        if (tlsCreateContexts(ctx_config, tlsNeedsCaCert(), &ctx, &client_ctx, &cert_info) == C_ERR) {
             return C_ERR;
         }
 
@@ -1157,14 +1219,14 @@ static int tlsConfigure(void *priv, int reconfigure, bool background) {
 /* Synchronous TLS configuration - blocks until complete.
  * Called from CONFIG SET commands and server initialization. */
 static int tlsConfigureSync(void *priv, int reconfigure) {
-    return tlsConfigure(priv, reconfigure, false);
+    return tlsConfigure(priv, reconfigure, NULL);
 }
 
 /* Asynchronous TLS configuration - runs in background thread.
  * Does CPU-intensive certificate loading without blocking main thread.
  * The main thread will later call tlsApplyPendingReload() to swap in the new contexts. */
-void tlsConfigureAsync(void) {
-    tlsConfigure(&server.tls_ctx_config, 1, true);
+void tlsConfigureAsync(tlsReloadSnapshot *snapshot) {
+    tlsConfigure(NULL, 1, snapshot);
 }
 
 /* This function runs in the main thread and applies the TLS contexts
@@ -1182,6 +1244,7 @@ void tlsApplyPendingReload(void) {
         SSL_CTX_free(pending_reload.ctx);
         SSL_CTX_free(pending_reload.client_ctx);
         tlsClearServerCertInfo(&pending_reload.cert_info);
+        tlsFreeReloadSnapshot(pending_reload.snapshot);
         memset(&pending_reload, 0, sizeof(pending_reload));
         pthread_mutex_unlock(&pending_reload_mutex);
         serverLog(LL_DEBUG, "Discarding pending TLS reload with unchanged materials");
@@ -1201,6 +1264,7 @@ void tlsApplyPendingReload(void) {
     active_metadata = local_pending.metadata;
     tlsClearServerCertInfo(&active_cert_info);
     active_cert_info = local_pending.cert_info;
+    tlsFreeReloadSnapshot(local_pending.snapshot);
 
     SSL_CTX_free(old_ctx);
     SSL_CTX_free(old_client_ctx);
@@ -1219,7 +1283,7 @@ void tlsReconfigureIfNeeded(void) {
         configAgeSeconds < server.tls_ctx_config.auto_reload_interval) {
         return;
     }
-    bioCreateTlsReloadJob();
+    bioCreateTlsReloadJob(tlsCreateReloadSnapshot());
 }
 
 static ConnectionType CT_TLS;

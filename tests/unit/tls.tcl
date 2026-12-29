@@ -699,6 +699,106 @@ start_server {tags {"tls"}} {
             }
         }
 
+        # The FIFO opens for writing without blocking only once something is
+        # blocked opening it for reading.
+        proc wait_for_fifo_reader {fifo} {
+            wait_for_condition 150 100 {
+                ![catch {open $fifo {WRONLY NONBLOCK}} fd]
+            } else {
+                fail "The background reload did not open $fifo"
+            }
+            return $fd
+        }
+
+        test {TLS: CONFIG SET during a background reload does not change what it reads} {
+            if {$::tls_module} {
+                # Auto-reload requires built-in TLS
+                skip "Not supported with TLS built as a module"
+            }
+
+            set dir [format "%s/tests/tls" [pwd]]
+            set tmpdir [file normalize [tmpdir tls-reload]]
+            test_defer [list file delete -force $tmpdir]
+            set fifo $tmpdir/fifo.crt
+            file copy $dir/valkey-pw.crt $fifo
+            set ca_dir $tmpdir/ca
+            file mkdir $ca_dir
+            file copy $dir/ca.crt $ca_dir
+
+            # Set every string the reload reads, so that CONFIG SET below frees all of them.
+            set overrides [list loglevel debug tls-auto-reload-interval 1 \
+                tls-cert-file $fifo tls-key-file $dir/valkey-pw.key tls-key-file-pass 1234 \
+                tls-alt-cert-file $dir/valkey-ec-pw.crt tls-alt-key-file $dir/valkey-ec-pw.key tls-alt-key-file-pass asdf \
+                tls-client-cert-file $dir/valkey-pw.crt tls-client-key-file $dir/valkey-pw.key tls-client-key-file-pass 1234 \
+                tls-ca-cert-file $dir/ca.crt tls-ca-cert-dir $ca_dir tls-dh-params-file $dir/valkey.dh \
+                tls-protocols TLSv1.2 tls-ciphers DEFAULT tls-ciphersuites TLS_AES_128_GCM_SHA256]
+            if {$::tls_groups} {lappend overrides tls-groups P-256}
+
+            start_server [list overrides $overrides] {
+                # A reload that fails frees its copy too, which the leak check covers.
+                close [open $fifo w]
+                wait_for_log_messages 0 {"*Background TLS reload failed*"} 0 150 100
+
+                # Rename over the certificate, so that no reload finds it missing.
+                exec mkfifo $fifo.tmp
+                file rename -force $fifo.tmp $fifo
+
+                # Hold the reload while it fingerprints the certificate. The interval
+                # of 0 keeps its result from being applied over the new config.
+                set fd [wait_for_fifo_reader $fifo]
+                set new [dict create]
+                foreach {name value} $overrides {
+                    if {[string match "tls-*" $name]} {dict set new $name ""}
+                }
+                dict set new tls-auto-reload-interval 0
+                dict set new tls-cert-file $dir/server.crt
+                dict set new tls-key-file $dir/server.key
+                dict set new tls-ca-cert-file $dir/../tls/ca.crt
+                r CONFIG SET {*}$new
+
+                # An empty certificate is reported by name, and counts as a change.
+                set loglines [count_log_lines 0]
+                close $fd
+                wait_for_log_messages 0 [list "*Failed to parse X509 certificate from '$fifo'*"] $loglines 150 100
+                wait_for_log_messages 0 {"*TLS materials changed, reloading in background*"} $loglines 150 100
+
+                # The reload opens the same certificate again to load it.
+                set fd [wait_for_fifo_reader $fifo]
+                puts -nonewline $fd [exec cat $dir/valkey-pw.crt]\n
+                close $fd
+                wait_for_log_messages 0 {"*Background TLS reload parsed TLS materials successfully*"} 0 150 100
+            }
+        }
+
+        test {TLS: CONFIG SET during a background reload does not make unchanged files look changed} {
+            if {$::tls_module} {
+                # Auto-reload requires built-in TLS
+                skip "Not supported with TLS built as a module"
+            }
+
+            set dir [format "%s/tests/tls" [pwd]]
+            set tmpdir [file normalize [tmpdir tls-reload]]
+            test_defer [list file delete -force $tmpdir]
+            set fifo $tmpdir/fifo.crt
+            file copy $dir/valkey.crt $fifo
+
+            start_server [list overrides [list loglevel debug tls-auto-reload-interval 1 \
+                                              tls-cert-file $fifo tls-key-file $dir/valkey.key]] {
+                exec mkfifo $fifo.tmp
+                file rename -force $fifo.tmp $fifo
+                set fd [wait_for_fifo_reader $fifo]
+                set loglines [count_log_lines 0]
+                r CONFIG SET tls-auto-reload-interval 0 tls-cert-file $dir/server.crt tls-key-file $dir/server.key
+
+                # The old certificate did not change on disk, so loading it again
+                # would only bring back what CONFIG SET replaced.
+                puts -nonewline $fd [exec cat $dir/valkey.crt]\n
+                close $fd
+                set line [wait_for_log_messages 0 {"*TLS reload skipped*" "*TLS materials changed*"} $loglines 150 100]
+                assert_match "*TLS reload skipped: materials unchanged*" $line
+            }
+        }
+
         test {TLS: Auto-reload interval validation} {
             if {$::tls_module} {
                 # Auto-reload requires built-in TLS

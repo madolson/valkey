@@ -1839,8 +1839,9 @@ long long serverCron(struct aeEventLoop *eventLoop, long long id, void *clientDa
     if ((server.tls_port || server.tls_replication || server.tls_cluster) &&
         server.tls_ctx_config.auto_reload_interval > 0) {
         run_with_period(1000) {
-            tlsReconfigureIfNeeded();
+            /* Apply first, so that the next check compares against what was applied. */
             tlsApplyPendingReload();
+            tlsReconfigureIfNeeded();
         }
     }
 #endif

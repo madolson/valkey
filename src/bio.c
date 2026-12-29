@@ -155,6 +155,7 @@ typedef union bio_job {
 
     struct {
         int type;
+        struct tlsReloadSnapshot *snapshot; /* What the reload reads. The worker takes ownership. */
     } tls_reload_args;
 
     struct {
@@ -259,8 +260,9 @@ void bioCreateSaveRDBToDiskJob(connection *conn, int is_dual_channel, compressio
     bioSubmitJob(BIO_RDB_SAVE, job);
 }
 
-void bioCreateTlsReloadJob(void) {
+void bioCreateTlsReloadJob(struct tlsReloadSnapshot *snapshot) {
     bio_job *job = allocBioJob(0);
+    job->tls_reload_args.snapshot = snapshot;
     bioSubmitJob(BIO_TLS_RELOAD, job);
 }
 
@@ -422,7 +424,7 @@ void *bioProcessBackgroundJobs(void *arg) {
                                                job->save_to_disk_args.target_algo);
         } else if (job_type == BIO_TLS_RELOAD) {
 #if defined(USE_OPENSSL) && USE_OPENSSL == 1 /* BUILD_YES */
-            tlsConfigureAsync();
+            tlsConfigureAsync(job->tls_reload_args.snapshot);
 #else
             serverPanic("BIO_TLS_RELOAD job type requires built-in TLS (BUILD_TLS=yes).");
 #endif
