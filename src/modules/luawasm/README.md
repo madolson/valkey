@@ -16,6 +16,20 @@ make              # guest/lua.wasm, guest/lua.cwasm, then libvalkeyluawasm.so wi
 ../../valkey-server --loadmodule $PWD/libvalkeyluawasm.so
 ```
 
+On hosts with glibc older than 2.27 (Amazon Linux 2 has 2.26) the prebuilt wasi-sdk
+`clang` and `wasm-ld` do not start. They were run there by pointing them at a newer
+loader and libc with patchelf:
+
+```sh
+for b in .deps/wasi-sdk/bin/clang-[0-9]* .deps/wasi-sdk/bin/lld; do
+    patchelf --set-interpreter /opt/vsc-sysroot/lib64/ld-linux-x86-64.so.2 \
+             --set-rpath '$ORIGIN/../lib:/opt/vsc-sysroot/lib64' "$(readlink -f "$b")"
+done
+```
+
+`/opt/vsc-sysroot` is any directory holding glibc 2.27 or newer. The host side
+(`libvalkeyluawasm.so`, `host/precompile`) builds with the system compiler.
+
 The server initializes its built-in Lua only when no `lua` engine is registered yet
 (`src/server.c`, `scriptingEngineManagerFind("lua")`), so the same binary runs either engine.
 Tests run against it with `./runtest --config loadmodule /abs/path/libvalkeyluawasm.so`.
