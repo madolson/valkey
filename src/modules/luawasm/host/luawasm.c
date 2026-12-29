@@ -36,6 +36,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/mman.h>
+#include <unistd.h>
 #include <wasi.h>
 #include <wasm.h>
 #include <wasmtime.h>
@@ -1311,6 +1313,11 @@ static int createRuntime(ValkeyModuleCtx *ctx, int64_t max_memory, int signals_b
             return -1;
         }
     }
+    /* wasmtime copied what it needs; drop the embedded images' pages from RSS. */
+    uintptr_t pg = (uintptr_t)sysconf(_SC_PAGESIZE);
+    uintptr_t from = ((uintptr_t)luawasm_guest_start + pg - 1) & ~(pg - 1);
+    uintptr_t to = (uintptr_t)luawasm_cwasm_end & ~(pg - 1);
+    if (to > from) madvise((void *)from, to - from, MADV_DONTNEED);
 
     wt_linker = wasmtime_linker_new(wt_engine);
     err = wasmtime_linker_define_wasi(wt_linker);

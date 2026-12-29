@@ -80,7 +80,7 @@ guest/lua.wasm: $(GUEST_OBJS)
 
 HOST_CFLAGS = -fPIC -W -Wall -Wno-unused-parameter -fno-common $(OPTIMIZATION) -std=gnu11 -D_GNU_SOURCE \
 	-I$(WASMTIME)/include $(CFLAGS)
-HOST_LDFLAGS = -shared -Wl,--exclude-libs,ALL $(LDFLAGS)
+HOST_LDFLAGS = -shared -Wl,--exclude-libs,ALL -Wl,--gc-sections $(LDFLAGS)
 HOST_LIBS = $(WASMTIME)/lib/libwasmtime.a -lpthread -ldl -lm
 
 # The guest precompiled for this machine with the module's default engine
