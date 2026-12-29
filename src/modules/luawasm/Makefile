@@ -42,7 +42,8 @@ WASM_CFLAGS = --target=wasm32-wasip1 $(OPTIMIZATION) -flto -g0 \
 WASM_LDFLAGS = --target=wasm32-wasip1 $(OPTIMIZATION) -flto $(patsubst %,-Wl$(comma)%,$(WASM_SJLJ)) \
 	-mexec-model=reactor -mexception-handling \
 	-Wl,--export-dynamic -Wl,-z,stack-size=4194304 \
-	-lsetjmp -lwasi-emulated-process-clocks -lwasi-emulated-signal
+	-lsetjmp -lwasi-emulated-process-clocks -lwasi-emulated-signal \
+	-Wl,--wrap=malloc,--wrap=free,--wrap=realloc,--wrap=calloc,--wrap=malloc_usable_size
 
 LUA_CORE = lapi lcode ldebug ldo ldump lfunc lgc llex lmem lobject lopcodes lparser \
 	lstate lstring ltable ltm lundump lvm lzio strbuf fpconv lauxlib lbaselib ldblib \
@@ -53,7 +54,7 @@ GUEST_OBJS = \
 	$(patsubst %,guest/obj/lua_%.o,$(LUA_CORE)) \
 	$(patsubst $(LUA_MOD)/%.c,guest/obj/mod_%.o,$(LUA_MOD_SRCS)) \
 	guest/obj/sha1.o guest/obj/rand.o guest/obj/fpconv_dtoa.o \
-	guest/obj/guest_api.o guest/obj/guest_resp.o
+	guest/obj/guest_api.o guest/obj/guest_resp.o guest/obj/guest_malloc.o
 
 guest/obj/lua_%.o: $(LUA_SRC)/%.c | guest/obj
 	$(WASM_CC) $(WASM_CFLAGS) -c $< -o $@

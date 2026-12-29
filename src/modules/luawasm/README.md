@@ -36,6 +36,7 @@ Module arguments:
 |---|---|---|
 | `abi.h` | both | Layout of every struct that crosses the boundary, errno codes. |
 | `guest/guest_api.c` | guest | `ValkeyModule_*` implementations bound by `ValkeyModule_Init()`, imports, exports. |
+| `guest/guest_malloc.c` | guest | Slab allocator for objects up to 512 bytes in front of dlmalloc (`--wrap=malloc` etc.). |
 | `guest/guest_resp.c` | guest | `src/resp_parser.c` (included unchanged) plus the reply-handler dispatch from `src/call_reply.c`. |
 | `host/luawasm.c` | host | wasmtime setup, import implementations, engine callbacks. |
 | `host/config.h` | host | wasmtime engine configuration, shared with the precompiler. |
