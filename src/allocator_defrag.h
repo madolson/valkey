@@ -20,5 +20,9 @@ __attribute__((malloc)) void *allocatorDefragAlloc(size_t size);
 unsigned long allocatorDefragGetFragSmallbins(void);
 int allocatorShouldDefrag(void *ptr);
 float getAllocatorFragmentation(size_t *out_frag_bytes);
+void allocatorDefragCycleBegin(void);
+void allocatorDefragCycleEnd(int completed);
+struct client;
+void allocatorDefragDebugBins(struct client *c);
 
 #endif /* __ALLOCATOR_DEFRAG_H */

@@ -124,6 +124,22 @@ typedef struct jemallocBinUsageData {
     size_t curr_regs;          /* Current number of regions in the bin. */
 } jemallocBinUsageData;
 
+/* Per-bin statistics about the current or last defrag cycle, reported by DEBUG DEFRAG-BINS. */
+typedef struct jemallocBinCycleStats {
+    jemallocBinUsageData start; /* Bin usage when the cycle began. */
+    jemallocBinUsageData end;   /* Bin usage when the cycle ended. */
+    size_t checked;             /* Allocations the hint was asked about. */
+    size_t moved;               /* Allocations the hint said to move. */
+    size_t skip_full;           /* Allocations skipped since their slab was full. */
+    size_t skip_one_nonfull;    /* Allocations skipped since the bin had fewer than two nonfull slabs. */
+    size_t skip_above_avg;      /* Allocations skipped since their slab was fuller than the threshold. */
+} jemallocBinCycleStats;
+
+typedef enum {
+    DEFRAG_CYCLE_NONE = 0,
+    DEFRAG_CYCLE_COMPLETED,
+    DEFRAG_CYCLE_ABORTED
+} defragCycleState;
 
 static int defrag_supported = 0;
 /* Control block holding information about bins and query helper -
@@ -132,6 +148,11 @@ static jemallocCB je_cb = {0, NULL, {{0}, 0}, {{0}, 0}};
 /* Holds the latest usage statistics for each bin. This structure is updated when calling
  * allocatorDefragGetFragSmallbins and later is used to make a defrag decision for a memory pointer. */
 static jemallocBinUsageData *je_usage_info = NULL;
+/* Per-bin statistics of the running defrag cycle. */
+static jemallocBinCycleStats *je_cycle_stats = NULL;
+/* Per-bin statistics of the last finished defrag cycle. */
+static jemallocBinCycleStats *je_last_cycle_stats = NULL;
+static defragCycleState je_last_cycle_state = DEFRAG_CYCLE_NONE;
 
 
 /* -----------------------------------------------------------------------------
@@ -283,6 +304,8 @@ int allocatorDefragInit(void) {
     assert(je_cb.bin_info != NULL);
     je_usage_info = zcalloc_num(je_cb.nbins, sizeof(jemallocBinUsageData));
     assert(je_usage_info != NULL);
+    je_cycle_stats = zcalloc_num(je_cb.nbins, sizeof(jemallocBinCycleStats));
+    je_last_cycle_stats = zcalloc_num(je_cb.nbins, sizeof(jemallocBinCycleStats));
 
     for (unsigned j = 0; j < je_cb.nbins; j++) {
         bin_info = &je_cb.bin_info[j];
@@ -355,20 +378,39 @@ unsigned long allocatorDefragGetFragSmallbins(void) {
  * 4. If slab utilization < 'avg utilization'*1.125 [code 1.125 == (1000+UTILIZATION_THRESHOLD_FACTOR_MILLI)/1000]
  *    than we should defrag. This is aligned with previous je_defrag_hint implementation.
  */
-static inline int makeDefragDecision(jeBinInfo *bin_info, jemallocBinUsageData *bin_usage, unsigned long nalloced) {
+static inline int makeDefragDecision(jeBinInfo *bin_info,
+                                     jemallocBinUsageData *bin_usage,
+                                     jemallocBinCycleStats *stats,
+                                     unsigned long nalloced) {
     unsigned long curr_full_slabs = bin_usage->curr_slabs - bin_usage->curr_nonfull_slabs;
     size_t allocated_nonfull = bin_usage->curr_regs - curr_full_slabs * bin_info->nregs;
 
+    stats->checked++;
+
     /* Don't defrag if the slab is full or if there's only 1 nonfull slab */
-    if (bin_info->nregs == nalloced || bin_usage->curr_nonfull_slabs < 2) return 0;
+    if (bin_info->nregs == nalloced) {
+        stats->skip_full++;
+        return 0;
+    }
+    if (bin_usage->curr_nonfull_slabs < 2) {
+        stats->skip_one_nonfull++;
+        return 0;
+    }
 
     /* Defrag if the slab is less than 1/8 full */
-    if (1000 * nalloced < bin_info->nregs * UTILIZATION_THRESHOLD_FACTOR_MILLI) return 1;
+    if (1000 * nalloced < bin_info->nregs * UTILIZATION_THRESHOLD_FACTOR_MILLI) {
+        stats->moved++;
+        return 1;
+    }
 
     /* Don't defrag if the slab usage is greater than the average usage (+ 12.5%) */
-    if (1000 * nalloced * bin_usage->curr_nonfull_slabs > (1000 + UTILIZATION_THRESHOLD_FACTOR_MILLI) * allocated_nonfull) return 0;
+    if (1000 * nalloced * bin_usage->curr_nonfull_slabs > (1000 + UTILIZATION_THRESHOLD_FACTOR_MILLI) * allocated_nonfull) {
+        stats->skip_above_avg++;
+        return 0;
+    }
 
     /* Otherwise, defrag! */
+    stats->moved++;
     return 1;
 }
 
@@ -407,6 +449,7 @@ int allocatorShouldDefrag(void *ptr) {
 
     return makeDefragDecision(&je_cb.bin_info[bin_index],
                               &je_usage_info[bin_index],
+                              &je_cycle_stats[bin_index],
                               je_cb.bin_info[bin_index].nregs - SLAB_NFREE(out, 0));
 }
 
@@ -431,6 +474,71 @@ float getAllocatorFragmentation(size_t *out_frag_bytes) {
     serverLog(LL_DEBUG, "allocated=%zu, active=%zu, resident=%zu, frag=%.2f%% (%.2f%% rss), frag_bytes=%zu (%zu rss)",
               allocated, active, resident, frag_pct, rss_pct, frag_smallbins_bytes, rss_bytes);
     return frag_pct;
+}
+
+/* Records bin usage at the start of a defrag cycle, which must follow a call to allocatorDefragGetFragSmallbins. */
+void allocatorDefragCycleBegin(void) {
+    assert(defrag_supported);
+    memset(je_cycle_stats, 0, je_cb.nbins * sizeof(jemallocBinCycleStats));
+    for (unsigned j = 0; j < je_cb.nbins; j++) je_cycle_stats[j].start = je_usage_info[j];
+}
+
+/* Records bin usage at the end of a defrag cycle, which must follow a call to allocatorDefragGetFragSmallbins. */
+void allocatorDefragCycleEnd(int completed) {
+    assert(defrag_supported);
+    for (unsigned j = 0; j < je_cb.nbins; j++) je_cycle_stats[j].end = je_usage_info[j];
+    memcpy(je_last_cycle_stats, je_cycle_stats, je_cb.nbins * sizeof(jemallocBinCycleStats));
+    je_last_cycle_state = completed ? DEFRAG_CYCLE_COMPLETED : DEFRAG_CYCLE_ABORTED;
+}
+
+/* Replies with per-bin slab usage at the start and end of the last finished defrag cycle and the hint's decisions in it. */
+void allocatorDefragDebugBins(client *c) {
+    if (!defrag_supported) {
+        addReplyError(c, "Active defragmentation is not supported by this allocator");
+        return;
+    }
+    static const char *states[] = {"none", "completed", "aborted"};
+    unsigned nbins = 0;
+    for (unsigned j = 0; j < je_cb.nbins; j++) {
+        jemallocBinCycleStats *st = &je_last_cycle_stats[j];
+        if (st->start.curr_slabs || st->end.curr_slabs || st->checked) nbins++;
+    }
+    addReplyMapLen(c, 2);
+    addReplyBulkCString(c, "cycle");
+    addReplyBulkCString(c, states[je_last_cycle_state]);
+    addReplyBulkCString(c, "bins");
+    addReplyArrayLen(c, nbins);
+    for (unsigned j = 0; j < je_cb.nbins; j++) {
+        jemallocBinCycleStats *st = &je_last_cycle_stats[j];
+        if (!(st->start.curr_slabs || st->end.curr_slabs || st->checked)) continue;
+        addReplyMapLen(c, 13);
+        addReplyBulkCString(c, "size");
+        addReplyLongLong(c, je_cb.bin_info[j].reg_size);
+        addReplyBulkCString(c, "nregs");
+        addReplyLongLong(c, je_cb.bin_info[j].nregs);
+        addReplyBulkCString(c, "start_slabs");
+        addReplyLongLong(c, st->start.curr_slabs);
+        addReplyBulkCString(c, "start_nonfull_slabs");
+        addReplyLongLong(c, st->start.curr_nonfull_slabs);
+        addReplyBulkCString(c, "start_regs");
+        addReplyLongLong(c, st->start.curr_regs);
+        addReplyBulkCString(c, "end_slabs");
+        addReplyLongLong(c, st->end.curr_slabs);
+        addReplyBulkCString(c, "end_nonfull_slabs");
+        addReplyLongLong(c, st->end.curr_nonfull_slabs);
+        addReplyBulkCString(c, "end_regs");
+        addReplyLongLong(c, st->end.curr_regs);
+        addReplyBulkCString(c, "checked");
+        addReplyLongLong(c, st->checked);
+        addReplyBulkCString(c, "moved");
+        addReplyLongLong(c, st->moved);
+        addReplyBulkCString(c, "skip_full");
+        addReplyLongLong(c, st->skip_full);
+        addReplyBulkCString(c, "skip_one_nonfull");
+        addReplyLongLong(c, st->skip_one_nonfull);
+        addReplyBulkCString(c, "skip_above_avg");
+        addReplyLongLong(c, st->skip_above_avg);
+    }
 }
 
 #elif defined(DEBUG_FORCE_DEFRAG)
@@ -459,6 +567,15 @@ float getAllocatorFragmentation(size_t *out_frag_bytes) {
     return server.active_defrag_threshold_upper;
 }
 
+void allocatorDefragCycleBegin(void) {
+}
+void allocatorDefragCycleEnd(int completed) {
+    UNUSED(completed);
+}
+void allocatorDefragDebugBins(client *c) {
+    addReplyError(c, "Active defragmentation is not supported by this allocator");
+}
+
 #else
 int allocatorDefragInit(void) {
     return -1;
@@ -483,5 +600,14 @@ int allocatorShouldDefrag(void *ptr) {
 float getAllocatorFragmentation(size_t *out_frag_bytes) {
     UNUSED(out_frag_bytes);
     return 0;
+}
+
+void allocatorDefragCycleBegin(void) {
+}
+void allocatorDefragCycleEnd(int completed) {
+    UNUSED(completed);
+}
+void allocatorDefragDebugBins(client *c) {
+    addReplyError(c, "Active defragmentation is not supported by this allocator");
 }
 #endif

@@ -1047,6 +1047,7 @@ static void endDefragCycle(bool normal_termination) {
 
     size_t frag_bytes;
     float frag_pct = getAllocatorFragmentation(&frag_bytes);
+    allocatorDefragCycleEnd(normal_termination);
     serverLog(LL_VERBOSE, "Active defrag done in %dms, reallocated=%d, frag=%.0f%%, frag_bytes=%zu",
               (int)elapsedMs(defrag.start_cycle), (int)(server.stat_active_defrag_hits - defrag.start_defrag_hits),
               frag_pct, frag_bytes);
@@ -1252,6 +1253,9 @@ static void beginDefragCycle(void) {
     addDefragStage(defragLuaScripts, NULL, NULL);
     addDefragStage(defragModuleGlobals, NULL, NULL);
     addDefragStage(defragStageTrackingTable, NULL, NULL);
+
+    /* The caller just refreshed the allocator stats via updateDefragCpuPercent. */
+    allocatorDefragCycleBegin();
 
     defrag.current_stage = NULL;
     defrag.start_cycle = getMonotonicUs();
