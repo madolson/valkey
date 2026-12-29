@@ -74,8 +74,19 @@ HOST_CFLAGS = -fPIC -W -Wall -Wno-unused-parameter -fno-common $(OPTIMIZATION) -
 HOST_LDFLAGS = -shared -Wl,--exclude-libs,ALL $(LDFLAGS)
 HOST_LIBS = $(WASMTIME)/lib/libwasmtime.a -lpthread -ldl -lm
 
-host/luawasm.o: host/luawasm.c abi.h guest/lua.wasm
-	$(CC) $(HOST_CFLAGS) -DLUAWASM_GUEST_PATH='"$(CURDIR)/guest/lua.wasm"' -c $< -o $@
+# The guest precompiled for this machine with the module's default engine
+# configuration (host/config.h). The module falls back to compiling
+# guest/lua.wasm at load time when wasmtime rejects it (other CPU features,
+# signals-based-traps no).
+host/precompile: host/precompile.c host/config.h
+	$(CC) $(HOST_CFLAGS) -o $@ $< $(HOST_LIBS)
+
+guest/lua.cwasm: guest/lua.wasm host/precompile
+	host/precompile guest/lua.wasm $@
+
+host/luawasm.o: host/luawasm.c host/config.h abi.h guest/lua.wasm guest/lua.cwasm
+	$(CC) $(HOST_CFLAGS) -DLUAWASM_GUEST_PATH='"$(CURDIR)/guest/lua.wasm"' \
+		-DLUAWASM_CWASM_PATH='"$(CURDIR)/guest/lua.cwasm"' -c $< -o $@
 
 libvalkeyluawasm.so: host/luawasm.o
 	$(CC) -o $@ $< $(HOST_LDFLAGS) $(HOST_LIBS)
@@ -83,7 +94,7 @@ libvalkeyluawasm.so: host/luawasm.o
 all: libvalkeyluawasm.so
 
 clean:
-	rm -rf guest/obj guest/lua.wasm host/*.o libvalkeyluawasm.so
+	rm -rf guest/obj guest/lua.wasm guest/lua.cwasm host/*.o host/precompile libvalkeyluawasm.so
 
 .PHONY: all clean
 .DEFAULT_GOAL := all

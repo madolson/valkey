@@ -28,6 +28,7 @@
 
 #include "../../../valkeymodule.h"
 #include "../abi.h"
+#include "config.h"
 
 #include <errno.h>
 #include <pthread.h>
@@ -39,7 +40,8 @@
 #include <wasm.h>
 #include <wasmtime.h>
 
-/* The guest is linked into this object so loading the module is one file. */
+/* The guest, and the same guest precompiled by host/precompile.c, are linked
+ * into this object so loading the module is one file. */
 __asm__(".section .rodata\n"
         ".global luawasm_guest_start\n"
         ".global luawasm_guest_end\n"
@@ -47,9 +49,17 @@ __asm__(".section .rodata\n"
         "luawasm_guest_start:\n"
         ".incbin \"" LUAWASM_GUEST_PATH "\"\n"
         "luawasm_guest_end:\n"
+        ".global luawasm_cwasm_start\n"
+        ".global luawasm_cwasm_end\n"
+        ".balign 16\n"
+        "luawasm_cwasm_start:\n"
+        ".incbin \"" LUAWASM_CWASM_PATH "\"\n"
+        "luawasm_cwasm_end:\n"
         ".previous\n");
 extern const uint8_t luawasm_guest_start[];
 extern const uint8_t luawasm_guest_end[];
+extern const uint8_t luawasm_cwasm_start[];
+extern const uint8_t luawasm_cwasm_end[];
 
 #define ENGINE_NAME "LUA"
 
@@ -1264,30 +1274,31 @@ static int createRuntime(ValkeyModuleCtx *ctx, int64_t max_memory, int signals_b
     wasmtime_error_t *err = NULL;
     wasm_trap_t *trap = NULL;
 
-    wasm_config_t *cfg = wasm_config_new();
-    wasmtime_config_wasm_exceptions_set(cfg, true);
-    wasmtime_config_signals_based_traps_set(cfg, signals_based_traps);
+    wasm_config_t *cfg = luawasmConfig(signals_based_traps);
     if (perfmap) wasmtime_config_profiler_set(cfg, WASMTIME_PROFILING_STRATEGY_PERFMAP);
-    /* Parallel compilation leaves one idle thread per core, each holding its
-     * own malloc arena (about 90 MB RSS on a 32 core box). */
-    wasmtime_config_parallel_compilation_set(cfg, false);
-    wasmtime_config_cranelift_opt_level_set(cfg, WASMTIME_OPT_LEVEL_SPEED);
-    /* Lets the host cache the linear memory base (see gp()). */
-    wasmtime_config_memory_may_move_set(cfg, false);
-    /* Deep but legal recursion (e.g. converting a self-referencing table
-     * until Lua reports its stack limit) needs more than the 512 KiB default. */
-    wasmtime_config_max_wasm_stack_set(cfg, 4 << 20);
-    wasmtime_config_async_stack_size_set(cfg, 8 << 20); /* must exceed max_wasm_stack; async is unused */
     wt_engine = wasm_engine_new_with_config(cfg);
     if (!wt_engine) {
         ValkeyModule_Log(ctx, "warning", "luawasm: failed to create wasmtime engine");
         return -1;
     }
 
-    err = wasmtime_module_new(wt_engine, luawasm_guest_start, luawasm_guest_end - luawasm_guest_start, &wt_module);
+    /* The build precompiles the guest for this host with the default
+     * configuration. wasmtime refuses the artifact if the configuration or
+     * the CPU features differ; then the guest is compiled here instead. */
+    err = wasmtime_module_deserialize(wt_engine, luawasm_cwasm_start, luawasm_cwasm_end - luawasm_cwasm_start,
+                                      &wt_module);
     if (err) {
-        logError("compile guest", err, NULL);
-        return -1;
+        wasm_byte_vec_t msg = {0};
+        wasmtime_error_message(err, &msg);
+        wasmtime_error_delete(err);
+        ValkeyModule_Log(ctx, "notice", "luawasm: not using the precompiled guest (%.*s), compiling it",
+                         (int)msg.size, msg.data);
+        wasm_byte_vec_delete(&msg);
+        err = wasmtime_module_new(wt_engine, luawasm_guest_start, luawasm_guest_end - luawasm_guest_start, &wt_module);
+        if (err) {
+            logError("compile guest", err, NULL);
+            return -1;
+        }
     }
 
     wt_linker = wasmtime_linker_new(wt_engine);

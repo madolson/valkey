@@ -12,7 +12,7 @@ host imports.
 ```sh
 cd src/modules/luawasm
 ./fetch-deps.sh   # pinned wasi-sdk 35 and wasmtime 52.0.1 C API into .deps/ (x86_64 Linux)
-make              # guest/lua.wasm, then libvalkeyluawasm.so with the guest embedded
+make              # guest/lua.wasm, guest/lua.cwasm, then libvalkeyluawasm.so with both embedded
 ../../valkey-server --loadmodule $PWD/libvalkeyluawasm.so
 ```
 
@@ -38,7 +38,16 @@ Module arguments:
 | `guest/guest_api.c` | guest | `ValkeyModule_*` implementations bound by `ValkeyModule_Init()`, imports, exports. |
 | `guest/guest_resp.c` | guest | `src/resp_parser.c` (included unchanged) plus the reply-handler dispatch from `src/call_reply.c`. |
 | `host/luawasm.c` | host | wasmtime setup, import implementations, engine callbacks. |
+| `host/config.h` | host | wasmtime engine configuration, shared with the precompiler. |
+| `host/precompile.c` | build | Compiles `guest/lua.wasm` to `guest/lua.cwasm` at build time. |
 | `bench/bench.sh` | - | Native vs WASM benchmark on one box. |
+
+**Precompiled guest.** The build runs `host/precompile` to compile the guest with
+Cranelift for the build machine and embeds the artifact next to `lua.wasm`. Loading it
+takes a few milliseconds instead of a few hundred and skips the compiler's memory.
+wasmtime rejects the artifact when the engine configuration or CPU features differ (for
+example `signals-based-traps no`, or a module built on a newer CPU); the module then logs
+that and compiles `lua.wasm` at load time as before.
 
 ## Boundary
 
