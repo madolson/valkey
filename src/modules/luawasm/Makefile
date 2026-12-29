@@ -19,6 +19,7 @@ LUA_MOD = ../lua
 LUA_SRC = $(SRC)/deps/lua/src
 
 OPTIMIZATION ?= -O2
+comma := ,
 
 # ---------------------------------------------------------------- guest ----
 
@@ -27,12 +28,19 @@ WASM_CC = $(WASI_SDK)/bin/clang
 # exception-handling proposal (exnref encoding), which wasmtime supports.
 # WASM objects have no common symbols, so the module API pointers that
 # valkeymodule.h declares in every file are made weak instead.
-WASM_CFLAGS = --target=wasm32-wasip1 $(OPTIMIZATION) -g0 \
-	-mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false -mexception-handling \
+# The guest is built with LTO, so code generation (and the sjlj lowering
+# flags) happens at link time. It lets the Lua API functions (lua_type,
+# lua_pushnumber, ...) inline into the engine module and libraries, which
+# matters more here than natively because every wasm call also adjusts the
+# shadow stack pointer global.
+WASM_SJLJ = -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false
+WASM_CFLAGS = --target=wasm32-wasip1 $(OPTIMIZATION) -flto -g0 \
+	$(WASM_SJLJ) -mexception-handling \
 	-D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_SIGNAL \
 	-DLUA_ANSI -DENABLE_CJSON_GLOBAL '-DVALKEYMODULE_ATTR=__attribute__((weak))' -DSTATIC_LUA=0 -D_GNU_SOURCE \
 	-I$(LUA_SRC) -I$(SRC)/deps/fpconv -I$(LUA_MOD) -W -Wall -Wno-unused-parameter
-WASM_LDFLAGS = --target=wasm32-wasip1 -mexec-model=reactor -mexception-handling \
+WASM_LDFLAGS = --target=wasm32-wasip1 $(OPTIMIZATION) -flto $(patsubst %,-Wl$(comma)%,$(WASM_SJLJ)) \
+	-mexec-model=reactor -mexception-handling \
 	-Wl,--export-dynamic -Wl,-z,stack-size=4194304 \
 	-lsetjmp -lwasi-emulated-process-clocks -lwasi-emulated-signal
 
