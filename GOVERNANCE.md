@@ -4,7 +4,8 @@ The Valkey project is managed by a Technical Steering Committee (TSC) composed o
 The Valkey project includes all of the current and future repositories under the Valkey-io organization.
 Committers are defined as individuals with write access to the code within a repository.
 Maintainers are defined as individuals with full access to a repository and own its governance.
-Both maintainers and committers shall be clearly listed in the MAINTAINERS.md file in a given project's repository.
+Docs approvers are defined as individuals without write access whose approval is enough to merge a pull request that only changes documentation.
+Maintainers, committers, and docs approvers shall be clearly listed in the MAINTAINERS.md file in a given project's repository.
 Maintainers of other repositories within the Valkey project are not members of the TSC unless explicitly added.
 
 ## Technical Steering Committee

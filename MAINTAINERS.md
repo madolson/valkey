@@ -35,6 +35,14 @@ Committers listed in alphabetical order by their github ID.
 | Ricardo Dias        | @rjd15372          | Percona     |
 | Sarthak Aggarwal    | @sarthakaggarwal97 | Amazon      |
 
+## Current Docs Approvers
+
+Docs approvers listed in alphabetical order by their github ID.
+
+| Docs Approver       | GitHub ID          | Affiliation |
+| ------------------- | ------------------ | ----------- |
+| Dragos Andriciuc    | @Andriciuc         | Percona     |
+
 ## Former Maintainers and Committers 
 
 | Name                | GitHub ID     | Role | Term | Affiliation |
