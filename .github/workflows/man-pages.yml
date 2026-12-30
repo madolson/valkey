@@ -1,0 +1,42 @@
+# Ported from valkey-doc. Builds and installs the man pages from docs/.
+name: Man pages
+
+on:
+  push:
+    paths:
+      - 'docs/**'
+      - 'src/commands/*.json'
+      - 'src/module.c'
+      - 'utils/generate-module-api-doc.rb'
+      - '.github/workflows/man-pages.yml'
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'src/commands/*.json'
+      - 'src/module.c'
+      - 'utils/generate-module-api-doc.rb'
+      - '.github/workflows/man-pages.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  man-pages:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          # The module API reference reads the release tags for "since" versions.
+          fetch-depth: 0
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y make pandoc python3-yaml ruby
+      - name: Build man pages
+        run: make -C docs man -j
+      - name: Install man pages
+        run: |
+          sudo make -C docs install INSTALL_MAN_DIR=/usr/local/share/man
+          ls /usr/local/share/man/man3/get.3valkey.gz /usr/local/share/man/man7/valkey-modules-api-ref.7.gz
