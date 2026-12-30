@@ -205,7 +205,7 @@ jobs:
               }
             } else {
               for (const login of members) {
-                const prs = await github.paginate(github.rest.search.issuesAndPullRequests, {
+                const prs = await github.paginate('GET /search/issues', {
                   q: `repo:${owner}/${repo} is:pr is:open base:${BASE} reviewed-by:${login}`,
                   per_page: 100,
                 });
