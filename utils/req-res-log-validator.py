@@ -206,11 +206,11 @@ def process_file(docs, path):
                 res = Response(fakefile, line_counter)
             except json.decoder.JSONDecodeError as err:
                 print(f"JSON decoder error while processing {path}:{line_counter[0]}: {err}")
-                print(traceback.format_exc())
+                print(traceback.format_exc(), flush=True)
                 raise
             except Exception as err:
                 print(f"General error while processing {path}:{line_counter[0]}: {err}")
-                print(traceback.format_exc())
+                print(traceback.format_exc(), flush=True)
                 raise
 
             if not req.command:
@@ -228,19 +228,22 @@ def process_file(docs, path):
             try:
                 jsonschema.validate(instance=res.json, schema=req.schema, cls=schema_validator)
             except (jsonschema.ValidationError, jsonschema.exceptions.SchemaError) as err:
-                print(f"JSON schema validation error on {path}: {err}")
+                print(f"JSON schema validation error on {path}: {err.message}")
                 print(f"argv: {req.argv}")
                 try:
                     print(f"Response: {res}")
                 except UnicodeDecodeError:
                    print("Response: (unprintable)")
                 print(f"Schema: {json.dumps(req.schema, indent=2)}")
-                print(traceback.format_exc())
+                print(traceback.format_exc(), flush=True)
                 # jsonschema exceptions hold a reference to a TypeChecker lambda in
                 # jsonschema._types, which cannot be pickled. process_file runs in a
                 # multiprocessing pool worker, so re-raising one makes the parent report
                 # MaybeEncodingError/PicklingError instead of the validation failure.
-                raise RuntimeError(f"JSON schema validation error on {path}: {err}")
+                # Only this message is sure to reach the log intact, since workers share
+                # stdout and the pool terminates them, so it names the command.
+                raise RuntimeError(f"JSON schema validation error on {path}: {err.message}\n"
+                                   f"argv: {req.argv}\nResponse: {res}")
 
     return command_counter
 
