@@ -1494,6 +1494,16 @@ proc version_greater_or_equal {a b} {
     }
 }
 
+# Version of a server binary such as $::other_server_path, or 0.0.0 when there
+# is none, so tests can skip before starting a server it would not support.
+proc server_binary_version {path} {
+    if {$path eq {} || [catch {exec $path --version} out] ||
+        ![regexp {v=([0-9]+\.[0-9]+\.[0-9]+)} $out -> version]} {
+        return 0.0.0
+    }
+    return $version
+}
+
 proc memcmp {string1 string2} {
     set len1 [string length $string1]
     set len2 [string length $string2]

@@ -872,7 +872,9 @@ proc start_multiple_servers {num options code} {
     uplevel 1 $code
 }
 
-proc restart_server {level wait_ready rotate_logs {reconnect 1} {shutdown sigterm}} {
+# A non-empty 'executable' restarts the server on that binary, for example
+# $::other_server_path, and later restarts keep using it.
+proc restart_server {level wait_ready rotate_logs {reconnect 1} {shutdown sigterm} {executable {}}} {
     set srv [lindex $::servers end+$level]
     if {$shutdown ne {sigterm}} {
         catch {[dict get $srv "client"] shutdown $shutdown}
@@ -899,6 +901,9 @@ proc restart_server {level wait_ready rotate_logs {reconnect 1} {shutdown sigter
         close $fd
     }
 
+    if {$executable ne {}} {
+        dict set srv "executable" $executable
+    }
     set executable [dict get $srv "executable"]
     set config_file [dict get $srv "config_file"]
 
@@ -919,6 +924,9 @@ proc restart_server {level wait_ready rotate_logs {reconnect 1} {shutdown sigter
             # check that the server actually started and is ready for connections
             if {[count_message_lines $stdout "Ready to accept"] > $prev_ready_count} {
                 break
+            }
+            if {![is_alive $pid]} {
+                error "Server $executable exited during restart, see $stdout"
             }
             after 10
         }
