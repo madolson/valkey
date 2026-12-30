@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "0 3 * * *"
   workflow_dispatch:
+    inputs:
+      dry-run:
+        description: "Only log what the plus-two job would approve. The approve job always runs for real."
+        type: boolean
+        default: true
 
 permissions:
   issues: write
@@ -121,3 +126,37 @@ jobs:
               const failedList = failedCandidates.map(number => `#${number}`).join(', ');
               core.setFailed(`Failed to process candidates: ${failedList}`);
             }
+
+  # Approve pending major decisions that meet the "+2" rule in GOVERNANCE.md.
+  plus-two:
+    # Both jobs edit the same labels, so run after approve, even if it failed.
+    needs: approve
+    if: ${{ !cancelled() && github.repository == 'valkey-io/valkey' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Test the approval rules
+        run: python3 .github/scripts/test_major_decision_plus_two.py
+
+      - name: Generate token
+        id: generate-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: ${{ secrets.VALKEYRIE_BOT_APP_ID }}
+          private-key: ${{ secrets.VALKEYRIE_BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: valkey
+          permission-pull-requests: write
+          permission-issues: write
+
+      - name: Approve decisions with +2
+        env:
+          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+        run: python3 .github/scripts/major_decision_plus_two.py --repo "$GITHUB_REPOSITORY" ${{ inputs.dry-run && '--dry-run' || '' }}
