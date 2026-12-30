@@ -168,6 +168,42 @@ start_server {tags {"repl needs:other-server external:skip"}} {
     }
 }
 
+# The replica keeps the default rdb-version-check strict, so the primary has to
+# send an RDB version the replica knows, also when it would otherwise send the
+# RDB file on disk. A hash with field expiration needs RDB 80, so it fails if the
+# primary picks a lower one too.
+foreach {mode primary_config} {
+    disk-based {repl-diskless-sync no}
+    dual-channel {repl-diskless-sync yes repl-diskless-sync-delay 0 dual-channel-replication-enabled yes}
+} {
+    start_server [list tags {"repl needs:other-server external:skip"} overrides $primary_config] {
+        set primary_host [srv 0 host]
+        set primary_port [srv 0 port]
+        start_server {start-other-server 1 config "minimal.conf"} {
+            set old_version [dict get [r hello] version]
+            test "Replica $old_version full syncs from current version, $mode" {
+                if {$mode eq {dual-channel} && ![version_greater_or_equal $old_version 8.0.0]} {
+                    skip "Replica $old_version doesn't support dual channel replication"
+                }
+                set hfe [version_greater_or_equal $old_version 9.0.0]
+                r -1 set foo bar
+                if {$hfe} {
+                    r -1 hsetex hfe ex 1000 fields 1 field1 value1
+                }
+                if {$mode eq {dual-channel}} {
+                    r config set dual-channel-replication-enabled yes
+                }
+                r replicaof $primary_host $primary_port
+                wait_for_sync r 500 100
+                assert_equal bar [r get foo]
+                if {$hfe} {
+                    assert_equal value1 [r hget hfe field1]
+                }
+            }
+        }
+    }
+}
+
 # Listpacks store, after each element, the length of that element, so that the
 # structure can be traversed backwards. Three element lengths are written with
 # two different widths depending on the version that wrote them, and a reader

@@ -2331,6 +2331,10 @@ start_server {tags {"repl needs:other-server external:skip"} overrides {forkless
         set replica [srv 0 client]
 
         test "Forkless primary falls back to fork for a replica without inline-replication support" {
+            set replica_version [dict get [$replica hello] version]
+            if {[version_greater_or_equal $replica_version 9.2.0]} {
+                skip "Replica $replica_version supports inline replication"
+            }
             set loglines [count_log_lines -1]
             $replica replicaof $primary_host $primary_port
             wait_for_sync $replica

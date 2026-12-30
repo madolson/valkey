@@ -21,6 +21,9 @@ tags {external:skip needs:other-server cluster singledb} {
                 if {![version_greater_or_equal $version 8.1.0]} {
                     skip "Requires Valkey 8.1 or above"
                 }
+                if {[version_greater_or_equal $version 9.0.0]} {
+                    skip "Valkey $version replicas are not legacy replicas"
+                }
                 r config set rdb-version-check relaxed
                 # Add a replica of the old version to the cluster
                 r cluster meet $primary_host $primary_port
