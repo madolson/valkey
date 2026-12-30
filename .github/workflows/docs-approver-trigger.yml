@@ -1,0 +1,22 @@
+# Wakes docs-approver-merge.yml through workflow_run. Fork PRs get a read-only
+# token and no secrets here, so this job does nothing itself.
+name: Docs approver trigger
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+    branches: [unstable]
+    paths:
+      - 'docs/**'
+      - '.config/spellchecker-wordlist.txt'
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions: {}
+
+jobs:
+  wake:
+    if: github.event.pull_request.base.ref == 'unstable'
+    runs-on: ubuntu-latest
+    steps:
+      - run: 'true'
