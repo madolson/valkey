@@ -12,37 +12,31 @@ on:
   schedule:
     - cron: '*/30 * * * *'
   workflow_dispatch:
+  # TEST ONLY: workflow_run and schedule only run from the default branch.
+  push:
+    branches: ['dmt-kick-*']
 
 permissions:
-  contents: read
+  checks: read
+  contents: write
+  pull-requests: write
+  statuses: read
 
 jobs:
   merge:
-    if: github.repository == 'valkey-io/valkey'
+    if: github.repository == 'madolson/valkey'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Generate token
-        id: generate-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
-        with:
-          app-id: ${{ secrets.VALKEYRIE_BOT_APP_ID }}
-          private-key: ${{ secrets.VALKEYRIE_BOT_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: valkey
-          permission-checks: read
-          permission-contents: write
-          permission-members: read
-          permission-pull-requests: write
-          permission-statuses: read
-
       - name: Request review and merge
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          DMT_MEMBERS: ${{ vars.DMT_MEMBERS }}
         with:
-          github-token: ${{ steps.generate-token.outputs.token }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const { owner, repo } = context.repo;
-            const BASE = 'unstable';
+            const BASE = 'dmt-base';
             const TEAM = 'docs-approvers';
             // Files a docs approver may change. Anything a build or CI runs
             // (docs/Makefile, docs/utils/) and docs/groups.json need a committer.
@@ -56,11 +50,9 @@ jobs:
             const allowed = p => ALLOWED.some(re => re.test(p));
             const GREEN = new Set(['success', 'neutral', 'skipped']);
 
-            const members = new Set((await github.paginate(github.rest.teams.listMembersInOrg, {
-              org: owner,
-              team_slug: TEAM,
-              per_page: 100,
-            })).map(m => m.login));
+            // TEST ONLY: stand-in for the team.
+            const members = new Set(process.env.DMT_MEMBERS.split(',').filter(Boolean));
+            core.info(`members: ${[...members].join(', ')}`);
 
             const hasWrite = async username => {
               try {
@@ -189,7 +181,9 @@ jobs:
 
             const numbers = new Set();
             const run = context.payload.workflow_run;
-            if (run) {
+            // TEST ONLY: every open PR into BASE, so review requests run too.
+            for (const p of await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', base: BASE, per_page: 100 })) numbers.add(p.number);
+            if (false) {
               for (const p of run.pull_requests) numbers.add(p.number);
               if (numbers.size === 0 && run.head_repository) {
                 // workflow_run carries no PR number for fork PRs.
