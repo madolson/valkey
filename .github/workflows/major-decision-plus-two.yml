@@ -47,6 +47,4 @@ jobs:
       - name: Approve decisions with +2
         env:
           GH_TOKEN: ${{ steps.generate-token.outputs.token }}
-        run: >-
-          python3 .github/scripts/major_decision_plus_two.py
-          --repo "$GITHUB_REPOSITORY" ${{ inputs.dry-run && '--dry-run' || '' }}
+        run: python3 .github/scripts/major_decision_plus_two.py --repo "$GITHUB_REPOSITORY" ${{ inputs.dry-run && '--dry-run' || '' }}
