@@ -1,0 +1,262 @@
+# Merges a docs-only PR into unstable once a docs-approvers member approves its
+# head commit. Docs approvers have no write access, so the valkeyrie app
+# approves on their behalf and merges. Decisions come from API data only: PR
+# code is never checked out or run, and no step reads it.
+name: Docs approver merge
+
+on:
+  workflow_run:
+    workflows: [Docs approver trigger]
+    types: [completed]
+  # Picks up PRs whose checks finish after the approval.
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  merge:
+    if: github.repository == 'valkey-io/valkey'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Generate token
+        id: generate-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: ${{ secrets.VALKEYRIE_BOT_APP_ID }}
+          private-key: ${{ secrets.VALKEYRIE_BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: valkey
+          permission-checks: read
+          permission-contents: write
+          permission-members: read
+          permission-pull-requests: write
+          permission-statuses: read
+
+      - name: Request review and merge
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          github-token: ${{ steps.generate-token.outputs.token }}
+          script: |
+            const { owner, repo } = context.repo;
+            const BASE = 'unstable';
+            const TEAM = 'docs-approvers';
+            // Files a docs approver may change. Anything a build or CI runs
+            // (docs/Makefile, docs/utils/) and docs/groups.json need a committer.
+            const ALLOWED = [
+              /^docs\/[^/]+\.md$/,
+              /^docs\/(commands|topics)\/[^/]+\.md$/,
+              /^docs\/topics\/[^/]+\.(png|gif|jpg)$/,
+              /^docs\/nav\.yml$/,
+              /^\.config\/spellchecker-wordlist\.txt$/,
+            ];
+            const allowed = p => ALLOWED.some(re => re.test(p));
+            const GREEN = new Set(['success', 'neutral', 'skipped']);
+
+            const members = new Set((await github.paginate(github.rest.teams.listMembersInOrg, {
+              org: owner,
+              team_slug: TEAM,
+              per_page: 100,
+            })).map(m => m.login));
+
+            const hasWrite = async username => {
+              try {
+                const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ owner, repo, username });
+                return data.permission === 'admin' || data.permission === 'write';
+              } catch (error) {
+                return true;
+              }
+            };
+
+            // Returns the PR and every reason it can't merge, all read fresh.
+            const check = async number => {
+              const reasons = [];
+              const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number });
+              const head = pr.head.sha;
+              if (pr.state !== 'open') reasons.push('not open');
+              if (pr.base.ref !== BASE) reasons.push(`base is ${pr.base.ref}`);
+              if (pr.draft) reasons.push('draft');
+              if (pr.mergeable !== true) reasons.push(`mergeable is ${pr.mergeable}`);
+
+              const files = await github.paginate(github.rest.pulls.listFiles, {
+                owner,
+                repo,
+                pull_number: number,
+                per_page: 100,
+              });
+              const outside = files.flatMap(f => [f.filename, f.previous_filename])
+                .filter(p => p && !allowed(p));
+              const docsOnly = files.length > 0 && outside.length === 0;
+              if (!docsOnly) {
+                reasons.push(`not docs-only: ${outside.join(', ')}`);
+                return { pr, docsOnly, reasons };
+              }
+              // A symlink or submodule at an allowed path is not a docs file.
+              for (const f of files) {
+                if (f.status === 'removed') continue;
+                const { data } = await github.rest.repos.getContent({ owner, repo, path: f.filename, ref: head });
+                if (data.type !== 'file' || data.path !== f.filename) {
+                  reasons.push(`${f.filename} is not a regular file`);
+                }
+              }
+
+              const reviews = await github.paginate(github.rest.pulls.listReviews, {
+                owner,
+                repo,
+                pull_number: number,
+                per_page: 100,
+              });
+              const latest = new Map();
+              for (const r of reviews) {
+                if (r.user && ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state)) {
+                  latest.set(r.user.login, r);
+                }
+              }
+              const approvers = [...latest.values()]
+                .filter(r => r.state === 'APPROVED' && r.commit_id === head && members.has(r.user.login))
+                .map(r => r.user.login);
+              if (approvers.length === 0) reasons.push(`no ${TEAM} approval of ${head}`);
+              for (const [login, r] of latest) {
+                if (r.state === 'CHANGES_REQUESTED' && (members.has(login) || await hasWrite(login))) {
+                  reasons.push(`changes requested by ${login}`);
+                }
+              }
+
+              const { data: rules } = await github.rest.repos.getBranchRules({ owner, repo, branch: BASE, per_page: 100 });
+              const required = rules.filter(r => r.type === 'required_status_checks')
+                .flatMap(r => r.parameters.required_status_checks.map(c => c.context));
+              const runs = await github.paginate(github.rest.checks.listForRef, { owner, repo, ref: head, per_page: 100 });
+              const { data: status } = await github.rest.repos.getCombinedStatusForRef({ owner, repo, ref: head, per_page: 100 });
+              const checks = new Map();
+              for (const c of runs) checks.set(c.name, c.status === 'completed' && GREEN.has(c.conclusion));
+              for (const s of status.statuses) checks.set(s.context, s.state === 'success');
+              const notGreen = [...checks].filter(([, ok]) => !ok).map(([name]) => name)
+                .concat(required.filter(name => !checks.has(name)));
+              if (notGreen.length) reasons.push(`checks not green: ${notGreen.join(', ')}`);
+
+              const { repository } = await github.graphql(`
+                query($owner: String!, $repo: String!, $number: Int!) {
+                  repository(owner: $owner, name: $repo) {
+                    pullRequest(number: $number) {
+                      reviewDecision
+                      reviewThreads(first: 100) { totalCount nodes { isResolved } }
+                    }
+                  }
+                }`, { owner, repo, number });
+              const { reviewDecision, reviewThreads } = repository.pullRequest;
+              if (reviewThreads.totalCount > reviewThreads.nodes.length || reviewThreads.nodes.some(t => !t.isResolved)) {
+                reasons.push('unresolved review threads');
+              }
+              return { pr, docsOnly, approvers, reviewDecision, reasons };
+            };
+
+            const requestReview = async pr => {
+              if (pr.state !== 'open' || pr.base.ref !== BASE || pr.draft) return;
+              if (pr.requested_teams.some(t => t.slug === TEAM)) return;
+              const reviews = await github.paginate(github.rest.pulls.listReviews, {
+                owner,
+                repo,
+                pull_number: pr.number,
+                per_page: 100,
+              });
+              if (reviews.some(r => r.user && members.has(r.user.login))) return;
+              try {
+                await github.rest.pulls.requestReviewers({ owner, repo, pull_number: pr.number, team_reviewers: [TEAM] });
+                core.info(`#${pr.number}: requested review from ${TEAM}.`);
+              } catch (error) {
+                // A team without access to the repo can't be requested; mention it once instead.
+                core.info(`#${pr.number}: could not request ${TEAM} (${error.message}); mentioning it.`);
+                const marker = `<!-- ${TEAM} -->`;
+                const comments = await github.paginate(github.rest.issues.listComments, {
+                  owner,
+                  repo,
+                  issue_number: pr.number,
+                  per_page: 100,
+                });
+                if (!comments.some(c => c.user?.type === 'Bot' && c.body?.includes(marker))) {
+                  await github.rest.issues.createComment({
+                    owner,
+                    repo,
+                    issue_number: pr.number,
+                    body: `${marker}\n@${owner}/${TEAM} this PR only changes docs and can merge on your approval.`,
+                  });
+                }
+              }
+            };
+
+            const numbers = new Set();
+            const run = context.payload.workflow_run;
+            if (run) {
+              for (const p of run.pull_requests) numbers.add(p.number);
+              if (numbers.size === 0 && run.head_repository) {
+                // workflow_run carries no PR number for fork PRs.
+                const prs = await github.paginate(github.rest.pulls.list, {
+                  owner,
+                  repo,
+                  state: 'open',
+                  base: BASE,
+                  head: `${run.head_repository.owner.login}:${run.head_branch}`,
+                  per_page: 100,
+                });
+                for (const p of prs) numbers.add(p.number);
+              }
+            } else {
+              for (const login of members) {
+                const prs = await github.paginate(github.rest.search.issuesAndPullRequests, {
+                  q: `repo:${owner}/${repo} is:pr is:open base:${BASE} reviewed-by:${login}`,
+                  per_page: 100,
+                });
+                for (const p of prs) numbers.add(p.number);
+              }
+            }
+
+            const failed = [];
+            for (const number of numbers) {
+              let review;
+              try {
+                let { pr, docsOnly, approvers, reviewDecision, reasons } = await check(number);
+                if (docsOnly) await requestReview(pr);
+                if (reasons.length) {
+                  core.info(`#${number}: not merging: ${reasons.join('; ')}`);
+                  continue;
+                }
+                if (reviewDecision !== 'APPROVED') {
+                  ({ data: review } = await github.rest.pulls.createReview({
+                    owner,
+                    repo,
+                    pull_number: number,
+                    commit_id: pr.head.sha,
+                    event: 'APPROVE',
+                    body: `Docs-only change approved by ${TEAM} member ${approvers.join(', ')}.`,
+                  }));
+                }
+                ({ pr, reasons } = await check(number));
+                if (reasons.length) throw new Error(`changed before merge: ${reasons.join('; ')}`);
+                await github.rest.pulls.merge({
+                  owner,
+                  repo,
+                  pull_number: number,
+                  sha: pr.head.sha,
+                  merge_method: 'squash',
+                  commit_title: `${pr.title} (#${number})`,
+                });
+                core.info(`#${number}: merged ${pr.head.sha}, approved by ${approvers.join(', ')}.`);
+              } catch (error) {
+                failed.push(number);
+                core.error(`#${number}: ${error.message}`);
+                if (review) {
+                  // Don't leave an approval that would count for a later push.
+                  await github.rest.pulls.dismissReview({
+                    owner,
+                    repo,
+                    pull_number: number,
+                    review_id: review.id,
+                    message: 'Merge did not happen.',
+                  });
+                }
+              }
+            }
+            if (failed.length) core.setFailed(`Failed: ${failed.map(n => `#${n}`).join(', ')}`);
