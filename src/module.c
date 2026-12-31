@@ -7961,6 +7961,19 @@ int moduleAllModulesHandleForkless(void) {
     return 1;
 }
 
+/* Returns 1 if any loaded module registered a data type. */
+int moduleHasDataTypes(void) {
+    listIter li;
+    listNode *ln;
+
+    listRewind(modules, &li);
+    while ((ln = listNext(&li)) != NULL) {
+        struct ValkeyModule *module = listNodeValue(ln);
+        if (listLength(module->types)) return 1;
+    }
+    return 0;
+}
+
 /* Returns true if any previous IO API failed.
  * for `Load*` APIs the VALKEYMODULE_OPTIONS_HANDLE_IO_ERRORS flag must be set with
  * ValkeyModule_SetModuleOptions first. */

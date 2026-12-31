@@ -1,0 +1,167 @@
+# Forkless AOF rewrite (aof-rewrite-forkless). The module data type cases are
+# in tests/unit/moduleapi/aof-forkless-rewrite.tcl.
+
+proc assert_forkless_rewrite_started {} {
+    assert_equal 1 [s aof_rewrite_in_progress]
+    assert_equal forkless [s aof_last_rewrite_type]
+}
+
+proc kill_and_restart_server {} {
+    mark_sigkilled_server
+    catch {exec kill -9 [srv 0 pid]}
+    wait_for_condition 100 50 {
+        ![process_is_alive [srv 0 pid]]
+    } else {
+        fail "the server did not die"
+    }
+    restart_server 0 true false
+}
+
+proc forkless_temp_files {} {
+    glob -nocomplain -directory [lindex [r config get dir] 1] temp-rewriteaof-forkless-*
+}
+
+set forkless_overrides {forkless-infrastructure-enabled yes aof-rewrite-forkless yes appendonly yes auto-aof-rewrite-percentage 0 save {}}
+
+foreach rdbpre {yes no} {
+    start_server [list tags {"aof external:skip"} overrides [concat $forkless_overrides aof-use-rdb-preamble $rdbpre]] {
+        test "Forkless AOF rewrite under concurrent writes: RDB preamble=$rdbpre" {
+            createComplexDataset r 10000
+            set keys [r dbsize]
+            set load [start_write_load [srv 0 host] [srv 0 port] 10]
+            wait_for_condition 50 100 {
+                [r dbsize] > $keys
+            } else {
+                fail "No write load detected."
+            }
+
+            # Slow the scan down so the writes below reach keys it has not
+            # written yet.
+            r config set rdb-key-save-delay 200
+            r bgrewriteaof
+            assert_forkless_rewrite_started
+            createComplexDataset r 2000
+            r config set rdb-key-save-delay 0
+            waitForBgrewriteaof r
+
+            stop_write_load $load
+            wait_load_handlers_disconnected
+            assert_equal ok [s aof_last_bgrewrite_status]
+
+            set digest [debug_digest]
+            r debug loadaof
+            assert_equal $digest [debug_digest]
+            assert_equal {} [forkless_temp_files]
+        }
+    }
+
+    start_server [list tags {"aof external:skip"} overrides [concat $forkless_overrides appendfsync always aof-use-rdb-preamble $rdbpre]] {
+        set dir [lindex [r config get dir] 1]
+        set manifest [file join $dir [lindex [r config get appenddirname] 1] [lindex [r config get appendfilename] 1].manifest]
+
+        test "Crash during the scan of a forkless AOF rewrite: RDB preamble=$rdbpre" {
+            # A real write, not DEBUG POPULATE: the old base and INCR files must
+            # hold it after the crash.
+            set kv {}
+            for {set i 0} {$i < 1000} {incr i} {
+                lappend kv key:$i $i
+            }
+            r mset {*}$kv
+            r rpush list a b c
+            r hset hash f v
+            set base [get_cur_base_aof_name $manifest]
+
+            r config set rdb-key-save-delay 100000
+            r bgrewriteaof
+            assert_forkless_rewrite_started
+            # A new key, a key the scan has not reached, and a deletion.
+            r set new v
+            r rpush list d
+            r del key:1
+
+            set digest [debug_digest]
+            kill_and_restart_server
+            assert_equal $digest [debug_digest]
+            assert_equal $base [get_cur_base_aof_name $manifest]
+        }
+
+        test "Crash after a forkless AOF rewrite switched to the new base: RDB preamble=$rdbpre" {
+            set base [get_cur_base_aof_name $manifest]
+            r bgrewriteaof
+            assert_equal forkless [s aof_last_rewrite_type]
+            waitForBgrewriteaof r
+            assert_equal ok [s aof_last_bgrewrite_status]
+            assert {[get_cur_base_aof_name $manifest] ne $base}
+            assert_equal [expr {$rdbpre ? ".rdb" : ".aof"}] [file extension [get_cur_base_aof_name $manifest]]
+            r set after_switch v
+
+            set digest [debug_digest]
+            kill_and_restart_server
+            assert_equal $digest [debug_digest]
+        }
+    }
+}
+
+start_server [list tags {"aof external:skip"} overrides $forkless_overrides] {
+    test "Turning off AOF cancels a forkless AOF rewrite" {
+        r debug populate 1000
+        r config set rdb-key-save-delay 100000
+        r bgrewriteaof
+        assert_forkless_rewrite_started
+        set loglines [count_log_lines 0]
+        r config set appendonly no
+        wait_for_log_messages 0 {"*Cancelling the forkless AOF rewrite*"} $loglines 100 10
+        assert_equal 0 [s aof_rewrite_in_progress]
+        assert_equal {} [forkless_temp_files]
+
+        # Turning AOF back on starts a new forkless rewrite right away.
+        r config set rdb-key-save-delay 0
+        r config set appendonly yes
+        assert_equal forkless [s aof_last_rewrite_type]
+        waitForBgrewriteaof r
+        assert_equal ok [s aof_last_bgrewrite_status]
+        set digest [debug_digest]
+        r debug loadaof
+        assert_equal $digest [debug_digest]
+    }
+
+    test "FLUSHALL stops a forkless AOF rewrite without failing it" {
+        r config set rdb-key-save-delay 100000
+        r bgrewriteaof
+        assert_forkless_rewrite_started
+        r flushall
+        wait_for_condition 50 100 {
+            [s aof_rewrite_in_progress] == 0
+        } else {
+            fail "the forkless AOF rewrite did not stop"
+        }
+        r config set rdb-key-save-delay 0
+        assert_equal ok [s aof_last_bgrewrite_status]
+        assert_equal 0 [s aof_rewrites_consecutive_failures]
+        r set k v
+        r debug loadaof
+        assert_equal 1 [r dbsize]
+    }
+
+    test "BGSAVE waits for a forkless AOF rewrite" {
+        r debug populate 1000
+        r config set rdb-key-save-delay 100000
+        r bgrewriteaof
+        assert_forkless_rewrite_started
+        assert_error "*Another child process is active*" {r bgsave}
+        assert_equal {Background saving scheduled} [r bgsave schedule]
+        r config set rdb-key-save-delay 0
+        waitForBgrewriteaof r
+        wait_for_condition 50 100 {
+            [s rdb_bgsave_in_progress] == 0 && [s rdb_changes_since_last_save] == 0
+        } else {
+            fail "the scheduled BGSAVE did not run"
+        }
+    }
+}
+
+start_server {tags {"aof external:skip"}} {
+    test "aof-rewrite-forkless needs forkless-infrastructure-enabled" {
+        assert_error "*forkless-infrastructure-enabled*" {r config set aof-rewrite-forkless yes}
+    }
+}

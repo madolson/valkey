@@ -677,6 +677,11 @@ void loadServerConfigFromString(sds config) {
               "'forkless-infrastructure-enabled yes'";
         goto loaderr;
     }
+    if (server.aof_rewrite_forkless && !server.forkless_infrastructure_enabled) {
+        err = "'aof-rewrite-forkless yes' can only be selected when the server was started with "
+              "'forkless-infrastructure-enabled yes'";
+        goto loaderr;
+    }
 
     /* To ensure backward compatibility and work while hz is out of range */
     if (server.hz < CONFIG_MIN_HZ) server.hz = CONFIG_MIN_HZ;
@@ -2496,6 +2501,17 @@ static int isValidForklessPolicy(int val, const char **err) {
     return 1;
 }
 
+static int isValidAofRewriteForkless(int val, const char **err) {
+    /* Checked after the config file is read, like forkless-policy. */
+    if (reading_config_file) return 1;
+    if (val && !server.forkless_infrastructure_enabled) {
+        *err = "'aof-rewrite-forkless yes' can only be selected when the server was started with "
+               "'forkless-infrastructure-enabled yes'";
+        return 0;
+    }
+    return 1;
+}
+
 static int updateForklessPolicy(const char **err) {
     UNUSED(err);
     if (server.forkless_policy == FORKLESS_POLICY_PREFER_FORKLESS && !moduleAllModulesHandleForkless()) {
@@ -3550,6 +3566,7 @@ standardConfig static_configs[] = {
     createBoolConfig("rdb-save-incremental-fsync", NULL, MODIFIABLE_CONFIG, server.rdb_save_incremental_fsync, 1, NULL, NULL),
     createBoolConfig("aof-load-truncated", NULL, MODIFIABLE_CONFIG, server.aof_load_truncated, 1, NULL, NULL),
     createBoolConfig("aof-use-rdb-preamble", NULL, MODIFIABLE_CONFIG, server.aof_use_rdb_preamble, 1, NULL, NULL),
+    createBoolConfig("aof-rewrite-forkless", NULL, MODIFIABLE_CONFIG, server.aof_rewrite_forkless, 0, isValidAofRewriteForkless, NULL),
     createBoolConfig("aof-timestamp-enabled", NULL, MODIFIABLE_CONFIG, server.aof_timestamp_enabled, 0, NULL, NULL),
     createBoolConfig("aof-integrity-check", NULL, MODIFIABLE_CONFIG | DENY_LOADING_CONFIG, server.aof_integrity_check, 0, NULL, updateAofIntegrityCheck),
     createBoolConfig("aof-replication-offset", NULL, MODIFIABLE_CONFIG | DENY_LOADING_CONFIG, server.aof_repl_offsets, 0, NULL, updateAofReplOffsets),
