@@ -1,4 +1,4 @@
-# Each test sends about 90,000 cases to one server, too many for valgrind.
+# Each test sends about 110,000 cases to one server, too many for valgrind.
 tags {"slow" "external:skip" "needs:debug" "valgrind:skip"} {
     run_solo {fuzzer-exhaustive} {
         # The test client that runs this block may not have sourced this file, so load everything here.

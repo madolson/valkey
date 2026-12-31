@@ -8,8 +8,9 @@
  *
  * For every command in COMMAND DOCS this builds one valid baseline call, then changes one thing at
  * a time: the number of arguments, the value of one argument, the type and encoding of one key, one
- * optional token, and so on. Every variation runs in several contexts (RESP3, MULTI, a script, a
- * restricted ACL user, ...).
+ * optional token, and so on. Optional arguments are also given in pairs, and twice with different
+ * values. Every variation runs in several contexts (RESP3, MULTI, a script, a restricted ACL user,
+ * ...).
  *
  * A case is named <COMMAND>/<argument path>/<variant>@<context>, for example
  * "LPOP/count/llong-max@multi". The name depends only on the command docs, and each case creates
@@ -18,6 +19,7 @@
 #include <valkey/valkey.h>
 #include "fuzzer_command_generator.h"
 #include "cli_common.h"
+#include "dict.h"
 #include "sds.h"
 #include "util.h"
 #include "zmalloc.h"
@@ -295,7 +297,7 @@ static const BaselineValue baselineValues[] = {
     /* Users, clients and addresses. */
     {"AUTH", "username", "default", PRESENT},
     {"HELLO", "username", "default", 0},
-    {"CLIENT *", "username", "default", 0},
+    {"CLIENT *", "*username", "default", 0},
     {"*", "*username", "fuzzuser", 0},
     {"*", "rolename", "fuzzrole", 0},
     {"ACL *", "rule", "+get", 0},
@@ -337,7 +339,7 @@ static const struct {
     {"ZRANGE*/sortby/*bylex*", "max", "+"},
     {"X*/trim/count/*", "operator", "approximately"},
     {"GEOSEARCH*/by/*polygon*", "from", ""},
-    {"INCREX/enx/*", "expiration", "ex"},
+    {"INCREX*/enx/*", "expiration", "ex"},
     {NULL, NULL, NULL}};
 
 #define LOAD_LIBRARY "FUNCTION LOAD REPLACE \"#!lua name=fuzzlib\\nserver.register_function{function_name='fuzzfunc', callback=function(keys, args) return 1 end, flags={'no-writes'}}\""
@@ -434,16 +436,19 @@ static const char *contextNames[] = {"resp2", "resp3", "multi", "eval", "nokeys"
 
 typedef enum {
     VAR_BASELINE,
-    VAR_ARITY,        /* 'index' is argc. */
-    VAR_SAME_KEY,     /* Every key argument is the same key. */
-    VAR_VALUE,        /* 'value' replaces the argument. */
-    VAR_KEY,          /* 'index' is the KeyKind. */
-    VAR_SECOND_KEY,   /* A valid key followed by a key of KeyKind 'index'. */
-    VAR_REPEATED_KEY, /* A multiple key argument with the same key twice. */
-    VAR_PRESENT,      /* An optional argument is given. */
+    VAR_ARITY,      /* 'index' is argc. */
+    VAR_SAME_KEY,   /* Every key argument is the same key. */
+    VAR_VALUE,      /* 'value' replaces the argument. */
+    VAR_KEY,        /* 'index' is the KeyKind. */
+    VAR_SECOND_KEY, /* A valid key followed by a key of KeyKind 'index'. */
+    VAR_REPEATED,   /* A multiple argument with the same item twice. */
+    VAR_PRESENT,    /* An optional argument is given. */
+    VAR_PAIR,       /* Two optional arguments, 'target' and 'other', are given. */
     VAR_TWICE,
-    VAR_MIXED_CASE, /* The token in mixed case. */
-    VAR_BRANCH,     /* Branch 'index' of a oneof. */
+    VAR_TWICE_VALUE,  /* The optional argument 'other' is given twice, the second time with 'value'. */
+    VAR_TWICE_BRANCH, /* The same, but the second time with branch 'index'. */
+    VAR_MIXED_CASE,   /* The token in mixed case. */
+    VAR_BRANCH,       /* Branch 'index' of a oneof. */
     VAR_TWO_BRANCHES,
     VAR_NO_BRANCH,
     VAR_ZERO_ITEMS,
@@ -455,6 +460,7 @@ typedef enum {
 typedef struct {
     sds name;                      /* Without the context. */
     const CommandArgument *target; /* The argument that changes, NULL when it's the whole command. */
+    const CommandArgument *other;  /* The second argument of some variants, or NULL. */
     VariantType type;
     int index;
     const EdgeValue *value;
@@ -482,6 +488,7 @@ typedef struct {
     int key_count;
     int counter_pos;   /* Position of a numkeys style argument waiting for its count, or 0. */
     int counter_extra; /* Added to that count. */
+    int second;        /* Whether 'other' is being added for the second time. */
 } Build;
 
 /* A connection for cases, or for the commands that set up and check them. */
@@ -600,6 +607,11 @@ static int containsArg(const CommandArgument *arg, const CommandArgument *target
     return 0;
 }
 
+/* Whether 'arg' is or contains an argument that this case changes. */
+static int isOnPath(const FuzzCase *fc, const CommandArgument *arg) {
+    return containsArg(arg, fc->target) || containsArg(arg, fc->other);
+}
+
 static void buildKey(Build *b, const CommandArgument *arg, int rep) {
     const FuzzCase *fc = b->fc;
     CaseKey *key = &b->keys[b->key_count];
@@ -611,11 +623,11 @@ static void buildKey(Build *b, const CommandArgument *arg, int rep) {
     if (fc->target == arg) {
         if (fc->type == VAR_KEY) key->kind = fc->index;
         if (fc->type == VAR_SECOND_KEY && rep == 1) key->kind = fc->index;
-        if (fc->type == VAR_REPEATED_KEY) number -= rep;
         if (fc->type == VAR_MANY_ITEMS && rep > 0) key->kind = KEY_MISSING;
     } else if (fc->type == VAR_MANY_ITEMS && rep > 0) {
         key->kind = KEY_MISSING;
     }
+    if (fc->type == VAR_REPEATED && containsArg(fc->target, arg)) number -= rep;
     if (fc->type == VAR_SAME_KEY) number = 0;
 
     if (key->kind == KEY_EMPTY_NAME) {
@@ -641,7 +653,7 @@ static sds itemValue(const CommandEntry *entry, const FuzzCase *fc, const Comman
     const char *companion = findCompanion(fc, arg);
     if (companion) return sdsnew(companion);
     sds value = baselineValue(entry, arg);
-    if (rep == 0) return value;
+    if (rep == 0 || (fc->type == VAR_REPEATED && containsArg(fc->target, arg))) return value;
     long long number;
     if (string2ll(value, sdslen(value), &number)) {
         sdsfree(value);
@@ -682,8 +694,16 @@ static void buildItem(Build *b, const CommandArgument *arg, int rep) {
         for (int i = 0; i < count; i++) buildArg(b, &arg->subargs[i], 0, rep);
     } else if (arg->type == ARG_TYPE_ONEOF) {
         if (is_target && fc->type == VAR_NO_BRANCH) return;
+        /* The two arguments of a pair may be in different branches, and then both are added. */
+        int on_path = 0;
+        for (int i = 0; i < arg->subargCount; i++) {
+            if (!isOnPath(fc, &arg->subargs[i])) continue;
+            buildArg(b, &arg->subargs[i], 1, rep);
+            on_path = 1;
+        }
+        if (on_path) return;
         int branch = 0;
-        if (is_target && fc->type == VAR_BRANCH) {
+        if (is_target && (fc->type == VAR_BRANCH || (fc->type == VAR_TWICE_BRANCH && b->second))) {
             branch = fc->index;
         } else if (is_target && fc->type == VAR_TWO_BRANCHES) {
             buildArg(b, &arg->subargs[0], 1, rep);
@@ -691,12 +711,11 @@ static void buildItem(Build *b, const CommandArgument *arg, int rep) {
         } else if (!is_target) {
             const char *companion = findCompanion(fc, arg);
             for (int i = 0; i < arg->subargCount; i++) {
-                if (fc->target && containsArg(&arg->subargs[i], fc->target)) branch = i;
                 if (companion && !strcmp(companion, arg->subargs[i].name)) branch = i;
             }
         }
         buildArg(b, &arg->subargs[branch], 1, rep);
-    } else if (is_target && fc->type == VAR_VALUE) {
+    } else if (is_target && (fc->type == VAR_VALUE || (fc->type == VAR_TWICE_VALUE && b->second))) {
         appendArg(b->cmd, edgeValueToSds(fc->value));
     } else {
         if (isCounter(arg)) {
@@ -720,7 +739,7 @@ static void buildToken(Build *b, const CommandArgument *arg) {
 static void buildArg(Build *b, const CommandArgument *arg, int forced, int rep) {
     const FuzzCase *fc = b->fc;
     int is_target = fc->target == arg;
-    int on_path = fc->target && containsArg(arg, fc->target);
+    int on_path = isOnPath(fc, arg);
     int multiple = arg->flags & CMD_ARG_MULTIPLE;
     const char *companion = findCompanion(fc, arg);
     if (companion && !*companion) return;
@@ -737,10 +756,12 @@ static void buildArg(Build *b, const CommandArgument *arg, int forced, int rep) 
     if (globMatch("XREAD*", b->entry->fullname) && !strcmp(arg->name, "id")) items = b->key_count; /* One ID per key. */
     if (is_target && fc->type == VAR_ZERO_ITEMS) items = 0;
     if (is_target && fc->type == VAR_MANY_ITEMS) items = MANY_ITEMS;
-    if (is_target && (fc->type == VAR_SECOND_KEY || fc->type == VAR_REPEATED_KEY)) items = 2;
+    if (is_target && (fc->type == VAR_SECOND_KEY || fc->type == VAR_REPEATED) && items < 2) items = 2;
 
-    int times = is_target && fc->type == VAR_TWICE ? 2 : 1;
+    int other_twice = fc->other == arg && (fc->type == VAR_TWICE_VALUE || fc->type == VAR_TWICE_BRANCH);
+    int times = other_twice || (is_target && fc->type == VAR_TWICE) ? 2 : 1;
     for (int t = 0; t < times; t++) {
+        if (other_twice) b->second = t;
         int token_per_item = arg->flags & CMD_ARG_MULTIPLE_TOKEN;
         if (arg->token && !token_per_item) buildToken(b, arg);
         if (arg->type == ARG_TYPE_PURE_TOKEN) continue;
@@ -764,6 +785,7 @@ static void buildCase(Build *b, const FuzzCase *fc, int case_index, CaseContext 
     b->cmd = allocCommand();
     b->key_count = 0;
     b->counter_pos = 0;
+    b->second = 0;
     for (int i = 0; i < b->entry->argc; i++) appendArg(b->cmd, sdsnew(b->entry->argv[i]));
     for (int i = 0; i < b->entry->info.argCount; i++) buildArg(b, &b->entry->info.args[i], 0, 0);
     if (fc->type == VAR_ARITY) {
@@ -797,13 +819,14 @@ static sds describeCommand(const FuzzerCommand *cmd) {
  * Enumerating the cases of a command
  * ------------------------------------------------------------------------- */
 
-static void addCase(const char *path, const CommandArgument *target, VariantType type, int index, const EdgeValue *value, const char *format, ...) {
+static FuzzCase *addCase(const char *path, const CommandArgument *target, VariantType type, int index, const EdgeValue *value, const char *format, ...) {
     if (ex.case_count == ex.case_size) {
         ex.case_size = ex.case_size ? ex.case_size * 2 : 256;
         ex.cases = zrealloc(ex.cases, sizeof(FuzzCase) * ex.case_size);
     }
     FuzzCase *fc = &ex.cases[ex.case_count++];
     fc->target = target;
+    fc->other = NULL;
     fc->type = type;
     fc->index = index;
     fc->value = value;
@@ -817,16 +840,33 @@ static void addCase(const char *path, const CommandArgument *target, VariantType
     va_start(ap, format);
     fc->name = sdscatvprintf(fc->name, format, ap);
     va_end(ap);
+    return fc;
 }
 
-static void addValueCases(const char *path, const CommandArgument *arg, const EdgeValue *values, const char *prefix) {
-    for (const EdgeValue *v = values; v->name; v++) addCase(path, arg, VAR_VALUE, 0, v, "%s%s", prefix, v->name);
+/* 'option' is the optional argument that 'arg' belongs to, or NULL. */
+static void addValueCases(const char *path, const CommandArgument *arg, const CommandArgument *option, const EdgeValue *values, const char *prefix) {
+    for (const EdgeValue *v = values; v->name; v++) {
+        addCase(path, arg, VAR_VALUE, 0, v, "%s%s", prefix, v->name);
+        if (option) addCase(path, arg, VAR_TWICE_VALUE, 0, v, "twice-%s%s", prefix, v->name)->other = option;
+    }
 }
 
-static void addArgCases(const char *parent_path, const CommandArgument *arg) {
+/* Whether a token is always sent with this argument. */
+static int hasToken(const CommandArgument *arg) {
+    if (arg->token) return 1;
+    int subargs_with_token = 0;
+    for (int i = 0; i < arg->subargCount; i++) {
+        if (!(arg->subargs[i].flags & CMD_ARG_OPTIONAL) && hasToken(&arg->subargs[i])) subargs_with_token++;
+    }
+    return arg->type == ARG_TYPE_ONEOF ? subargs_with_token == arg->subargCount : subargs_with_token > 0;
+}
+
+static void addArgCases(const char *parent_path, const CommandArgument *arg, const CommandArgument *option) {
     sds path = sdscatprintf(sdsempty(), "%s/%s", parent_path, arg->name);
 
     if (arg->flags & CMD_ARG_OPTIONAL) {
+        /* A second positional argument isn't the same option again. */
+        option = hasToken(arg) ? arg : NULL;
         addCase(path, arg, VAR_PRESENT, 0, NULL, "present");
         addCase(path, arg, VAR_TWICE, 0, NULL, "twice");
     }
@@ -834,26 +874,27 @@ static void addArgCases(const char *parent_path, const CommandArgument *arg) {
     if (arg->flags & CMD_ARG_MULTIPLE) {
         addCase(path, arg, VAR_ZERO_ITEMS, 0, NULL, "zero-items");
         addCase(path, arg, VAR_MANY_ITEMS, 0, NULL, "many-items");
+        addCase(path, arg, VAR_REPEATED, 0, NULL, "repeated");
     }
 
     switch (arg->type) {
     case ARG_TYPE_INTEGER:
-        addValueCases(path, arg, integerValues, "");
+        addValueCases(path, arg, option, integerValues, "");
         if (isCounter(arg)) addCase(path, arg, VAR_COUNT_TOO_BIG, 0, NULL, "more-than-given");
         break;
-    case ARG_TYPE_DOUBLE: addValueCases(path, arg, doubleValues, ""); break;
-    case ARG_TYPE_UNIX_TIME: addValueCases(path, arg, unixTimeValues, ""); break;
-    case ARG_TYPE_PATTERN: addValueCases(path, arg, patternValues, ""); break;
+    case ARG_TYPE_DOUBLE: addValueCases(path, arg, option, doubleValues, ""); break;
+    case ARG_TYPE_UNIX_TIME: addValueCases(path, arg, option, unixTimeValues, ""); break;
+    case ARG_TYPE_PATTERN: addValueCases(path, arg, option, patternValues, ""); break;
     case ARG_TYPE_STRING: {
         const BaselineValue *b = findBaselineValue(ex.entry, arg);
-        addValueCases(path, arg, stringValues, "");
+        addValueCases(path, arg, option, stringValues, "");
         if (b && (b->flags & NUMERIC)) {
-            addValueCases(path, arg, integerValues, "integer-");
-            addValueCases(path, arg, doubleValues, "double-");
+            addValueCases(path, arg, option, integerValues, "integer-");
+            addValueCases(path, arg, option, doubleValues, "double-");
         }
         for (int i = 0; syntaxValues[i].command; i++) {
             if (globMatch(syntaxValues[i].command, ex.entry->fullname) && !strcmp(syntaxValues[i].arg, arg->name)) {
-                addValueCases(path, arg, syntaxValues[i].values, "");
+                addValueCases(path, arg, option, syntaxValues[i].values, "");
             }
         }
         break;
@@ -861,7 +902,6 @@ static void addArgCases(const char *parent_path, const CommandArgument *arg) {
     case ARG_TYPE_KEY:
         for (int i = 0; i < KEY_KINDS; i++) addCase(path, arg, VAR_KEY, i, NULL, "%s", keyFixtures[i].name);
         if (arg->flags & CMD_ARG_MULTIPLE) {
-            addCase(path, arg, VAR_REPEATED_KEY, 0, NULL, "repeated");
             for (int i = 0; i < KEY_KINDS; i++) addCase(path, arg, VAR_SECOND_KEY, i, NULL, "second-%s", keyFixtures[i].name);
         }
         break;
@@ -870,6 +910,9 @@ static void addArgCases(const char *parent_path, const CommandArgument *arg) {
         for (int i = 1; i < arg->subargCount; i++) {
             addCase(path, arg, VAR_TWO_BRANCHES, i, NULL, "%s-and-%s", arg->subargs[0].name, arg->subargs[i].name);
         }
+        for (int i = 1; option && i < arg->subargCount; i++) {
+            addCase(path, arg, VAR_TWICE_BRANCH, i, NULL, "twice-%s", arg->subargs[i].name)->other = option;
+        }
         addCase(path, arg, VAR_NO_BRANCH, 0, NULL, "none");
         break;
     case ARG_TYPE_BLOCK:
@@ -877,8 +920,73 @@ static void addArgCases(const char *parent_path, const CommandArgument *arg) {
         break;
     default: break;
     }
-    for (int i = 0; i < arg->subargCount; i++) addArgCases(path, &arg->subargs[i]);
+    for (int i = 0; i < arg->subargCount; i++) addArgCases(path, &arg->subargs[i], option);
     sdsfree(path);
+}
+
+typedef struct {
+    sds path;
+    const CommandArgument *arg;
+} Option;
+
+/* Collect the optional arguments. Each branch of an optional oneof counts as one, like NX and XX,
+ * unless the oneof has its own token, like TYPE. */
+static void collectOptions(const char *parent_path, const CommandArgument *arg, int is_branch, Option **options, int *count) {
+    sds path = sdscatprintf(sdsempty(), "%s/%s", parent_path, arg->name);
+    int is_option = is_branch || (arg->flags & CMD_ARG_OPTIONAL);
+    int branches = arg->type == ARG_TYPE_ONEOF && !arg->token;
+    if (is_option && !branches) {
+        *options = zrealloc(*options, sizeof(Option) * (*count + 1));
+        (*options)[*count].path = sdsdup(path);
+        (*options)[(*count)++].arg = arg;
+    }
+    for (int i = 0; i < arg->subargCount; i++) {
+        collectOptions(path, &arg->subargs[i], is_option && branches, options, count);
+    }
+    sdsfree(path);
+}
+
+static void addPairCases(const CommandEntry *entry) {
+    Option *options = NULL;
+    int count = 0;
+    for (int i = 0; i < entry->info.argCount; i++) collectOptions("", &entry->info.args[i], 0, &options, &count);
+    for (int i = 0; i < count; i++) {
+        for (int j = i + 1; j < count; j++) {
+            if (containsArg(options[i].arg, options[j].arg)) continue; /* The second one implies the first. */
+            sds path = sdscatprintf(sdsempty(), "%s/with%s", options[i].path, options[j].path);
+            addCase(path, options[i].arg, VAR_PAIR, 0, NULL, "present")->other = options[j].arg;
+            sdsfree(path);
+        }
+    }
+    for (int i = 0; i < count; i++) sdsfree(options[i].path);
+    zfree(options);
+}
+
+/* Changing two arguments or repeating an item can give the same command as another case, for example
+ * when the second value of an option is its baseline value. */
+static void removeDuplicateCases(void) {
+    uint64_t *hashes = zmalloc(sizeof(uint64_t) * ex.case_count);
+    int kept = 0;
+    for (int i = 0; i < ex.case_count; i++) {
+        Build b;
+        buildCase(&b, &ex.cases[i], 0, CTX_RESP2);
+        uint64_t hash = 0;
+        for (int j = 0; j < b.cmd->argc; j++) hash = hash * 31 + dictGenHashFunction(b.cmd->argv[j], sdslen(b.cmd->argv[j]));
+        for (int j = 0; j < b.key_count; j++) hash = hash * 31 + b.keys[j].kind;
+        freeBuild(&b);
+
+        int may_repeat = ex.cases[i].other || ex.cases[i].type == VAR_REPEATED;
+        int duplicate = 0;
+        for (int j = 0; j < kept && may_repeat && !duplicate; j++) duplicate = hashes[j] == hash;
+        if (duplicate) {
+            sdsfree(ex.cases[i].name);
+            continue;
+        }
+        hashes[kept] = hash;
+        ex.cases[kept++] = ex.cases[i];
+    }
+    ex.case_count = kept;
+    zfree(hashes);
 }
 
 static void enumerateCases(const CommandEntry *entry) {
@@ -889,7 +997,9 @@ static void enumerateCases(const CommandEntry *entry) {
     buildCase(&b, &ex.cases[0], 0, CTX_RESP2);
     if (b.key_count > 1) addCase("", NULL, VAR_SAME_KEY, 0, NULL, "same-key");
     freeBuild(&b);
-    for (int i = 0; i < entry->info.argCount; i++) addArgCases("", &entry->info.args[i]);
+    for (int i = 0; i < entry->info.argCount; i++) addArgCases("", &entry->info.args[i], NULL);
+    addPairCases(entry);
+    removeDuplicateCases();
 }
 
 static void freeCases(void) {
