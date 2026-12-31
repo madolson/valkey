@@ -125,17 +125,20 @@ start_server [list tags {"aof external:skip"} overrides $forkless_overrides] {
         assert_equal $digest [debug_digest]
     }
 
-    test "FLUSHALL stops a forkless AOF rewrite without failing it" {
+    test "FLUSHALL stops a forkless AOF rewrite without failing it, and it runs again" {
         r config set rdb-key-save-delay 100000
         r bgrewriteaof
         assert_forkless_rewrite_started
+        set rewrites [s aof_rewrites]
+        set loglines [count_log_lines 0]
         r flushall
-        wait_for_condition 50 100 {
-            [s aof_rewrite_in_progress] == 0
-        } else {
-            fail "the forkless AOF rewrite did not stop"
-        }
+        wait_for_log_messages 0 {"*stopped by a flush of the keyspace*"} $loglines 100 100
         r config set rdb-key-save-delay 0
+        wait_for_condition 50 100 {
+            [s aof_rewrites] > $rewrites && [s aof_rewrite_in_progress] == 0
+        } else {
+            fail "the stopped forkless AOF rewrite did not run again"
+        }
         assert_equal ok [s aof_last_bgrewrite_status]
         assert_equal 0 [s aof_rewrites_consecutive_failures]
         r set k v
@@ -158,6 +161,34 @@ start_server [list tags {"aof external:skip"} overrides $forkless_overrides] {
             fail "the scheduled BGSAVE did not run"
         }
     }
+}
+
+start_server [list tags {"aof external:skip"} overrides $forkless_overrides] {
+    test "FLUSHDB of an empty or a scanned DB does not stop a forkless AOF rewrite" {
+        r select 0
+        r mset a 1 b 2 c 3
+        r select 9
+        r debug populate 20000
+        r config set rdb-key-save-delay 1000
+        set loglines [count_log_lines 0]
+        r bgrewriteaof
+        assert_forkless_rewrite_started
+        # The scan is past DB 0 and in DB 9 by now.
+        after 200
+        r select 15
+        r flushdb
+        r select 0
+        r flushdb
+        r select 9
+        r config set rdb-key-save-delay 0
+        waitForBgrewriteaof r
+        assert_equal ok [s aof_last_bgrewrite_status]
+        assert_equal 0 [count_log_message 0 "stopped by a flush"]
+        set digest [debug_digest]
+        r debug loadaof
+        assert_equal $digest [debug_digest]
+    } {} {needs:debug}
+
 }
 
 start_server {tags {"aof external:skip"}} {

@@ -4764,6 +4764,8 @@ static long long forklessAofRewriteCloseCheck(struct aeEventLoop *eventLoop, lon
         aofRewriteDone(rw->tmpfile, result);
         bg_unlink(rw->tmpfile); /* Already renamed on success. */
         currentForklessAofRewrite = NULL;
+        /* The fork child is not stopped by a flush, so try again. */
+        if (result == AOF_REWRITE_ABORTED) server.aof_rewrite_scheduled = 1;
     }
     forklessAofRewriteFree(rw);
     return AE_NOMORE;
