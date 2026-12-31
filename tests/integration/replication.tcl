@@ -2631,6 +2631,67 @@ foreach primary_diskless {yes no} {
     }
 }
 
+# A FLUSHDB of an empty DB, or of a DB the scan has passed, can't change a point-in-time
+# save, so the to-disk forkless sync goes on.
+foreach replica_load {disabled on-empty-db swapdb} {
+    start_server {tags {"repl external:skip"} overrides {save {} forkless-infrastructure-enabled yes forkless-policy prefer-forkless repl-diskless-sync no}} {
+        set primary [srv 0 client]
+        set ph [srv 0 host]
+        set pp [srv 0 port]
+        $primary select 1
+        for {set i 0} {$i < 500} {incr i} { $primary set db1:$i $i }
+        $primary select 2
+        $primary debug populate 10000
+        $primary select 0
+
+        start_server {overrides {save {}}} {
+            set replica [srv 0 client]
+            $replica config set repl-diskless-load $replica_load
+
+            test "FLUSHDB of an empty or a scanned DB keeps the to-disk forkless sync going (replica load=$replica_load)" {
+                set load [start_write_load $ph $pp 8]
+                wait_for_condition 50 100 {
+                    [regexp -all {name=LOAD_HANDLER} [$primary client list]] == 1
+                } else {
+                    fail "Write load handler didn't connect"
+                }
+                $primary config set rdb-key-save-delay 100
+                $replica replicaof $ph $pp
+                wait_for_condition 50 100 {
+                    [s -1 rdb_bgsave_in_progress] == 1
+                } else {
+                    fail "Forkless save didn't start"
+                }
+                # DB 0 is empty and DB 1 is scanned first. The write load only adds new keys,
+                # so nothing is expedited and every queued entry comes from the scan.
+                wait_for_condition 100 50 {
+                    [getInfoProperty [$primary info debug] forkless_dbentries_queued] > 500
+                } else {
+                    fail "The scan did not pass DB 1"
+                }
+                $primary select 0
+                assert_equal OK [$primary flushdb]
+                $primary select 1
+                assert_equal OK [$primary flushdb]
+                $primary select 0
+                $primary config set rdb-key-save-delay 0
+                wait_for_condition 500 100 {
+                    [s 0 master_link_status] eq {up}
+                } else {
+                    fail "Replica didn't sync"
+                }
+                stop_write_load $load
+                wait_load_handlers_disconnected -1
+                wait_for_ofs_sync $primary $replica
+                assert_equal 0 [count_log_message -1 "forkless save cancelled"]
+                assert_equal 1 [s -1 sync_full]
+                assert_equal [$primary debug digest] [$replica debug digest]
+                assert_equal 0 [s -1 total_forks]
+            }
+        }
+    }
+}
+
 foreach policy {require-fork prefer-forkless} {
     foreach replica_load {disabled on-empty-db} {
         foreach cmd {load delete flush flushload restore} {
