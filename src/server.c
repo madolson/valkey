@@ -5426,7 +5426,10 @@ int finishShutdown(void) {
                 goto error;
             }
         }
-        serverLog(LL_WARNING, "There is a child rewriting the AOF. Killing it!");
+        if (isForklessAofRewriteInProgress())
+            serverLog(LL_WARNING, "There is a forkless AOF rewrite in progress. Stopping it!");
+        else
+            serverLog(LL_WARNING, "There is a child rewriting the AOF. Killing it!");
         killAppendOnlyChild();
     }
     if (server.aof_state != AOF_OFF) {

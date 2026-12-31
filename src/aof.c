@@ -4712,7 +4712,13 @@ static void *forklessAofRewriteThread(void *arg) {
     }
     /* The abort check fails a write without an I/O error once the iteration
      * is terminated. That is a stop, not a write failure. */
-    if (rw->err != C_OK && bgIteratorIsTerminating(rw->iterator) && !rioGetWriteError(&rw->aof)) rw->err = C_OK;
+    if (rw->err != C_OK) {
+        if (bgIteratorIsTerminating(rw->iterator) && !rioGetWriteError(&rw->aof))
+            rw->err = C_OK;
+        else
+            serverLog(LL_WARNING, "Write error writing the forkless AOF rewrite temp file %s: %s", rw->tmpfile,
+                      strerror(errno));
+    }
     /* On a write error this ends the iteration early. */
     bgIteratorClose(rw->iterator);
     return NULL;
