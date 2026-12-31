@@ -1142,6 +1142,24 @@ static bool iteratorHasPassedKey(bgIterator *it, int dbid, const_sds key, dbEntr
 }
 
 
+// PUBLIC API
+bool bgIteration_isEntryPendingInConsistentIteration(int dbid, dbEntry *de) {
+    if (!bgIteration_iterationActive()) return false;
+    sds key = objectGetKey(de);
+    listIter li;
+    listNode *node;
+    listRewind(allIterators, &li);
+    while ((node = listNext(&li)) != NULL) {
+        bgIterator *it = listNodeValue(node);
+        if (!(it->iteration_flags & BGITERATOR_FLAG_CONSISTENT)) continue;
+        if (it->completed || it->terminated || !it->keyset_iter->isKeyInScope(it->keyset_iter, key)) continue;
+        if (((bgIterationEntryMetadata *)objectGetMetadata(de))->iterator_epoch > it->consistent_modification_id) continue;
+        if (!iteratorHasPassedKey(it, dbid, key, de)) return true;
+    }
+    return false;
+}
+
+
 // This expedites a single key and doesn't attempt to avoid expediting through optimization.
 static bool expediteSingleKeyWithoutOptimization(bgIterator *it,
                                                  int dbid,

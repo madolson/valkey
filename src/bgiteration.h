@@ -363,6 +363,7 @@ size_t bgIteration_memoryInuseForReplication(void);
 
 /* Check if a dbEntry is currently in-use/locked by bgIteration. */
 bool bgIteration_isEntryInuse(dbEntry *de);
+bool bgIteration_isEntryPendingInConsistentIteration(int dbid, dbEntry *de);
 
 
 /* Notify bgIteration that a dbEntry has been added/modified.
