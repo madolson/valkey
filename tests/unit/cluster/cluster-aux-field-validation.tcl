@@ -144,3 +144,37 @@ start_cluster 1 0 {tags {external:skip cluster}} {
         }
     }
 }
+
+# A newer version can persist aux fields this version doesn't know, ahead of
+# the fields this version knows.
+start_cluster 1 0 {tags {external:skip cluster}} {
+    test "Unknown aux field in nodes.conf is skipped at startup" {
+        set node_id [R 0 CLUSTER MYID]
+        set shard_id [R 0 CLUSTER MYSHARDID]
+        set conf_path [cluster_nodes_conf_path 0]
+        catch {R 0 shutdown nosave}
+
+        set new_lines {}
+        foreach line [split [read_file $conf_path] "\n"] {
+            set fields [split $line " "]
+            if {[lindex $fields 0] eq $node_id} {
+                set aux [linsert [split [lindex $fields 1] ","] 2 future-field=x]
+                set line [join [lreplace $fields 1 1 [join $aux ","]] " "]
+            }
+            lappend new_lines $line
+        }
+        write_file $conf_path [join $new_lines "\n"]
+
+        set loglines [count_log_lines 0]
+        restart_server 0 false false
+        verify_log_message 0 "*Skipping unknown cluster config aux field 'future-field'*" $loglines
+        # shard-id comes after the unknown field, and with no peers it can only
+        # be loaded from nodes.conf.
+        assert_equal $shard_id [R 0 CLUSTER MYSHARDID]
+        wait_for_condition 1000 50 {
+            [CI 0 cluster_state] eq {ok}
+        } else {
+            fail "Cluster state is [CI 0 cluster_state] after restart"
+        }
+    }
+}

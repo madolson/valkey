@@ -880,11 +880,8 @@ int clusterLoadConfig(char *filename) {
             }
 
             if (field_found == 0) {
-                /* Invalid aux field format */
-                sdsfreesplitres(field_argv, field_argc);
-                sdsfreesplitres(aux_argv, aux_argc);
-                sdsfreesplitres(argv, argc);
-                goto fmterr;
+                /* A newer version may have written a field we don't know. */
+                serverLog(LL_NOTICE, "Skipping unknown cluster config aux field '%s'", field_argv[0]);
             }
 
             sdsfreesplitres(field_argv, field_argc);
