@@ -53,6 +53,31 @@ foreach rdbpre {yes no} {
             assert_equal $digest [debug_digest]
             assert_equal {} [forkless_temp_files]
         }
+
+        test "Forkless AOF rewrite keeps hashes whose fields expire during the scan: RDB preamble=$rdbpre" {
+            r flushall
+            set kv {}
+            for {set i 0} {$i < 20000} {incr i} { lappend kv fill:$i v }
+            r mset {*}$kv
+            for {set i 0} {$i < 200} {incr i} {
+                r hset hfe:$i keep 1
+                r hsetex hfe:$i PX 300 FIELDS 1 gone 1
+            }
+            r config set rdb-key-save-delay 200
+            r bgrewriteaof
+            assert_forkless_rewrite_started
+            # Active expiry reclaims the volatile fields while the scan runs.
+            after 1500
+            r config set rdb-key-save-delay 0
+            waitForBgrewriteaof r
+            assert_equal ok [s aof_last_bgrewrite_status]
+            r debug loadaof
+            set missing 0
+            for {set i 0} {$i < 200} {incr i} {
+                if {[r hget hfe:$i keep] ne 1} { incr missing }
+            }
+            assert_equal 0 $missing
+        } {} {needs:debug}
     }
 
     start_server [list tags {"aof external:skip"} overrides [concat $forkless_overrides appendfsync always aof-use-rdb-preamble $rdbpre]] {
@@ -189,6 +214,31 @@ start_server [list tags {"aof external:skip"} overrides $forkless_overrides] {
         assert_equal $digest [debug_digest]
     } {} {needs:debug}
 
+    test "Lazy hash field expiry on read during a forkless AOF rewrite keeps the hash" {
+        r flushall
+        r debug set-active-expire 0
+        set kv {}
+        for {set i 0} {$i < 20000} {incr i} { lappend kv fill:$i v }
+        r mset {*}$kv
+        for {set i 0} {$i < 200} {incr i} {
+            r hset hfe:$i keep 1
+            r hsetex hfe:$i PX 300 FIELDS 1 gone 1
+        }
+        r config set rdb-key-save-delay 200
+        r bgrewriteaof
+        assert_forkless_rewrite_started
+        after 500
+        for {set i 0} {$i < 200} {incr i} { r hgetall hfe:$i }
+        r config set rdb-key-save-delay 0
+        waitForBgrewriteaof r
+        r debug loadaof
+        set missing 0
+        for {set i 0} {$i < 200} {incr i} {
+            if {[r hget hfe:$i keep] ne 1} { incr missing }
+        }
+        assert_equal 0 $missing
+        assert_equal OK [r debug set-active-expire 1]
+    } {} {needs:debug}
 }
 
 start_server [list tags {"aof external:skip"} overrides $forkless_overrides] {
