@@ -130,6 +130,11 @@ tags "modules" {
             assert_match {*db=0*} [r client info]
         } {} {singledb:skip}
 
+        test {Keyspace notification can open a key the command did not declare} {
+            assert_equal {OK} [r set open_other 1]
+            r del open_other
+        }
+
         test "Unload the module - testkeyspace" {
             assert_equal {OK} [r module unload testkeyspace]
         }

@@ -112,8 +112,10 @@ robj *lookupKeyByPattern(serverDb *db, robj *pattern, robj *subst) {
     memcpy(k + prefixlen + sublen, p + 1, postfixlen);
     decrRefCount(subst); /* Incremented by decodeObject() */
 
-    /* Lookup substituted key */
+    /* Lookup substituted key. SORT doesn't declare keys formed from a pattern. */
+    DEBUG_ASSERTION(struct commandKeysCheck *keys_check = debugSuspendCommandKeysCheck());
     o = lookupKeyRead(db, keyobj);
+    DEBUG_ASSERTION(debugResumeCommandKeysCheck(keys_check));
     if (o == NULL) goto noobj;
 
     if (fieldobj) {

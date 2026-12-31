@@ -146,6 +146,13 @@ static int KeySpace_NotificationModuleString(ValkeyModuleCtx *ctx, int type, con
 
     ValkeyModule_CloseKey(valkey_key);
 
+    /* Open a key the command that fired the notification did not declare. */
+    if (!strcmp(ValkeyModule_StringPtrLen(key, NULL), "open_other")) {
+        ValkeyModuleString *other = ValkeyModule_CreateString(ctx, "other", 5);
+        ValkeyModule_CloseKey(ValkeyModule_OpenKey(ctx, other, VALKEYMODULE_READ));
+        ValkeyModule_FreeString(ctx, other);
+    }
+
     return VALKEYMODULE_OK;
 }
 

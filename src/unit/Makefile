@@ -17,6 +17,9 @@ DEPENDS := $(patsubst %.cpp,%.d,$(SOURCES))
 
 # Inherit CFLAGS from parent Makefile
 TEST_CFLAGS := $(CFLAGS)
+ifeq ($(DEBUG_ASSERTIONS), yes)
+	TEST_CFLAGS += -DDEBUG_ASSERTIONS
+endif
 
 # Hold new gtest test to a high standard
 # The -Wframe-larger-than cap must accommodate the compiler-generated static

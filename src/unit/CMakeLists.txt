@@ -35,6 +35,10 @@ if (USE_ZSTD)
     list(APPEND COMPILE_DEFINITIONS "HAVE_ZSTD")
 endif ()
 
+if (VALKEY_DEBUG_BUILD)
+    list(APPEND COMPILE_DEFINITIONS "DEBUG_ASSERTIONS")
+endif ()
+
 # Fetch GoogleTest using FetchContent (modern approach)
 include(FetchContent)
 FetchContent_Declare(
