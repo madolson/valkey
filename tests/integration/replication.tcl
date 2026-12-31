@@ -2556,11 +2556,13 @@ foreach primary_diskless {yes no} {
                             {1 {copy db1:3 db1:copy3 db 1}} {1 {copy db1:4 dst4 db 3 db 3}} {1 {move db1:5 7}}
                             {1 {swapdb 2 3}}} {
             lassign $inline_cmd cmd_db cmd
-            # A to-disk save is cancelled by any FLUSHDB, so those variants can't replay the
-            # command inside the running sync. They assert the cancel and the fresh full sync
-            # that follows instead, and are named accordingly so a CI failure reads correctly.
+            # A to-disk save is cancelled by a FLUSHDB of a DB its scan has not passed, so those
+            # variants can't replay the command inside the running sync. They flush db9, which
+            # the write load fills and the scan reaches last, then assert the cancel and the
+            # fresh full sync that follows, and are named accordingly so a CI failure reads correctly.
             set cancels_to_disk_save [expr {$cmd eq "flushdb" && $primary_diskless eq "no"}]
             if {$cancels_to_disk_save} {
+                set cmd_db 9
                 set test_name "FLUSHDB during forkless sync cancels the to-disk save and resyncs"
             } else {
                 set test_name "[string toupper $cmd] during forkless sync replays correctly"
