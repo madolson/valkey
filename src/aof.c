@@ -33,6 +33,7 @@
 #include "sds.h"
 #include "server.h"
 #include "forkless.h"
+#include "bgiteration.h"
 #include "ordered_index.h"
 #include "bio.h"
 #include "rio.h"
@@ -63,6 +64,9 @@ static void aofResetRetryBuf(void);
 
 static void processAofBioFlushResult(void);
 static int tryOffloadAofFlushToBio(void);
+static int aofRewriteCanUseForkless(void);
+static int forklessAofRewriteStart(void);
+static void forklessAofRewriteCancel(void);
 /* Set when reply blocking turns on: the next flush is synchronous, see
  * aofSyncNextFlush(). */
 static int aof_sync_next_flush = 0;
@@ -1226,9 +1230,14 @@ void aof_background_fsync_and_close(int fd) {
     bioCreateCloseAofJob(fd, server.primary_repl_offset, 1);
 }
 
-/* Kills an AOFRW child process if exists */
+/* Kills an AOFRW child process, or cancels a forkless AOF rewrite, if exists */
 void killAppendOnlyChild(void) {
     int statloc;
+    if (isForklessAofRewriteInProgress()) {
+        forklessAofRewriteCancel();
+        server.aof_rewrite_time_start = -1;
+        return;
+    }
     /* No AOFRW child? return. */
     if (server.child_type != CHILD_TYPE_AOF) return;
     /* Kill AOFRW child, wait for child exit. */
@@ -1293,7 +1302,7 @@ int startAppendOnly(void) {
      * the sync: the replicas retry once the rewrite has started (see
      * replicationWaitsForAofRewrite()). */
     if (isReplyBlockingEnabled() && isForklessSaveInProgress()) forklessSaveCancelReplicaSync();
-    if (hasActiveSaveOrChild() && server.child_type != CHILD_TYPE_AOF) {
+    if (hasActiveSaveOrChild() && !aofRewriteInProgress()) {
         server.aof_rewrite_scheduled = 1;
         serverLog(LL_NOTICE, "AOF was enabled but there is already another background operation. An AOF background was "
                              "scheduled to start when possible.");
@@ -1305,7 +1314,7 @@ int startAppendOnly(void) {
         /* If there is a pending AOF rewrite, we need to switch it off and
          * start a new one: the old one cannot be reused because it is not
          * accumulating the AOF buffer. */
-        if (server.child_type == CHILD_TYPE_AOF) {
+        if (aofRewriteInProgress()) {
             serverLog(LL_NOTICE, "AOF was enabled but there is already an AOF rewriting in background. Stopping "
                                  "background AOF and starting a rewrite now.");
             killAppendOnlyChild();
@@ -2289,7 +2298,7 @@ void feedAppendOnlyFile(int dictid, robj **argv, int argc) {
      * AOF_WAIT_REWRITE without an active rewrite child, since aof_buf
      * data has nowhere to be merged from in that transient state. */
     if (!(server.aof_state == AOF_ON ||
-          (server.aof_state == AOF_WAIT_REWRITE && server.child_type == CHILD_TYPE_AOF))) {
+          (server.aof_state == AOF_WAIT_REWRITE && aofRewriteInProgress()))) {
         return;
     }
 
@@ -4229,6 +4238,18 @@ int rewriteAppendOnlyFileBackground(void) {
     server.aof_rewrite_base_checksum = server.aof_running_checksum;
     server.aof_repl_diverged_during_rewrite = false;
 
+    if (aofRewriteCanUseForkless()) {
+        if (forklessAofRewriteStart() == C_ERR) {
+            server.aof_lastbgrewrite_status = C_ERR;
+            return C_ERR;
+        }
+        server.aof_rewrite_scheduled = 0;
+        server.aof_rewrite_time_start = time(NULL);
+        server.aof_rewrite_use_rdb_preamble = server.aof_use_rdb_preamble;
+        server.aof_rewrite_type = RDB_BGSAVE_TYPE_FORKLESS;
+        return C_OK;
+    }
+
     if ((childpid = serverFork(CHILD_TYPE_AOF)) == 0) {
         char tmpfile[256];
 
@@ -4262,13 +4283,14 @@ int rewriteAppendOnlyFileBackground(void) {
         server.aof_rewrite_scheduled = 0;
         server.aof_rewrite_time_start = time(NULL);
         server.aof_rewrite_use_rdb_preamble = server.aof_use_rdb_preamble;
+        server.aof_rewrite_type = RDB_BGSAVE_TYPE_FORK;
         return C_OK;
     }
     return C_OK; /* unreached */
 }
 
 void bgrewriteaofCommand(client *c) {
-    if (server.child_type == CHILD_TYPE_AOF) {
+    if (aofRewriteInProgress()) {
         addReplyError(c, "Background append only file rewriting already in progress");
     } else if (hasActiveSaveOrChild() || server.in_exec) {
         server.aof_rewrite_scheduled = 1;
@@ -4376,20 +4398,21 @@ int getBaseAndIncrAppendOnlyFilesNum(aofManifest *am) {
     return num;
 }
 
-/* A background append only file rewriting (BGREWRITEAOF) terminated its work.
- * Handle this. */
-void backgroundRewriteDoneHandler(int exitcode, int bysignal) {
-    if (!bysignal && exitcode == 0) {
-        char tmpfile[256];
+typedef enum {
+    AOF_REWRITE_OK,      /* The new base is complete in the temp file. */
+    AOF_REWRITE_ERR,     /* The rewrite failed. */
+    AOF_REWRITE_ABORTED, /* The rewrite was stopped on purpose. Not a failure. */
+} aofRewriteResult;
+
+/* A background AOF rewrite, fork or forkless, finished writing the new base
+ * to 'tmpfile'. Switches to it on success, then cleans up either way. */
+static void aofRewriteDone(const char *tmpfile, aofRewriteResult result) {
+    if (result == AOF_REWRITE_OK) {
         long long now = ustime();
         sds new_base_filepath = NULL;
         sds new_incr_filepath = NULL;
         aofManifest *temp_am;
         mstime_t latency;
-
-        serverLog(LL_NOTICE, "Background AOF rewrite terminated with success");
-
-        snprintf(tmpfile, 256, "temp-rewriteaof-bg-%d.aof", (int)server.child_pid);
 
         serverAssert(server.aof_manifest != NULL);
 
@@ -4517,24 +4540,12 @@ void backgroundRewriteDoneHandler(int exitcode, int bysignal) {
         }
 
         serverLog(LL_VERBOSE, "Background AOF rewrite signal handler took %lldus", ustime() - now);
-    } else if (!bysignal && exitcode != 0) {
+    } else if (result == AOF_REWRITE_ERR) {
         server.aof_lastbgrewrite_status = C_ERR;
         server.stat_aofrw_consecutive_failures++;
-
-        serverLog(LL_WARNING, "Background AOF rewrite terminated with error");
-    } else {
-        /* SIGUSR1 is whitelisted, so we have a way to kill a child without
-         * triggering an error condition. */
-        if (bysignal != SIGUSR1) {
-            server.aof_lastbgrewrite_status = C_ERR;
-            server.stat_aofrw_consecutive_failures++;
-        }
-
-        serverLog(LL_WARNING, "Background AOF rewrite terminated by signal %d", bysignal);
     }
 
 cleanup:
-    aofRemoveTempFile(server.child_pid, 0);
     /* Clear AOF buffer and delete temp incr aof for next rewrite. */
     if (server.aof_state == AOF_WAIT_REWRITE) {
         sdsfree(server.aof_buf);
@@ -4549,4 +4560,361 @@ cleanup:
     if (server.aof_state == AOF_WAIT_REWRITE ||
         (server.aof_state == AOF_ON && server.aof_integrity_check && !aofManifestAllIntegrity(server.aof_manifest)))
         server.aof_rewrite_scheduled = 1;
+}
+
+/* A background append only file rewriting (BGREWRITEAOF) terminated its work.
+ * Handle this. */
+void backgroundRewriteDoneHandler(int exitcode, int bysignal) {
+    char tmpfile[256];
+    snprintf(tmpfile, 256, "temp-rewriteaof-bg-%d.aof", (int)server.child_pid);
+
+    if (!bysignal && exitcode == 0) {
+        serverLog(LL_NOTICE, "Background AOF rewrite terminated with success");
+        aofRewriteDone(tmpfile, AOF_REWRITE_OK);
+    } else if (!bysignal && exitcode != 0) {
+        serverLog(LL_WARNING, "Background AOF rewrite terminated with error");
+        aofRewriteDone(tmpfile, AOF_REWRITE_ERR);
+    } else {
+        serverLog(LL_WARNING, "Background AOF rewrite terminated by signal %d", bysignal);
+        /* SIGUSR1 is whitelisted, so we have a way to kill a child without
+         * triggering an error condition. */
+        aofRewriteDone(tmpfile, bysignal == SIGUSR1 ? AOF_REWRITE_ABORTED : AOF_REWRITE_ERR);
+    }
+    aofRemoveTempFile(server.child_pid, 0);
+}
+
+/* ----------------------------------------------------------------------------
+ * Forkless AOF background rewrite
+ * ------------------------------------------------------------------------- */
+
+/* With aof-rewrite-forkless, the new base is written by a background thread
+ * from a point-in-time bgIterator (BGITERATOR_CONSISTENCY_START) instead of a
+ * fork child. Everything else is shared with the fork path: the new INCR file
+ * is opened before the iterator is created, on the main thread with no command
+ * in between, so the base holds exactly the writes before that INCR file; and
+ * aofRewriteDone() switches to the new base.
+ *
+ * 1) rewriteAppendOnlyFileBackground() opens the new INCR file, then
+ *    forklessAofRewriteStart() writes the base header on the main thread and
+ *    starts the iterator and the thread.
+ * 2) The thread writes every key, as RDB or as commands.
+ * 3) forklessAofRewriteScanDone() writes the base footer on the main thread
+ *    (module aux data must be saved there) and hands the file to a BIO job,
+ *    which flushes, fsyncs and closes it.
+ * 4) forklessAofRewriteCloseCheck() then calls aofRewriteDone() as the fork
+ *    path does when the child exits. */
+
+typedef struct {
+    rio aof; /* Must be first, so the rio abort check can cast it back. */
+    bgIterator *iterator;
+    sds tmpfile;
+    sds footer; /* RESP base: the replication offset block, rendered at the start. */
+    int use_rdb_preamble;
+    int cur_db;
+    int err;            /* C_ERR once a write to the temp file failed. */
+    bool terminated;    /* The iterator was terminated, by a flush or a cancel. */
+    bool cancelled;     /* Detached by forklessAofRewriteCancel(). */
+    _Atomic int closed; /* Set by the BIO job once the temp file is closed. */
+} forklessAofRewrite;
+
+static forklessAofRewrite *currentForklessAofRewrite = NULL;
+static long long forklessAofRewriteCount = 0;
+/* The current rewrite's temp file, for forklessAofRemoveTempFile(). */
+static char forklessAofRewriteTempFile[256];
+
+int isForklessAofRewriteInProgress(void) {
+    return currentForklessAofRewrite != NULL;
+}
+
+/* Removes the current forkless rewrite's temp file. Async-signal-safe. */
+void forklessAofRemoveTempFile(void) {
+    if (forklessAofRewriteTempFile[0]) unlink(forklessAofRewriteTempFile);
+}
+
+int aofRewriteInProgress(void) {
+    return server.child_type == CHILD_TYPE_AOF || isForklessAofRewriteInProgress();
+}
+
+/* Whether the next AOF rewrite can be forkless. Logs why when it can't. */
+static int aofRewriteCanUseForkless(void) {
+    if (!server.aof_rewrite_forkless) return 0;
+    switch (forklessSaveFallbackReason()) {
+    case FORKLESS_FALLBACK_MODULE:
+        server.stat_forkless_fallbacks_module++;
+        serverLog(LL_WARNING, "Falling back to fork-based AOF rewrite: a loaded module has not declared "
+                              "VALKEYMODULE_OPTIONS_HANDLE_FORKLESS");
+        return 0;
+    case FORKLESS_FALLBACK_SLOT_IMPORT:
+        server.stat_forkless_fallbacks_slot_import++;
+        serverLog(LL_NOTICE, "Falling back to fork-based AOF rewrite: a slot import is in progress");
+        return 0;
+    default: break;
+    }
+    /* VALKEYMODULE_OPTIONS_HANDLE_FORKLESS declares a type's rdb_save callback
+     * thread-safe, but not its aof_rewrite callback, which a RESP base calls. */
+    if (!server.aof_use_rdb_preamble && moduleHasDataTypes()) {
+        server.stat_forkless_fallbacks_module++;
+        serverLog(LL_NOTICE, "Falling back to fork-based AOF rewrite: a module data type is loaded and "
+                             "aof-use-rdb-preamble is off");
+        return 0;
+    }
+    return 1;
+}
+
+/* rio check_abort_between_writes callback: stops writing a large key early
+ * once the rewrite is terminated. */
+static int forklessAofRewriteShouldAbort(rio *r) {
+    static_assert(offsetof(forklessAofRewrite, aof) == 0, "rio must be castable to forklessAofRewrite");
+    forklessAofRewrite *rw = (forklessAofRewrite *)r;
+    return rw->iterator && bgIteratorIsTerminating(rw->iterator);
+}
+
+static int forklessAofRewriteSelectDb(forklessAofRewrite *rw, int dbid) {
+    if (dbid == rw->cur_db) return C_OK;
+    if (rw->use_rdb_preamble) {
+        if (rdbSaveType(&rw->aof, RDB_OPCODE_SELECTDB) == -1 || rdbSaveLen(&rw->aof, dbid) == -1) return C_ERR;
+    } else {
+        if (rewriteSelectDbRio(&rw->aof, dbid) == C_ERR) return C_ERR;
+    }
+    rw->cur_db = dbid;
+    return C_OK;
+}
+
+/* Background thread: write every key the iterator hands over. */
+static void *forklessAofRewriteThread(void *arg) {
+    forklessAofRewrite *rw = arg;
+    serverSetCpuAffinity(server.aof_rewrite_cpulist);
+
+    bool done = false;
+    while (!done && rw->err == C_OK) {
+        bgIteratorItem *item = bgIteratorRead(rw->iterator);
+        switch (item->type) {
+        case BGITERATOR_ITEM_COMPLETE:
+        case BGITERATOR_ITEM_TERMINATED: done = true; break;
+        case BGITERATOR_ITEM_DBENTRY: {
+            robj *o = item->u.dbe.de;
+            if (forklessAofRewriteSelectDb(rw, item->dbid) == C_ERR) {
+                rw->err = C_ERR;
+            } else if (rw->use_rdb_preamble) {
+                robj key;
+                initStaticStringObject(key, objectGetKey(o));
+                if (rdbSaveKeyValuePair(&rw->aof, &key, o, objectGetExpire(o), item->dbid, RDB_VERSION) == -1)
+                    rw->err = C_ERR;
+            } else if (rewriteObjectRio(&rw->aof, o, item->dbid) == C_ERR) {
+                rw->err = C_ERR;
+            }
+            break;
+        }
+        default:
+            /* A point-in-time iterator delivers no replication, SWAPDB or FLUSHDB items. */
+            break;
+        }
+    }
+    /* The abort check fails a write without an I/O error once the iteration
+     * is terminated. That is a stop, not a write failure. */
+    if (rw->err != C_OK) {
+        if (bgIteratorIsTerminating(rw->iterator) && !rioGetWriteError(&rw->aof))
+            rw->err = C_OK;
+        else
+            serverLog(LL_WARNING, "Write error writing the forkless AOF rewrite temp file %s: %s", rw->tmpfile,
+                      strerror(errno));
+    }
+    /* On a write error this ends the iteration early. */
+    bgIteratorClose(rw->iterator);
+    return NULL;
+}
+
+/* BIO job: flush, fsync and close the temp file off the main thread. */
+static void forklessAofRewriteCloseFile(void *args[]) {
+    forklessAofRewrite *rw = args[0];
+    FILE *fp = rw->aof.io.file.fp;
+    int keep = !rw->terminated && rw->err == C_OK;
+
+    if (!rioReleaseFileBuffer(&rw->aof) || fflush(fp) || (keep && fsync(fileno(fp)))) {
+        serverLog(LL_WARNING, "Error writing the forkless AOF rewrite temp file %s: %s", rw->tmpfile, strerror(errno));
+        rw->err = C_ERR;
+    }
+    if (keep && reclaimFilePageCache(fileno(fp), 0, 0) == -1) {
+        serverLog(LL_NOTICE, "Unable to reclaim page cache: %s", strerror(errno));
+    }
+    if (fclose(fp)) {
+        serverLog(LL_WARNING, "Error closing the forkless AOF rewrite temp file %s: %s", rw->tmpfile, strerror(errno));
+        rw->err = C_ERR;
+    }
+    atomic_store_explicit(&rw->closed, 1, memory_order_release);
+}
+
+static void forklessAofRewriteFree(forklessAofRewrite *rw) {
+    sdsfree(rw->tmpfile);
+    sdsfree(rw->footer);
+    zfree(rw);
+}
+
+/* Main thread timer: once the BIO job closed the temp file, finish the
+ * rewrite as the fork path does when its child exits. */
+static long long forklessAofRewriteCloseCheck(struct aeEventLoop *eventLoop, long long id, void *clientData) {
+    UNUSED(eventLoop);
+    UNUSED(id);
+    forklessAofRewrite *rw = clientData;
+    if (!atomic_load_explicit(&rw->closed, memory_order_acquire)) return 100;
+
+    /* A cancelled rewrite was already detached and its temp file removed. */
+    if (!rw->cancelled) {
+        aofRewriteResult result;
+        if (rw->err != C_OK) {
+            serverLog(LL_WARNING, "Forkless AOF rewrite terminated with error");
+            result = AOF_REWRITE_ERR;
+        } else if (rw->terminated) {
+            /* Only a flush terminates a point-in-time iterator. The new INCR
+             * file holds the flush, so this is not a failure. */
+            serverLog(LL_NOTICE, "Forkless AOF rewrite stopped by a flush of the keyspace");
+            result = AOF_REWRITE_ABORTED;
+        } else {
+            serverLog(LL_NOTICE, "Forkless AOF rewrite finished writing the base");
+            result = AOF_REWRITE_OK;
+        }
+        stopSaving(result == AOF_REWRITE_OK);
+        aofRewriteDone(rw->tmpfile, result);
+        bg_unlink(rw->tmpfile); /* Already renamed on success. */
+        forklessAofRewriteTempFile[0] = '\0';
+        currentForklessAofRewrite = NULL;
+        /* The fork child is not stopped by a flush, so try again. */
+        if (result == AOF_REWRITE_ABORTED) server.aof_rewrite_scheduled = 1;
+    }
+    forklessAofRewriteFree(rw);
+    return AE_NOMORE;
+}
+
+/* Iterator cleanup callback, on the main thread, once the thread is done. */
+static void forklessAofRewriteScanDone(bool terminated, void *privdata) {
+    forklessAofRewrite *rw = privdata;
+    rw->iterator = NULL;
+    rw->terminated = terminated;
+
+    if (!terminated && rw->err == C_OK) {
+        int ok;
+        if (rw->use_rdb_preamble) {
+            /* Module AFTER_RDB aux data is saved here, on the main thread. */
+            ok = rdbWriteFooter(&rw->aof, REPLICA_REQ_NONE) == C_OK;
+        } else {
+            ok = !rw->footer || rioWrite(&rw->aof, rw->footer, sdslen(rw->footer));
+            if (ok && server.aof_rewrite_integrity) {
+                char crc[64];
+                int len = snprintf(crc, sizeof(crc), "%s%llu\r\n", AOF_CRC, (unsigned long long)rw->aof.cksum);
+                ok = rioWrite(&rw->aof, crc, len);
+            }
+        }
+        if (!ok) rw->err = C_ERR;
+        serverLog(LL_NOTICE, "Forkless AOF rewrite wrote all keys, closing the base file");
+    }
+
+    bioCreateLazyFreeJob(forklessAofRewriteCloseFile, 1, rw);
+    aeCreateTimeEvent(server.el, 100, forklessAofRewriteCloseCheck, rw, NULL);
+}
+
+/* Starts writing a new base without forking. The caller already opened the new
+ * INCR file. Returns C_ERR if the rewrite could not start. */
+static int forklessAofRewriteStart(void) {
+    char tmpfile[256], name[64];
+    long long id = ++forklessAofRewriteCount;
+    /* A cancelled rewrite may still be closing its own temp file and iterator,
+     * so each rewrite gets its own names. */
+    snprintf(tmpfile, sizeof(tmpfile), "temp-rewriteaof-forkless-%d-%lld.aof", (int)getpid(), id);
+    snprintf(name, sizeof(name), "forkless_aof_rewrite_%lld", id);
+
+    FILE *fp = fopen(tmpfile, "w");
+    if (!fp) {
+        serverLog(LL_WARNING, "Opening the temp file for forkless AOF rewrite: %s", strerror(errno));
+        return C_ERR;
+    }
+
+    forklessAofRewrite *rw = zcalloc(sizeof(*rw));
+    rw->tmpfile = sdsnew(tmpfile);
+    rw->use_rdb_preamble = server.aof_use_rdb_preamble;
+    rw->cur_db = -1;
+    rioInitWithFile(&rw->aof, fp);
+    rioSetFileBuffer(&rw->aof, RIO_FILE_BUFFER_SIZE);
+    if (server.aof_rewrite_incremental_fsync) {
+        rioSetAutoSync(&rw->aof, REDIS_AUTOSYNC_BYTES);
+        rioSetReclaimCache(&rw->aof, 1);
+    }
+
+    startSaving(RDBFLAGS_AOF_PREAMBLE | RDBFLAGS_FORKLESS_SAVE);
+
+    /* The base is a full snapshot, so like the fork child it records the
+     * replication offset even when offsets are suspended for the INCR files. */
+    rdbSaveInfo rsi;
+    rdbSaveInfo *rsiptr =
+        (rw->use_rdb_preamble || server.aof_repl_offsets) ? aofPopulateBaseReplSaveInfo(&rsi) : NULL;
+
+    /* The header is written now: it holds the functions and the replication
+     * offset, which must match the keys. */
+    if (rw->use_rdb_preamble) {
+        if (rdbWriteHeader(&rw->aof, REPLICA_REQ_NONE, RDB_VERSION, RDBFLAGS_AOF_PREAMBLE, rsiptr) == C_ERR) goto werr;
+        serverDb *db;
+        forEachCreatedDb(db) {
+            if (dbSize(db) == 0) continue;
+            if (forklessAofRewriteSelectDb(rw, db->id) == C_ERR) goto werr;
+            if (rdbSaveDbSizeHints(&rw->aof, db, 0) < 0) goto werr;
+        }
+    } else {
+        if (server.aof_rewrite_integrity) rw->aof.update_cksum = rioGenericUpdateChecksum;
+        if (server.aof_timestamp_enabled) {
+            sds ts = genAofTimestampAnnotationIfNeeded(1);
+            int ok = rioWrite(&rw->aof, ts, sdslen(ts));
+            sdsfree(ts);
+            if (!ok) goto werr;
+        }
+        if (rewriteFunctions(&rw->aof) == 0) goto werr;
+        if (rsiptr) {
+            rio footer;
+            rioInitWithBuffer(&footer, sdsempty());
+            if (rewriteReplicationOffsetRio(&footer, rsiptr) == C_ERR) {
+                sdsfree(footer.io.buffer.ptr);
+                goto werr;
+            }
+            rw->footer = footer.io.buffer.ptr;
+        }
+    }
+    rw->aof.check_abort_between_writes = forklessAofRewriteShouldAbort;
+
+    rw->iterator = bgIteratorCreateFullScanIter(name, BGITERATOR_CONSISTENCY_START, NULL, forklessAofRewriteScanDone, rw);
+    if (rw->iterator == NULL) goto werr;
+    currentForklessAofRewrite = rw;
+    valkey_strlcpy(forklessAofRewriteTempFile, tmpfile, sizeof(forklessAofRewriteTempFile));
+
+    pthread_t thread;
+    pthread_attr_t attr;
+    serverInitThreadAttribute(&attr);
+    int rc = pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+    serverAssert(rc == 0);
+    rc = pthread_create(&thread, &attr, forklessAofRewriteThread, rw);
+    serverAssert(rc == 0);
+    pthread_attr_destroy(&attr);
+
+    serverLog(LL_NOTICE, "Forkless AOF rewrite started (%s)", rw->use_rdb_preamble ? "RDB preamble" : "RESP");
+    return C_OK;
+
+werr:
+    serverLog(LL_WARNING, "Error starting the forkless AOF rewrite: %s", strerror(errno));
+    rioReleaseFileBuffer(&rw->aof);
+    fclose(fp);
+    unlink(tmpfile);
+    stopSaving(0);
+    forklessAofRewriteFree(rw);
+    return C_ERR;
+}
+
+/* Stops the forkless rewrite, like killAppendOnlyChild() kills the child. The
+ * rewrite is detached at once: its thread and BIO job finish on their own and
+ * only free their own state, so a new rewrite can start right away. */
+static void forklessAofRewriteCancel(void) {
+    forklessAofRewrite *rw = currentForklessAofRewrite;
+    serverLog(LL_NOTICE, "Cancelling the forkless AOF rewrite");
+    rw->cancelled = true;
+    if (rw->iterator) bgIteratorTerminate(rw->iterator);
+    bg_unlink(rw->tmpfile);
+    forklessAofRewriteTempFile[0] = '\0';
+    stopSaving(0);
+    currentForklessAofRewrite = NULL;
 }

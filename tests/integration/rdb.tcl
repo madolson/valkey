@@ -517,6 +517,30 @@ start_server {overrides {forkless-infrastructure-enabled yes save ""}} {
         assert {[string first "k1" $rdb_content] != -1}
         assert {[string first "k2" $rdb_content] != -1}
     } {} {needs:debug}
+
+    test "forkless bgsave keeps hashes whose fields expire during the save" {
+        r flushall
+        set kv {}
+        for {set i 0} {$i < 20000} {incr i} { lappend kv fill:$i v }
+        r mset {*}$kv
+        for {set i 0} {$i < 200} {incr i} {
+            r hset hfe:$i keep 1
+            r hsetex hfe:$i PX 300 FIELDS 1 gone 1
+        }
+        r config set forkless-policy prefer-forkless
+        r config set rdb-key-save-delay 200
+        r bgsave
+        # Active expiry reclaims the volatile fields while the save runs.
+        after 1500
+        r config set rdb-key-save-delay 0
+        waitForBgsave r
+        r debug reload nosave
+        set missing 0
+        for {set i 0} {$i < 200} {incr i} {
+            if {[r hget hfe:$i keep] ne 1} { incr missing }
+        }
+        assert_equal 0 $missing
+    } {} {needs:debug}
 }
 
 start_server {overrides {forkless-infrastructure-enabled yes save ""}} {

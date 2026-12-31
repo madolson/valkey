@@ -7961,6 +7961,19 @@ int moduleAllModulesHandleForkless(void) {
     return 1;
 }
 
+/* Returns 1 if any loaded module registered a data type. */
+int moduleHasDataTypes(void) {
+    listIter li;
+    listNode *ln;
+
+    listRewind(modules, &li);
+    while ((ln = listNext(&li)) != NULL) {
+        struct ValkeyModule *module = listNodeValue(ln);
+        if (listLength(module->types)) return 1;
+    }
+    return 0;
+}
+
 /* Returns true if any previous IO API failed.
  * for `Load*` APIs the VALKEYMODULE_OPTIONS_HANDLE_IO_ERRORS flag must be set with
  * ValkeyModule_SetModuleOptions first. */
@@ -14077,7 +14090,7 @@ int moduleLoad(const char *path, void **module_argv, int module_argc, int is_loa
     ModuleLoadFunc onload;
     void *handle;
 
-    if (isForklessSaveInProgress()) {
+    if (isForklessSaveInProgress() || isForklessAofRewriteInProgress()) {
         serverLog(LL_WARNING, "Module %s failed to load: cannot load during forkless save.", path);
         if (errmsg) *errmsg = "cannot load module during forkless save";
         return C_ERR;

@@ -341,6 +341,7 @@ typedef fifo *(*iteratorGetEntriesFunc)(genericIterator *genIt, int *orig_dbid, 
 typedef void (*iteratorSwapDbFunc)(genericIterator *genIt, int db1, int db2);
 typedef void (*iteratorFlushDbFunc)(genericIterator *genIt, int cur_dbid);
 typedef bool (*iteratorHasPassedItemFunc)(genericIterator *genIt, const_sds key, int cur_dbid);
+typedef bool (*iteratorHasPassedDbFunc)(genericIterator *genIt, int cur_dbid);
 typedef int (*iteratorOriginalDbFunc)(genericIterator *genIt, int cur_dbid);
 typedef bool (*iteratorIsKeyInScopeFunc)(genericIterator *genIt, const_sds key);
 
@@ -351,6 +352,7 @@ struct genericIterator {
     iteratorSwapDbFunc swapDb;
     iteratorFlushDbFunc flushDb;
     iteratorHasPassedItemFunc hasPassedItem;
+    iteratorHasPassedDbFunc hasPassedDb;
     iteratorOriginalDbFunc originalDb;
     iteratorIsKeyInScopeFunc isKeyInScope;
 };
@@ -619,6 +621,12 @@ static bool fullScanIteratorHasPassedItem(genericIterator *genIt, const_sds key,
     return false;
 }
 
+static bool fullScanIteratorHasPassedDb(genericIterator *genIt, int cur_dbid) {
+    struct fullScanIterator *it = (struct fullScanIterator *)genIt;
+    int orig_dbid = it->cur_to_orig_db[cur_dbid];
+    return orig_dbid < it->iter_db || (orig_dbid == it->iter_db && it->kvs == NULL);
+}
+
 static int fullScanIteratorOriginalDb(genericIterator *genIt, int cur_dbid) {
     struct fullScanIterator *it = (struct fullScanIterator *)genIt;
     return it->cur_to_orig_db[cur_dbid];
@@ -646,6 +654,7 @@ static genericIterator *fullScanIteratorCreate(void) {
     it->callbacks.swapDb = fullScanIteratorSwapDb;
     it->callbacks.flushDb = fullScanIteratorFlushDb;
     it->callbacks.hasPassedItem = fullScanIteratorHasPassedItem;
+    it->callbacks.hasPassedDb = fullScanIteratorHasPassedDb;
     it->callbacks.originalDb = fullScanIteratorOriginalDb;
     it->callbacks.isKeyInScope = fullScanIteratorIsKeyInScope;
 
@@ -694,6 +703,12 @@ static bool clusterSlotIteratorHasPassedItem(genericIterator *genIt, const_sds k
     serverAssert(false); // Not yet implemented
 }
 
+static bool clusterSlotIteratorHasPassedDb(genericIterator *genIt, int cur_dbid) {
+    UNUSED(genIt);
+    UNUSED(cur_dbid);
+    serverAssert(false); // Not yet implemented
+}
+
 static int clusterSlotIteratorOriginalDb(genericIterator *genIt, int cur_dbid) {
     UNUSED(genIt);
     UNUSED(cur_dbid);
@@ -716,6 +731,7 @@ static genericIterator *clusterSlotIteratorCreate(const int *slots, size_t slots
     it->callbacks.swapDb = clusterSlotIteratorSwapDb;
     it->callbacks.flushDb = clusterSlotIteratorFlushDb;
     it->callbacks.hasPassedItem = clusterSlotIteratorHasPassedItem;
+    it->callbacks.hasPassedDb = clusterSlotIteratorHasPassedDb;
     it->callbacks.originalDb = clusterSlotIteratorOriginalDb;
     it->callbacks.isKeyInScope = clusterSlotIteratorIsKeyInScope;
 
@@ -1138,6 +1154,24 @@ static bool iteratorHasPassedKey(bgIterator *it, int dbid, const_sds key, dbEntr
 
     if (de && hashtableFind(it->early_iterate_entries, de, NULL)) return true;
 
+    return false;
+}
+
+
+// PUBLIC API
+bool bgIteration_isEntryPendingInConsistentIteration(int dbid, dbEntry *de) {
+    if (!bgIteration_iterationActive()) return false;
+    sds key = objectGetKey(de);
+    listIter li;
+    listNode *node;
+    listRewind(allIterators, &li);
+    while ((node = listNext(&li)) != NULL) {
+        bgIterator *it = listNodeValue(node);
+        if (!(it->iteration_flags & BGITERATOR_FLAG_CONSISTENT)) continue;
+        if (it->completed || it->terminated || !it->keyset_iter->isKeyInScope(it->keyset_iter, key)) continue;
+        if (((bgIterationEntryMetadata *)objectGetMetadata(de))->iterator_epoch > it->consistent_modification_id) continue;
+        if (!iteratorHasPassedKey(it, dbid, key, de)) return true;
+    }
     return false;
 }
 
@@ -1859,13 +1893,20 @@ static void handleFlushdb(int dbid) {
     while ((node = listNext(&li)) != NULL) {
         bgIterator *it = listNodeValue(node);
 
+        bool consistent = it->iteration_flags & BGITERATOR_FLAG_CONSISTENT;
+        /* A consistent iteration only loses the keys it has yet to deliver. Checked before
+         * flushDb(), which moves the iterator past the DB it is scanning. */
+        bool terminate = consistent ? (dbid == -1 || (server.db[dbid] && dbSize(server.db[dbid]) > 0 &&
+                                                      !it->keyset_iter->hasPassedDb(it->keyset_iter, dbid)))
+                                    : should_abort_iterators;
+
         // Let the low-level iterator know the DB is being flushed
         it->keyset_iter->flushDb(it->keyset_iter, dbid);
         if (it->completed || it->terminated) continue;
 
-        if (should_abort_iterators || it->iteration_flags & BGITERATOR_FLAG_CONSISTENT) {
+        if (terminate) {
             bgIteratorTerminate(it);
-        } else {
+        } else if (!consistent) {
             /* In this (limited) case, we're only flushing a single DB that contains < half the
              * keys.  We don't want to kill a full-sync replication.  We will just continue with
              * iteration, knowing that a replication client will also receive the FLUSHDB on the

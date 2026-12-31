@@ -1823,7 +1823,7 @@ void syncCommand(client *c) {
         } else {
             /* We don't have a BGSAVE in progress, let's start one. Diskless
              * or disk-based mode is determined by replica's capacity. */
-            if (!hasActiveChildProcess() && !replicationWaitsForAofRewrite()) {
+            if (!hasActiveSaveOrChild() && !replicationWaitsForAofRewrite()) {
                 replCohortKey cohort_key = replicaCohortKey(c);
                 startBgsaveForReplication(c->repl_data->replica_capa, &cohort_key);
             } else {

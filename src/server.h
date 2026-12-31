@@ -2250,6 +2250,8 @@ struct valkeyServer {
     int aof_load_truncated;                    /* Don't stop on unexpected AOF EOF. */
     int aof_use_rdb_preamble;                  /* Specify base AOF to use RDB encoding on AOF rewrites. */
     int aof_rewrite_use_rdb_preamble;          /* Base AOF to use RDB encoding on AOF rewrites start. */
+    int aof_rewrite_forkless;                  /* Write the base AOF from a background thread, without forking. */
+    rdbBgsaveType aof_rewrite_type;            /* Method of the last started AOF rewrite (fork or forkless). */
     _Atomic(int) aof_bio_fsync_status;         /* Status of AOF fsync in bio job. */
     _Atomic(int) aof_bio_fsync_errno;          /* Errno of AOF fsync in bio job. */
     aofManifest *aof_manifest;                 /* Used to track AOFs. */
@@ -3651,6 +3653,9 @@ int startAppendOnly(void);
 int restartAOFWithSyncRdb(void);
 void backgroundRewriteDoneHandler(int exitcode, int bysignal);
 void killAppendOnlyChild(void);
+int isForklessAofRewriteInProgress(void);
+void forklessAofRemoveTempFile(void);
+int aofRewriteInProgress(void);
 void restartAOFAfterSYNC(void);
 void aofLoadManifestFromDisk(void);
 void aofOpenIfNeededOnServerStart(void);
