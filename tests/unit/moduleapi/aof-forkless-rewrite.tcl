@@ -52,3 +52,18 @@ foreach {rdbpre rewrite_type} {yes forkless no fork} {
         }
     }
 }
+
+start_server {tags {"modules aof external:skip"} overrides {forkless-infrastructure-enabled yes aof-rewrite-forkless yes appendonly yes auto-aof-rewrite-percentage 0 save {}}} {
+    test "MODULE LOAD is refused during a forkless AOF rewrite" {
+        # datatype does not declare VALKEYMODULE_OPTIONS_HANDLE_FORKLESS.
+        set datatype [file normalize tests/modules/datatype.so]
+        r debug populate 1000
+        r config set rdb-key-save-delay 100000
+        r bgrewriteaof
+        assert_equal forkless [s aof_last_rewrite_type]
+        assert_error {*cannot load module during forkless save*} {r module load $datatype}
+        r config set rdb-key-save-delay 0
+        waitForBgrewriteaof r
+        assert_equal OK [r module load $datatype]
+    } {} {needs:debug}
+}
