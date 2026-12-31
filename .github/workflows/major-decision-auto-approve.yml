@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       dry-run:
-        description: "Only log what the plus-two job would approve. The approve job always runs for real."
+        description: "Only log what the plus-two job would post and approve. The approve job always runs for real."
         type: boolean
         default: true
 
@@ -127,13 +127,15 @@ jobs:
               core.setFailed(`Failed to process candidates: ${failedList}`);
             }
 
-  # Approve pending major decisions that meet the "+2" rule in GOVERNANCE.md.
+  # Keep one vote status comment on each pending major decision, and approve
+  # those that meet the "+2" rule in GOVERNANCE.md.
   plus-two:
     # Both jobs edit the same labels, so run after approve, even if it failed.
     needs: approve
     if: ${{ !cancelled() && github.repository == 'valkey-io/valkey' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Posts are throttled, and the token expires after an hour.
+    timeout-minutes: 55
     permissions:
       contents: read
     steps:
@@ -142,7 +144,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/scripts
 
-      - name: Test the approval rules
+      - name: Test the vote rules
         run: python3 .github/scripts/test_major_decision_plus_two.py
 
       - name: Generate token
@@ -156,7 +158,7 @@ jobs:
           permission-pull-requests: write
           permission-issues: write
 
-      - name: Approve decisions with +2
+      - name: Update vote status and approve decisions with +2
         env:
           GH_TOKEN: ${{ steps.generate-token.outputs.token }}
         run: python3 .github/scripts/major_decision_plus_two.py --repo "$GITHUB_REPOSITORY" ${{ inputs.dry-run && '--dry-run' || '' }}
