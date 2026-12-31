@@ -4619,9 +4619,16 @@ typedef struct {
 
 static forklessAofRewrite *currentForklessAofRewrite = NULL;
 static long long forklessAofRewriteCount = 0;
+/* The current rewrite's temp file, for forklessAofRemoveTempFile(). */
+static char forklessAofRewriteTempFile[256];
 
 int isForklessAofRewriteInProgress(void) {
     return currentForklessAofRewrite != NULL;
+}
+
+/* Removes the current forkless rewrite's temp file. Async-signal-safe. */
+void forklessAofRemoveTempFile(void) {
+    if (forklessAofRewriteTempFile[0]) unlink(forklessAofRewriteTempFile);
 }
 
 int aofRewriteInProgress(void) {
@@ -4763,6 +4770,7 @@ static long long forklessAofRewriteCloseCheck(struct aeEventLoop *eventLoop, lon
         stopSaving(result == AOF_REWRITE_OK);
         aofRewriteDone(rw->tmpfile, result);
         bg_unlink(rw->tmpfile); /* Already renamed on success. */
+        forklessAofRewriteTempFile[0] = '\0';
         currentForklessAofRewrite = NULL;
         /* The fork child is not stopped by a flush, so try again. */
         if (result == AOF_REWRITE_ABORTED) server.aof_rewrite_scheduled = 1;
@@ -4867,6 +4875,7 @@ static int forklessAofRewriteStart(void) {
     rw->iterator = bgIteratorCreateFullScanIter(name, BGITERATOR_CONSISTENCY_START, NULL, forklessAofRewriteScanDone, rw);
     if (rw->iterator == NULL) goto werr;
     currentForklessAofRewrite = rw;
+    valkey_strlcpy(forklessAofRewriteTempFile, tmpfile, sizeof(forklessAofRewriteTempFile));
 
     pthread_t thread;
     pthread_attr_t attr;
@@ -4899,6 +4908,7 @@ static void forklessAofRewriteCancel(void) {
     rw->cancelled = true;
     if (rw->iterator) bgIteratorTerminate(rw->iterator);
     bg_unlink(rw->tmpfile);
+    forklessAofRewriteTempFile[0] = '\0';
     stopSaving(0);
     currentForklessAofRewrite = NULL;
 }

@@ -191,6 +191,29 @@ start_server [list tags {"aof external:skip"} overrides $forkless_overrides] {
 
 }
 
+start_server [list tags {"aof external:skip"} overrides $forkless_overrides] {
+    test "A second SIGINT removes the forkless AOF rewrite temp file" {
+        r debug populate 1000
+        r config set rdb-key-save-delay 100000
+        r bgrewriteaof
+        assert_forkless_rewrite_started
+        set dir [lindex [r config get dir] 1]
+        assert_equal 1 [llength [forkless_temp_files]]
+        set pid [srv 0 pid]
+        exec kill -INT $pid
+        exec kill -INT $pid
+        wait_for_condition 100 50 {
+            [catch {exec kill -0 $pid}]
+        } else {
+            fail "the server did not exit"
+        }
+        set left [glob -nocomplain -directory $dir temp-rewriteaof-forkless-*]
+        mark_sigkilled_server
+        restart_server 0 true false
+        assert_equal {} $left
+    } {} {needs:debug}
+}
+
 start_server {tags {"aof external:skip"}} {
     test "aof-rewrite-forkless needs forkless-infrastructure-enabled" {
         assert_error "*forkless-infrastructure-enabled*" {r config set aof-rewrite-forkless yes}

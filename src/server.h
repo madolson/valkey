@@ -3654,6 +3654,7 @@ int restartAOFWithSyncRdb(void);
 void backgroundRewriteDoneHandler(int exitcode, int bysignal);
 void killAppendOnlyChild(void);
 int isForklessAofRewriteInProgress(void);
+void forklessAofRemoveTempFile(void);
 int aofRewriteInProgress(void);
 void restartAOFAfterSYNC(void);
 void aofLoadManifestFromDisk(void);

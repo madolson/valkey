@@ -7646,6 +7646,7 @@ static void sigShutdownHandler(int sig) {
             rdbRemoveTempFile(server.pid, 1);
             rdbRemoveTempFile(server.child_pid, 1);
             aofRemoveTempFile(server.child_pid, 1);
+            forklessAofRemoveTempFile();
         }
         exit(1); /* Exit with an error since this was not a clean shutdown. */
     } else if (server.loading) {
