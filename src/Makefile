@@ -689,6 +689,7 @@ ENGINE_BENCHMARK_OBJ = \
     crcspeed.o \
     fuzzer_client.o \
     fuzzer_command_generator.o \
+    fuzzer_exhaustive.o \
     hashtable.o \
     monotonic.o \
     mt19937-64.o \

@@ -37,59 +37,12 @@
 #define EXEC_PROBABILITY 5               /* 1/5 (20%) probability of ending a MULTI/EXEC block */
 
 typedef enum {
-    CMD_GROUP_UNKNOWN = 0,
-    CMD_GROUP_STRING = 1,
-    CMD_GROUP_LIST = 2,
-    CMD_GROUP_SET = 3,
-    CMD_GROUP_HASH = 4,
-    CMD_GROUP_SORTED_SET = 5,
-    CMD_GROUP_STREAM = 6,
-    CMD_GROUP_HYPERLOGLOG = 7,
-    CMD_GROUP_GEO = 8,
-    CMD_GROUP_BITMAP = 9,
-    CMD_GROUP_PUBSUB = 10,
-    CMD_GROUP_GENERIC = 11,
-    CMD_GROUP_PATH_HASH = 12
-} CommandGroupType;
-
-typedef enum {
     CONFIG_TYPE_STRING,
     CONFIG_TYPE_INT,
     CONFIG_TYPE_BOOL,
     CONFIG_TYPE_ENUM,
     CONFIG_TYPE_SPECIAL
 } ConfigValueType;
-
-struct CommandInfo;
-
-/* Specifications for a command argument. */
-typedef struct CommandArgument {
-    sds name;
-    serverCommandArgType type;
-    sds token;
-    int flags;
-    int subargCount;
-    struct CommandArgument *subargs;
-    struct CommandInfo *parent; /* Reference to parent command */
-} CommandArgument;
-
-struct CommandInfo {
-    sds name;
-    int argCount;
-    CommandArgument *args; /* An array of the command arguments. */
-    struct CommandInfo *subcommands;
-    uint64_t flags;         /* Bitmask of command flags from server.h */
-    CommandGroupType group; /* Command group/type (e.g., "list", "set", "string", etc.) */
-} CommandInfo;
-
-typedef struct {
-    int argc;
-    sds *argv;
-    sds fullname;
-    int arity;           /* Command arity: positive if command has fixed number of arguments, negative if variable */
-    int has_subcommands; /* Flag indicating if the command has subcommands */
-    struct CommandInfo info;
-} CommandEntry;
 
 typedef struct ConfigEntry {
     sds value;
@@ -125,7 +78,7 @@ static FuzzerContext *fuzz_ctx = NULL;
 /* Thread-local client context */
 static __thread FuzzerClientCtx *client_ctx = NULL;
 
-static int mapFlagType(const sds flagStr) {
+int mapFlagType(const sds flagStr) {
     static const struct {
         int flag;
         const char *name;
@@ -234,7 +187,7 @@ static CommandGroupType mapGroupType(const sds groupStr) {
     return CMD_GROUP_UNKNOWN;
 }
 
-static FuzzerCommand *allocCommand(void) {
+FuzzerCommand *allocCommand(void) {
     FuzzerCommand *cmd = zmalloc(sizeof(FuzzerCommand));
     cmd->argc = 0;
     cmd->size = 16;
@@ -242,7 +195,7 @@ static FuzzerCommand *allocCommand(void) {
     return cmd;
 }
 
-static void appendArg(FuzzerCommand *cmd, sds arg) {
+void appendArg(FuzzerCommand *cmd, sds arg) {
     if (cmd->argc >= cmd->size) {
         cmd->size *= 2;
         cmd->argv = zrealloc(cmd->argv, sizeof(sds) * cmd->size);
@@ -766,6 +719,7 @@ static void populateCommandEntry(CommandEntry *command, sds cmdName, sds subcomm
 
     /* Initialize new fields */
     command->arity = 0; /* Will be set later in extractCommandFlags */
+    command->has_subcommands = 0;
     command->info.name = command->fullname;
     command->info.args = NULL;
     command->info.argCount = 0;
@@ -997,6 +951,9 @@ static int shouldFilterCommand(const sds cmdName, int fuzz_flags) {
 
     if (!cmdName) return 0;
 
+    /* The random mode generates EVAL separately, see generateCommandsWithLua(). */
+    if ((fuzz_flags & FUZZ_MODE_EXHAUSTIVE) && strcasecmp(cmdName, "EVAL") == 0) return 0;
+
     /* Check standard filtered commands */
     for (int i = 0; filteredCommands[i] != NULL; i++) {
         if (strcasecmp(cmdName, filteredCommands[i]) == 0) return 1;
@@ -1041,6 +998,11 @@ static void removeInvalidCommands(int fuzz_flags) {
             i++;
         }
     }
+}
+
+CommandEntry *getFuzzerCommands(size_t *count) {
+    *count = fuzz_ctx->commandRegistrySize;
+    return fuzz_ctx->commandRegistry;
 }
 
 void initializeRandomSeed(void) {
