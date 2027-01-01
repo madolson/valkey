@@ -4,9 +4,15 @@
         "complexity": "O(1)",
         "group": "connection",
         "since": "6.2.0",
-        "arity": 2,
+        "arity": -2,
         "container": "CLIENT",
         "function": "clientInfoCommand",
+        "history": [
+            [
+                "9.3.0",
+                "Added the optional `FIELDS` argument and the `tls` field."
+            ]
+        ],
         "command_flags": [
             "NOSCRIPT",
             "LOADING",
@@ -23,6 +29,16 @@
         "reply_schema": {
             "description": "A unique string, as described at the CLIENT LIST page, for the current client.",
             "type": "string"
-        }
+        },
+        "arguments": [
+            {
+                "token": "FIELDS",
+                "name": "fields",
+                "display": "field[,field...]",
+                "type": "string",
+                "optional": true,
+                "since": "9.3.0"
+            }
+        ]
     }
 }

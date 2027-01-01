@@ -2195,6 +2195,21 @@ static sds connTLSGetPeerCert(connection *conn_) {
     return cert_pem;
 }
 
+/* The group is "unknown" if none was negotiated (e.g. TLS 1.2 RSA key
+ * exchange) or this OpenSSL cannot report it (before 3.0). */
+static void connTLSGetTlsInfo(connection *conn_, char *buf, size_t buf_len) {
+    tls_connection *conn = (tls_connection *)conn_;
+    if (!conn->ssl || !SSL_is_init_finished(conn->ssl)) return;
+
+    const char *group = NULL;
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+    int nid = SSL_get_negotiated_group(conn->ssl);
+    if (nid != NID_undef) group = SSL_group_to_name(conn->ssl, nid);
+#endif
+    snprintf(buf, buf_len, "%s/%s/%s", group ? group : "unknown", SSL_get_cipher_name(conn->ssl),
+             SSL_get_version(conn->ssl));
+}
+
 static ConnectionType CT_TLS = {
     /* connection type */
     .get_type = connTLSGetType,
@@ -2243,6 +2258,7 @@ static ConnectionType CT_TLS = {
     /* TLS specified methods */
     .get_peer_cert = connTLSGetPeerCert,
     .get_peer_user = tlsGetPeerUser,
+    .get_tls_info = connTLSGetTlsInfo,
 
     /* Miscellaneous */
     .connIntegrityChecked = connTLSIsIntegrityChecked,

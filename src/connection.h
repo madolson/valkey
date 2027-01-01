@@ -42,6 +42,7 @@
 #include "sds.h"
 
 #define CONN_INFO_LEN 32
+#define CONN_TLS_INFO_LEN 128
 #define CONN_ADDR_STR_LEN 128
 
 #define NET_HOST_STR_LEN 256                          /* Longest valid hostname */
@@ -170,6 +171,10 @@ typedef struct ConnectionType {
     /* Get peer user based on connection type. If cert_username is non-NULL,
      * it is set to the extracted certificate field value. */
     struct user *(*get_peer_user)(connection *conn, sds *cert_username);
+
+    /* Write "<group>/<cipher>/<protocol>" for a completed handshake into buf,
+     * or leave buf untouched if the handshake has not completed. */
+    void (*get_tls_info)(connection *conn, char *buf, size_t buf_len);
 
     /* Miscellaneous */
     int (*connIntegrityChecked)(void);   // return 1 if connection type has built-in integrity checks
@@ -447,6 +452,14 @@ static inline ConnectionOwnerKind connGetOwnerKind(connection *conn) {
  */
 static inline const char *connGetInfo(connection *conn, char *buf, size_t buf_len) {
     snprintf(buf, buf_len - 1, "fd=%i", conn == NULL ? -1 : conn->fd);
+    return buf;
+}
+
+/* Return the negotiated TLS group, cipher and protocol for CLIENT LIST, or an
+ * empty string if the connection is not TLS or the handshake is not done. */
+static inline const char *connGetTlsInfo(connection *conn, char *buf, size_t buf_len) {
+    buf[0] = '\0';
+    if (conn && conn->type->get_tls_info) conn->type->get_tls_info(conn, buf, buf_len);
     return buf;
 }
 

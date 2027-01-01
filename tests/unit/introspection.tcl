@@ -370,6 +370,71 @@ start_server {tags {"introspection"}} {
         catch {$c1 close}
     }
 
+    proc client_info_field_names {line} {
+        set names {}
+        foreach kv [split [string trim $line] " "] {
+            lappend names [lindex [split $kv =] 0]
+        }
+        return $names
+    }
+
+    test {CLIENT INFO FIELDS default matches the output without FIELDS} {
+        set plain [client_info_field_names [r client info]]
+        assert_equal $plain [client_info_field_names [r client info fields default]]
+        assert_equal [concat $plain tls] [client_info_field_names [r client info fields tls,default]]
+        assert_equal -1 [lsearch $plain tls]
+        assert_equal -1 [lsearch [client_info_field_names [r client list]] tls]
+    }
+
+    test {CLIENT INFO FIELDS selects each default field by name} {
+        set plain_line [r client info]
+        set plain [client_info_field_names $plain_line]
+        assert_equal $plain [client_info_field_names [r client info fields [join $plain ,]]]
+
+        # Leaving one field out builds the rest field by field.
+        set rest [lrange $plain 1 end]
+        set line [r client info fields [join $rest ,]]
+        assert_equal $rest [client_info_field_names $line]
+        set stable {addr laddr fd name flags capa db sub psub ssub multi watch obl oll omem events cmd user redir resp lib-name lib-ver}
+        foreach kv [split [string trim $line] " "] {
+            set name [lindex [split $kv =] 0]
+            if {$name in $stable} {
+                assert_match "* $kv *" "$plain_line "
+            }
+        }
+    }
+
+    test {CLIENT INFO FIELDS uses the standard order, once each, any case} {
+        set myid [r client id]
+        set line [r client info fields TLS,cmd,Addr,ID,id,addr]
+        assert_equal {id addr cmd tls} [client_info_field_names $line]
+        assert_match "id=$myid addr=*:* cmd=client|info tls=*" [string trim $line]
+        if {!$::tls} {
+            assert_match {* tls=} [string trim $line]
+        }
+    }
+
+    test {CLIENT LIST FIELDS with filters} {
+        set myid [r client id]
+        r client setname fields
+        assert_equal "id=$myid name=fields" [string trim [r client list id $myid fields name,id]]
+        assert_equal "id=$myid name=fields" [string trim [r client list fields name,id id $myid]]
+        # A filter value spelled "fields" is still a filter value.
+        assert_equal "id=$myid" [string trim [r client list name fields fields id]]
+        r client setname ""
+    }
+
+    test {CLIENT LIST and CLIENT INFO FIELDS errors} {
+        assert_error {*Unknown field 'bogus' in FIELDS*} {r client list fields id,bogus}
+        assert_error {*Unknown field 'all' in FIELDS*} {r client info fields all}
+        assert_error {*Unknown field '' in FIELDS*} {r client info fields id,}
+        assert_error {*FIELDS requires at least one field*} {r client info fields ""}
+        assert_error {*syntax error*} {r client info fields}
+        assert_error {*syntax error*} {r client info fields id extra}
+        assert_error {*syntax error*} {r client list fields}
+        assert_error {*syntax error*} {r client kill fields id}
+    }
+
     test {CLIENT KILL with IP filter} {
         set c1 [valkey_client]
         $c1 client setname "killme-ip"
