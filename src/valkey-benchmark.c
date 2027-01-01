@@ -144,6 +144,10 @@ static struct config {
     int fuzz_mode; /* Boolean flag to enable fuzzing */
     const char *fuzz_log_level;
     int fuzz_flags; /* Bit flags for fuzzing modes */
+    int fuzz_exhaustive;
+    const char *fuzz_case; /* Glob that selects cases of the exhaustive mode */
+    sds *fuzz_skip;        /* Globs of cases to leave out */
+    int fuzz_skip_count;
     readFromReplica read_from_replica;
     int cluster_node_count;
     struct clusterNode **cluster_nodes;
@@ -273,6 +277,7 @@ static int fetchClusterSlotsConfiguration(client c);
 static void updateClusterSlotsConfiguration(void);
 static long long showThroughput(struct aeEventLoop *eventLoop, long long id, void *clientData);
 int runFuzzerClients(const char *host, int port, int max_commands, int parallel_clients, int cluster_mode, long long num_keys, cliSSLconfig *ssl_config, const char *log_level, int fuzz_flags);
+int runExhaustiveFuzzer(const char *host, int port, cliSSLconfig *ssl_config, const char *log_level, const char *select, sds *skip, int skip_count);
 static int parseCommandTemplate(int argc, char **argv);
 
 /* Dict callbacks */
@@ -2027,6 +2032,16 @@ int parseOptions(int argc, char **argv) {
 #endif
         } else if (!strcmp(argv[i], "--fuzz")) {
             config.fuzz_mode = 1;
+        } else if (!strcmp(argv[i], "--fuzz-exhaustive")) {
+            config.fuzz_mode = 1;
+            config.fuzz_exhaustive = 1;
+        } else if (!strcmp(argv[i], "--fuzz-case")) {
+            if (lastarg) goto invalid;
+            config.fuzz_case = argv[++i];
+        } else if (!strcmp(argv[i], "--fuzz-skip")) {
+            if (lastarg) goto invalid;
+            config.fuzz_skip = zrealloc(config.fuzz_skip, sizeof(sds) * (config.fuzz_skip_count + 1));
+            config.fuzz_skip[config.fuzz_skip_count++] = sdsnew(argv[++i]);
         } else if (!strcmp(argv[i], "--fuzz-loglevel")) {
             if (lastarg) goto invalid;
             config.fuzz_log_level = argv[++i];
@@ -2228,6 +2243,13 @@ usage:
         " --fuzz-loglevel <level>\n"
         "                    Set log level for fuzzer (none, error, info, debug).\n"
         "                    Default is 'info'.\n"
+        " --fuzz-exhaustive  Run a fixed list of edge cases for every command instead of random commands. Deletes all data.\n"
+        "                    Needs enable-debug-command and enable-module-command. The dataset is compared with the first replica, if there is one.\n"
+        "                    Exits with an error if any case fails. The debug log level prints every case.\n"
+        " --fuzz-case <pattern>\n"
+        "                    Run only the exhaustive cases with a matching name, e.g. 'LPOP/count/*@resp2'.\n"
+        " --fuzz-skip <pattern>\n"
+        "                    Leave out the exhaustive cases with a matching name. Can be repeated.\n"
         " --help             Output this help and exit.\n"
         " --version          Output version and exit.\n\n"
         "Examples:\n\n"
@@ -2451,6 +2473,10 @@ int main(int argc, char **argv) {
     config.fuzz_mode = 0;
     config.fuzz_log_level = "info";
     config.fuzz_flags = 0;
+    config.fuzz_exhaustive = 0;
+    config.fuzz_case = NULL;
+    config.fuzz_skip = NULL;
+    config.fuzz_skip_count = 0;
     config.rps = 0;
     config.read_from_replica = FROM_PRIMARY_ONLY;
     config.cluster_node_count = 0;
@@ -2706,6 +2732,17 @@ int main(int argc, char **argv) {
     if (config.csv) {
         printf("\"test\",\"rps\",\"avg_latency_ms\",\"min_latency_ms\",\"p50_latency_ms\",\"p95_latency_ms\",\"p99_"
                "latency_ms\",\"p999_latency_ms\",\"max_latency_ms\"\n");
+    }
+
+    if (config.fuzz_exhaustive) {
+        return runExhaustiveFuzzer(
+            config.conn_info.hostip,
+            config.conn_info.hostport,
+            config.tls ? &config.sslconfig : NULL,
+            config.fuzz_log_level,
+            config.fuzz_case,
+            config.fuzz_skip,
+            config.fuzz_skip_count);
     }
 
     if (config.fuzz_mode) {
