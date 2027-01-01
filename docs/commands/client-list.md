@@ -63,6 +63,12 @@ You can use one or more optional arguments to filter the list:
 
 Filters can be combined to perform more precise searches. The command will handle multiple filters via logical AND.
 
+`FIELDS` is not a filter. It chooses which fields each line contains, not which clients are listed, and is unrelated to the `FLAGS` filter:
+
+- **`FIELDS field[,field...]`**: Returns only the listed fields. The argument is a single comma-separated list of field names from the table below. `default` stands for every field returned without `FIELDS`. Fields that are not in the default output, such as `tls`, are only returned when named. Fields are returned in the order of the table below, each at most once, whatever order they are requested in. Names are case-insensitive, and an unknown name is an error. Without `FIELDS`, the output is unchanged.
+
+  For example, `CLIENT LIST FIELDS id,addr,tls` returns the ID, address and TLS negotiation result of every client, and `CLIENT LIST TYPE normal FIELDS default,tls` returns the usual fields plus `tls` for normal clients.
+
 Here is the meaning of the fields:
 
 * `id`: a unique 64-bit client ID
@@ -98,6 +104,7 @@ Here is the meaning of the fields:
 * `tot-net-in`: Total network input bytes read from this client. Added in Valkey 8.0
 * `tot-net-out`: Total network output bytes sent to this client. Added in Valkey 8.0
 * `tot-cmds`: Total count of commands this client executed. Added in Valkey 8.0
+* `tls`: How the connection negotiated TLS, as `group/cipher/protocol`, for example `X25519MLKEM768/TLS_AES_256_GCM_SHA384/TLSv1.3`. Names are as OpenSSL reports them. The group is `unknown` when no group was negotiated (such as TLS 1.2 with RSA key exchange) or when Valkey is built with OpenSSL older than 3.0. Empty for connections that don't use TLS and before the TLS handshake completes. Only returned when requested with `FIELDS`. Added in Valkey 9.3
 
 The client flags can be a combination of:
 
@@ -149,6 +156,12 @@ Verbatim string: information and statistics about client connections.
 CLIENT LIST TYPE normal USER admin MAXAGE 5000 ID 1234 5678
 id=1234 addr=127.0.0.1:64000 laddr=127.0.0.1:6379 fd=5 name= age=600 idle=300 flags= db=0 sub=0 psub=0 ssub=0 multi=-1 watch=0 qbuf=0 qbuf-free=32768 obl=0 oll=0 omem=0 tot-mem=1024 events=r cmd=client|list user=default redir=-1 resp=2 lib-name= lib-ver=
 id=5678 addr=127.0.0.1:64001 laddr=127.0.0.1:6379 fd=6 name= age=900 idle=450 flags= db=0 sub=0 psub=0 ssub=0 multi=-1 watch=0 qbuf=0 qbuf-free=32768 obl=0 oll=0 omem=0 tot-mem=2048 events=r cmd=client|list user=default redir=-1 resp=2 lib-name= lib-ver=
+```
+
+```bash
+CLIENT LIST FIELDS id,addr,tls
+id=3 addr=127.0.0.1:52210 tls=X25519MLKEM768/TLS_AES_256_GCM_SHA384/TLSv1.3
+id=4 addr=127.0.0.1:52224 tls=x25519/ECDHE-RSA-AES256-GCM-SHA384/TLSv1.2
 ```
 
 ## Notes

@@ -145,11 +145,11 @@ static void trackBufReferences(char *buf, size_t bufpos, client *c);
 static void releaseBufReferences(char *buf, size_t bufpos, client *c);
 int postponeClientRead(client *c);
 char *getClientSockname(client *c);
-static int parseClientFiltersOrReply(client *c, int index, clientFilter *filter);
+static int parseClientFiltersOrReply(client *c, int index, clientFilter *filter, uint64_t *fields);
 static int clientMatchesFilter(client *client, clientFilter *client_filter);
 static int validateClientFlagFilter(sds flag_filter);
 static int validateClientCapaFilter(sds capa);
-static sds getAllFilteredClientsInfoString(clientFilter *client_filter, int hide_user_data);
+static sds getAllFilteredClientsInfoString(clientFilter *client_filter, int hide_user_data, uint64_t fields);
 static int clientMatchesFlagFilter(client *c, sds flag_filter);
 static int clientMatchesIpFilter(client *c, sds ip);
 static int clientMatchesCapaFilter(client *c, sds capa_filter);
@@ -5143,13 +5143,8 @@ static int clientIsClosing(client *c) {
            (c->repl_data && atomic_load_explicit(&c->repl_data->forkless_pending_close, memory_order_relaxed));
 }
 
-/* Concatenate a string representing the state of a client in a human
- * readable format, into the sds string 's'. */
-sds catClientInfoString(sds s, client *client, int hide_user_data) {
-    if (!server.crashed) waitForClientIO(client);
-    char flags[32], events[3], capa[9], conninfo[CONN_INFO_LEN], *p;
-
-    p = flags;
+static void getClientFlagsString(client *client, char *flags) {
+    char *p = flags;
     if (client->flag.monitor)
         *p++ = 'O';
     else if (client->flag.replica_or_monitor)
@@ -5177,27 +5172,43 @@ sds catClientInfoString(sds s, client *client, int hide_user_data) {
     if (connIsPriority(client->conn)) *p++ = 'H';
     if (p == flags) *p++ = 'N';
     *p++ = '\0';
+}
 
-    p = events;
+static void getClientEventsString(client *client, char *events) {
+    char *p = events;
     if (client->conn) {
         if (connHasReadHandler(client->conn)) *p++ = 'r';
         if (connHasWriteHandler(client->conn)) *p++ = 'w';
     }
     *p = '\0';
+}
 
-    p = capa;
+static void getClientCapaString(client *client, char *capa) {
+    char *p = capa;
     if (client->capa & CLIENT_CAPA_REDIRECT) *p++ = 'r';
     *p = '\0';
+}
+
+static size_t getClientUsedReplBufBlocks(client *client) {
+    if (!client->repl_data || !client->repl_data->ref_repl_buf_node) return 0;
+    replBufBlock *last = listNodeValue(listLast(server.repl_buffer_blocks));
+    replBufBlock *cur = listNodeValue(client->repl_data->ref_repl_buf_node);
+    return last->id - cur->id + 1;
+}
+
+/* Concatenate a string representing the state of a client in a human
+ * readable format, into the sds string 's'. */
+sds catClientInfoString(sds s, client *client, int hide_user_data) {
+    if (!server.crashed) waitForClientIO(client);
+    char flags[32], events[3], capa[9], conninfo[CONN_INFO_LEN];
+
+    getClientFlagsString(client, flags);
+    getClientEventsString(client, events);
+    getClientCapaString(client, capa);
 
     /* Compute the total memory consumed by this client. */
     size_t obufmem, total_mem = getClientMemoryUsage(client, &obufmem);
-
-    size_t used_blocks_of_repl_buf = 0;
-    if (client->repl_data && client->repl_data->ref_repl_buf_node) {
-        replBufBlock *last = listNodeValue(listLast(server.repl_buffer_blocks));
-        replBufBlock *cur = listNodeValue(client->repl_data->ref_repl_buf_node);
-        used_blocks_of_repl_buf = last->id - cur->id + 1;
-    }
+    size_t used_blocks_of_repl_buf = getClientUsedReplBufBlocks(client);
     sds ret = sdscatfmt(
         s,
         FMTARGS(
@@ -5239,6 +5250,213 @@ sds catClientInfoString(sds s, client *client, int hide_user_data) {
     return ret;
 }
 
+/* Fields that CLIENT LIST and CLIENT INFO can select with FIELDS, in output
+ * order. Every field before CLIENT_INFO_FIELD_TLS is part of the default
+ * output of catClientInfoString, and must be kept in the same order. */
+typedef enum {
+    CLIENT_INFO_FIELD_ID,
+    CLIENT_INFO_FIELD_ADDR,
+    CLIENT_INFO_FIELD_LADDR,
+    CLIENT_INFO_FIELD_FD,
+    CLIENT_INFO_FIELD_NAME,
+    CLIENT_INFO_FIELD_AGE,
+    CLIENT_INFO_FIELD_IDLE,
+    CLIENT_INFO_FIELD_FLAGS,
+    CLIENT_INFO_FIELD_CAPA,
+    CLIENT_INFO_FIELD_DB,
+    CLIENT_INFO_FIELD_SUB,
+    CLIENT_INFO_FIELD_PSUB,
+    CLIENT_INFO_FIELD_SSUB,
+    CLIENT_INFO_FIELD_MULTI,
+    CLIENT_INFO_FIELD_WATCH,
+    CLIENT_INFO_FIELD_QBUF,
+    CLIENT_INFO_FIELD_QBUF_FREE,
+    CLIENT_INFO_FIELD_ARGV_MEM,
+    CLIENT_INFO_FIELD_MULTI_MEM,
+    CLIENT_INFO_FIELD_RBS,
+    CLIENT_INFO_FIELD_RBP,
+    CLIENT_INFO_FIELD_OBL,
+    CLIENT_INFO_FIELD_OLL,
+    CLIENT_INFO_FIELD_OMEM,
+    CLIENT_INFO_FIELD_TOT_MEM,
+    CLIENT_INFO_FIELD_EVENTS,
+    CLIENT_INFO_FIELD_CMD,
+    CLIENT_INFO_FIELD_USER,
+    CLIENT_INFO_FIELD_REDIR,
+    CLIENT_INFO_FIELD_RESP,
+    CLIENT_INFO_FIELD_LIB_NAME,
+    CLIENT_INFO_FIELD_LIB_VER,
+    CLIENT_INFO_FIELD_TOT_NET_IN,
+    CLIENT_INFO_FIELD_TOT_NET_OUT,
+    CLIENT_INFO_FIELD_TOT_CMDS,
+    CLIENT_INFO_FIELD_TLS,
+    CLIENT_INFO_FIELD_COUNT
+} clientInfoField;
+
+static const char *clientInfoFieldNames[CLIENT_INFO_FIELD_COUNT] = {
+    "id", "addr", "laddr", "fd", "name", "age", "idle", "flags", "capa",
+    "db", "sub", "psub", "ssub", "multi", "watch", "qbuf", "qbuf-free", "argv-mem",
+    "multi-mem", "rbs", "rbp", "obl", "oll", "omem", "tot-mem", "events", "cmd",
+    "user", "redir", "resp", "lib-name", "lib-ver", "tot-net-in", "tot-net-out", "tot-cmds",
+    "tls"};
+
+static_assert(CLIENT_INFO_FIELD_COUNT <= 64, "FIELDS selection is a uint64_t bitmask");
+#define CLIENT_INFO_FIELDS_DEFAULT ((1ULL << CLIENT_INFO_FIELD_TLS) - 1)
+
+/* Parse the comma separated FIELDS argument into a bitmask of clientInfoField.
+ * "default" selects the fields of the default output. */
+static int parseClientInfoFieldsOrReply(client *c, robj *arg, uint64_t *fields) {
+    int count;
+    sds *tokens = sdssplitlen(objectGetVal(arg), sdslen(objectGetVal(arg)), ",", 1, &count);
+    uint64_t mask = 0;
+    int ok = 1;
+
+    if (count == 0) {
+        addReplyError(c, "FIELDS requires at least one field");
+        ok = 0;
+    }
+    for (int i = 0; ok && i < count; i++) {
+        if (!strcasecmp(tokens[i], "default")) {
+            mask |= CLIENT_INFO_FIELDS_DEFAULT;
+            continue;
+        }
+        int j;
+        for (j = 0; j < CLIENT_INFO_FIELD_COUNT; j++) {
+            if (!strcasecmp(tokens[i], clientInfoFieldNames[j])) break;
+        }
+        if (j == CLIENT_INFO_FIELD_COUNT) {
+            addReplyErrorFormat(c, "Unknown field '%s' in FIELDS", tokens[i]);
+            ok = 0;
+        } else {
+            mask |= 1ULL << j;
+        }
+    }
+    sdsfreesplitres(tokens, count);
+    if (!ok) return C_ERR;
+    *fields = mask;
+    return C_OK;
+}
+
+/* Like catClientInfoString, but only the fields set in the 'fields' bitmask
+ * of clientInfoField. */
+static sds catClientInfoFieldsString(sds s, client *client, int hide_user_data, uint64_t fields) {
+    if (!server.crashed) waitForClientIO(client);
+    char buf[CONN_TLS_INFO_LEN];
+    size_t obufmem, total_mem;
+    int first = 1;
+
+    /* The full default set is built in one pass, as without FIELDS. Only the
+     * extra fields, which all come after it, are then appended one by one. */
+    if ((fields & CLIENT_INFO_FIELDS_DEFAULT) == CLIENT_INFO_FIELDS_DEFAULT) {
+        s = catClientInfoString(s, client, hide_user_data);
+        fields &= ~CLIENT_INFO_FIELDS_DEFAULT;
+        first = 0;
+    }
+
+    for (int i = 0; i < CLIENT_INFO_FIELD_COUNT; i++) {
+        if (!(fields & (1ULL << i))) continue;
+        if (!first) s = sdscatlen(s, " ", 1);
+        first = 0;
+        switch (i) {
+        case CLIENT_INFO_FIELD_ID: s = sdscatfmt(s, "id=%U", (unsigned long long)client->id); break;
+        case CLIENT_INFO_FIELD_ADDR: s = sdscatfmt(s, "addr=%s", getClientPeerId(client)); break;
+        case CLIENT_INFO_FIELD_LADDR: s = sdscatfmt(s, "laddr=%s", getClientSockname(client)); break;
+        case CLIENT_INFO_FIELD_FD: s = sdscat(s, connGetInfo(client->conn, buf, CONN_INFO_LEN)); break;
+        case CLIENT_INFO_FIELD_NAME:
+            s = sdscatfmt(s, "name=%s",
+                          hide_user_data ? "*redacted*" : (client->name ? (char *)objectGetVal(client->name) : ""));
+            break;
+        case CLIENT_INFO_FIELD_AGE:
+            s = sdscatfmt(s, "age=%I", (long long)(commandTimeSnapshot() / 1000 - client->ctime));
+            break;
+        case CLIENT_INFO_FIELD_IDLE:
+            s = sdscatfmt(s, "idle=%I", (long long)(server.unixtime - client->last_interaction));
+            break;
+        case CLIENT_INFO_FIELD_FLAGS:
+            getClientFlagsString(client, buf);
+            s = sdscatfmt(s, "flags=%s", buf);
+            break;
+        case CLIENT_INFO_FIELD_CAPA:
+            getClientCapaString(client, buf);
+            s = sdscatfmt(s, "capa=%s", buf);
+            break;
+        case CLIENT_INFO_FIELD_DB: s = sdscatfmt(s, "db=%i", client->db->id); break;
+        case CLIENT_INFO_FIELD_SUB:
+            s = sdscatfmt(s, "sub=%i",
+                          client->pubsub_data ? (int)hashtableSize(client->pubsub_data->pubsub_channels) : 0);
+            break;
+        case CLIENT_INFO_FIELD_PSUB:
+            s = sdscatfmt(s, "psub=%i",
+                          client->pubsub_data ? (int)hashtableSize(client->pubsub_data->pubsub_patterns) : 0);
+            break;
+        case CLIENT_INFO_FIELD_SSUB:
+            s = sdscatfmt(s, "ssub=%i",
+                          client->pubsub_data ? (int)hashtableSize(client->pubsub_data->pubsubshard_channels) : 0);
+            break;
+        case CLIENT_INFO_FIELD_MULTI: s = sdscatfmt(s, "multi=%i", client->mstate ? client->mstate->count : -1); break;
+        case CLIENT_INFO_FIELD_WATCH:
+            s = sdscatfmt(s, "watch=%i", client->mstate ? (int)listLength(&client->mstate->watched_keys) : 0);
+            break;
+        case CLIENT_INFO_FIELD_QBUF:
+            s = sdscatfmt(s, "qbuf=%U", client->querybuf ? (unsigned long long)sdslen(client->querybuf) : 0);
+            break;
+        case CLIENT_INFO_FIELD_QBUF_FREE:
+            s = sdscatfmt(s, "qbuf-free=%U", client->querybuf ? (unsigned long long)sdsavail(client->querybuf) : 0);
+            break;
+        case CLIENT_INFO_FIELD_ARGV_MEM:
+            s = sdscatfmt(s, "argv-mem=%U", (unsigned long long)client->argv_len_sum);
+            break;
+        case CLIENT_INFO_FIELD_MULTI_MEM:
+            s = sdscatfmt(s, "multi-mem=%U", client->mstate ? (unsigned long long)client->mstate->argv_len_sums : 0);
+            break;
+        case CLIENT_INFO_FIELD_RBS: s = sdscatfmt(s, "rbs=%U", (unsigned long long)client->buf_usable_size); break;
+        case CLIENT_INFO_FIELD_RBP: s = sdscatfmt(s, "rbp=%U", (unsigned long long)client->buf_peak); break;
+        case CLIENT_INFO_FIELD_OBL: s = sdscatfmt(s, "obl=%U", (unsigned long long)client->bufpos); break;
+        case CLIENT_INFO_FIELD_OLL:
+            s = sdscatfmt(s, "oll=%U",
+                          (unsigned long long)listLength(client->reply) + getClientUsedReplBufBlocks(client));
+            break;
+        case CLIENT_INFO_FIELD_OMEM:
+            getClientMemoryUsage(client, &obufmem);
+            s = sdscatfmt(s, "omem=%U", (unsigned long long)obufmem);
+            break;
+        case CLIENT_INFO_FIELD_TOT_MEM:
+            total_mem = getClientMemoryUsage(client, &obufmem);
+            s = sdscatfmt(s, "tot-mem=%U", (unsigned long long)total_mem);
+            break;
+        case CLIENT_INFO_FIELD_EVENTS:
+            getClientEventsString(client, buf);
+            s = sdscatfmt(s, "events=%s", buf);
+            break;
+        case CLIENT_INFO_FIELD_CMD:
+            s = sdscatfmt(s, "cmd=%s", client->lastcmd ? client->lastcmd->fullname : "NULL");
+            break;
+        case CLIENT_INFO_FIELD_USER:
+            s = sdscatfmt(s, "user=%s",
+                          hide_user_data ? "*redacted*" : (client->user ? client->user->name : "(superuser)"));
+            break;
+        case CLIENT_INFO_FIELD_REDIR:
+            s = sdscatfmt(s, "redir=%I",
+                          (client->flag.tracking) ? (long long)client->pubsub_data->client_tracking_redirection : -1);
+            break;
+        case CLIENT_INFO_FIELD_RESP: s = sdscatfmt(s, "resp=%i", client->resp); break;
+        case CLIENT_INFO_FIELD_LIB_NAME:
+            s = sdscatfmt(s, "lib-name=%s", client->lib_name ? (char *)objectGetVal(client->lib_name) : "");
+            break;
+        case CLIENT_INFO_FIELD_LIB_VER:
+            s = sdscatfmt(s, "lib-ver=%s", client->lib_ver ? (char *)objectGetVal(client->lib_ver) : "");
+            break;
+        case CLIENT_INFO_FIELD_TOT_NET_IN: s = sdscatfmt(s, "tot-net-in=%U", client->net_input_bytes); break;
+        case CLIENT_INFO_FIELD_TOT_NET_OUT: s = sdscatfmt(s, "tot-net-out=%U", client->net_output_bytes); break;
+        case CLIENT_INFO_FIELD_TOT_CMDS: s = sdscatfmt(s, "tot-cmds=%U", client->commands_processed); break;
+        case CLIENT_INFO_FIELD_TLS:
+            s = sdscatfmt(s, "tls=%s", connGetTlsInfo(client->conn, buf, sizeof(buf)));
+            break;
+        }
+    }
+    return s;
+}
+
 /* Concatenate a string representing the state of a client in a human
  * readable format, into the sds string 's'.
  *
@@ -5278,7 +5496,7 @@ sds getAllClientsInfoString(int type, int hide_user_data) {
     return o;
 }
 
-static sds getAllFilteredClientsInfoString(clientFilter *client_filter, int hide_user_data) {
+static sds getAllFilteredClientsInfoString(clientFilter *client_filter, int hide_user_data, uint64_t fields) {
     listNode *ln;
     listIter li;
     client *client;
@@ -5288,7 +5506,10 @@ static sds getAllFilteredClientsInfoString(clientFilter *client_filter, int hide
     while ((ln = listNext(&li)) != NULL) {
         client = listNodeValue(ln);
         if (!clientMatchesFilter(client, client_filter)) continue;
-        o = catClientInfoString(o, client, hide_user_data);
+        if (fields)
+            o = catClientInfoFieldsString(o, client, hide_user_data, fields);
+        else
+            o = catClientInfoString(o, client, hide_user_data);
         o = sdscatlen(o, "\n", 1);
     }
     return o;
@@ -5413,7 +5634,8 @@ void quitCommand(client *c) {
     c->flag.close_after_reply = 1;
 }
 
-static int parseClientFiltersOrReply(client *c, int index, clientFilter *filter) {
+/* 'fields' is NULL for commands that don't accept FIELDS. */
+static int parseClientFiltersOrReply(client *c, int index, clientFilter *filter, uint64_t *fields) {
     while (index < c->argc) {
         int moreargs = c->argc > index + 1;
 
@@ -5654,6 +5876,9 @@ static int parseClientFiltersOrReply(client *c, int index, clientFilter *filter)
                 filter->not_ip = NULL;
             }
             filter->not_ip = sdsnew(objectGetVal(c->argv[index + 1]));
+            index += 2;
+        } else if (fields && !strcasecmp(objectGetVal(c->argv[index]), "fields") && moreargs) {
+            if (parseClientInfoFieldsOrReply(c, c->argv[index + 1], fields) != C_OK) return C_ERR;
             index += 2;
         } else {
             addReplyErrorObject(c, shared.syntaxerr);
@@ -5912,8 +6137,9 @@ void clientHelpCommand(client *c) {
         "    Return the name of the current connection.",
         "ID",
         "    Return the ID of the current connection.",
-        "INFO",
+        "INFO [FIELDS <field>[,<field>...]]",
         "    Return information about the current client connection.",
+        "    FIELDS selects the fields to return, as in LIST.",
         "KILL <ip:port>",
         "    Kill connection made from <ip:port>.",
         "KILL <option> <value> [<option> <value> [...]]",
@@ -5980,6 +6206,10 @@ void clientHelpCommand(client *c) {
         "      Return connections currently with the specified capa.",
         "    * IP <ip>",
         "      Return connections made from the specified ip.",
+        "    * FIELDS <field>[,<field>...]",
+        "      Return only the listed fields. 'default' stands for the fields",
+        "      returned without FIELDS. Fields not in the default, such as 'tls',",
+        "      must be requested by name.",
         "UNPAUSE",
         "    Stop the current client pause, resuming traffic.",
         "PAUSE <timeout> [WRITE|ALL]",
@@ -6016,7 +6246,14 @@ void clientIDCommand(client *c) {
 }
 
 void clientInfoCommand(client *c) {
-    sds info = catClientInfoString(sdsempty(), c, 0);
+    uint64_t fields = 0;
+    if (c->argc == 4 && !strcasecmp(objectGetVal(c->argv[2]), "fields")) {
+        if (parseClientInfoFieldsOrReply(c, c->argv[3], &fields) != C_OK) return;
+    } else if (c->argc != 2) {
+        addReplyErrorObject(c, shared.syntaxerr);
+        return;
+    }
+    sds info = fields ? catClientInfoFieldsString(sdsempty(), c, 0, fields) : catClientInfoString(sdsempty(), c, 0);
     info = sdscatlen(info, "\n", 1);
     addReplyVerbatim(c, info, sdslen(info), "txt");
     sdsfree(info);
@@ -6025,6 +6262,7 @@ void clientInfoCommand(client *c) {
 void clientListCommand(client *c) {
     int type = -1;
     sds response = NULL;
+    uint64_t fields = 0;
 
     if (c->argc > 3) {
         clientFilter filter = {0};
@@ -6035,11 +6273,11 @@ void clientListCommand(client *c) {
 
         int i = 2;
 
-        if (parseClientFiltersOrReply(c, i, &filter) != C_OK) {
+        if (parseClientFiltersOrReply(c, i, &filter, &fields) != C_OK) {
             freeClientFilter(&filter);
             return;
         }
-        response = getAllFilteredClientsInfoString(&filter, 0);
+        response = getAllFilteredClientsInfoString(&filter, 0, fields);
         freeClientFilter(&filter);
     } else if (c->argc != 2) {
         addReplyErrorObject(c, shared.syntaxerr);
@@ -6107,7 +6345,7 @@ void clientKillCommand(client *c) {
         int i = 2; /* Next option index. */
 
         /* New style syntax: parse options. */
-        if (parseClientFiltersOrReply(c, i, &client_filter) != C_OK) {
+        if (parseClientFiltersOrReply(c, i, &client_filter, NULL) != C_OK) {
             /* Free the intset on error */
             goto client_kill_done;
         }

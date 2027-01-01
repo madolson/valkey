@@ -154,6 +154,68 @@ start_server {tags {"tls"}} {
             assert_no_match {*PONG*} $e
         }
 
+        test {TLS: CLIENT INFO tls field with no negotiated group} {
+            # TLS 1.2 RSA key exchange negotiates no group.
+            test_config_set r tls-protocols TLSv1.2
+            test_config_set r tls-ciphers AES128-SHA256
+
+            set s [valkey [srv 0 host] [srv 0 port] 0 1 {-cipher "-ALL:AES128-SHA256"}]
+            assert_equal {tls=unknown/AES128-SHA256/TLSv1.2} [string trim [$s CLIENT INFO FIELDS tls]]
+            $s close
+        }
+
+        test {TLS: CLIENT LIST tls field is empty before the handshake completes} {
+            # A plain TCP connection that never starts the handshake.
+            set fd [socket [srv 0 host] [srv 0 port]]
+            set lport [lindex [fconfigure $fd -sockname] 2]
+            wait_for_condition 50 100 {
+                [regexp "addr=\[^ \]*:$lport tls=\n" [r client list fields addr,tls]]
+            } else {
+                fail "Client without a handshake not listed with an empty tls field"
+            }
+            assert_match {tls=*/*/*} [string trim [r client info fields tls]]
+            close $fd
+        }
+
+        if {$::tls_groups} {
+            proc tls_cli_client_info_tls {host port groups} {
+                set cmd [valkeycli $host $port [list --tls-groups $groups CLIENT INFO FIELDS tls]]
+                string trim [exec {*}$cmd 2>@1]
+            }
+        }
+
+        test {TLS: CLIENT INFO tls field with a classical group} {
+            if {!$::tls_groups} {
+                skip "TLS named groups are not supported by this build"
+            }
+            test_config_set r tls-protocols TLSv1.3
+            test_config_set r tls-ciphersuites TLS_AES_128_GCM_SHA256
+            test_config_set r tls-groups X25519
+
+            # OpenSSL reports the negotiated group from 3.0.
+            set group unknown
+            if {[regexp {^OpenSSL (\d+)\.} [exec openssl version] -> major] && $major >= 3} {
+                set group x25519
+            }
+            assert_equal "tls=$group/TLS_AES_128_GCM_SHA256/TLSv1.3" \
+                [tls_cli_client_info_tls [srv 0 host] [srv 0 port] X25519]
+        }
+
+        test {TLS: CLIENT INFO tls field with a post-quantum group} {
+            if {!$::tls_groups} {
+                skip "TLS named groups are not supported by this build"
+            }
+            # Accepting this group name requires OpenSSL 3.5 or later.
+            if {[catch {test_config_set r tls-groups X25519MLKEM768}]} {
+                skip "X25519MLKEM768 is not supported by this OpenSSL"
+            }
+            test_config_set r tls-protocols TLSv1.3
+            test_config_set r tls-ciphersuites TLS_AES_256_GCM_SHA384
+
+            assert_equal {tls=X25519MLKEM768/TLS_AES_256_GCM_SHA384/TLSv1.3} \
+                [tls_cli_client_info_tls [srv 0 host] [srv 0 port] X25519MLKEM768]
+        }
+
         test {TLS: Verify tls-cert-file is also used as a client cert if none specified} {
             set master [srv 0 client]
             set master_host [srv 0 host]
